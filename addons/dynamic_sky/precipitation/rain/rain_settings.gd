@@ -6,6 +6,15 @@ extends Resource
 enum FallDistribution { DISTANCE_LAYERS, CAMERA_BIASED_VOLUME }
 enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 
+const TRAJECTORY_CACHE_PROPERTIES: Array[StringName] = [
+	&"splash_cached_paths", &"splash_paths_per_second", &"splash_collision_mask",
+	&"splash_ceiling_check", &"splash_minimum_facing_normal", &"splash_duplicate_radius",
+]
+const SPLASH_APPEARANCE_PROPERTIES: Array[StringName] = [
+	&"ripple_size", &"ripple_tint", &"contact_tint", &"crown_size", &"crown_tint", &"crown_visible_fraction",
+	&"bounce_size", &"bounce_tint", &"bounce_visible_fraction", &"bounce_launch_speed_range", &"bounce_outward_speed_range",
+]
+
 @export_group("Visibility")
 ## Enables rain particles and their contacts without changing weather, sky, wetness, or audio.
 @export var enabled: bool = true:
@@ -21,6 +30,7 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 		if fall_distribution == value:
 			return
 		fall_distribution = value
+		notify_property_list_changed()
 		emit_changed()
 
 ## Near distance layer. Empty preserves that emitter's authored native values.
@@ -30,7 +40,7 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 		near_layer = value
 		emit_changed()
 
-## Middle distance layer. Empty preserves that emitter's authored native values.
+## Middle distance layer and source of Storm Spray contacts. Empty preserves that emitter's authored native values.
 @export var middle_layer: DynamicSkyRainLayerSettings = preload("res://addons/dynamic_sky/precipitation/rain/rain_middle.tres"):
 	set(value):
 		_watch_layer(middle_layer, value)
@@ -42,6 +52,55 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 	set(value):
 		_watch_layer(distant_layer, value)
 		distant_layer = value
+		emit_changed()
+
+
+@export_group("Movement")
+## Multiplies the wind's sideways velocity on new drops. Zero removes the prevailing wind's lean.
+@export_range(0.0, 3.0, 0.01) var wind_velocity_scale: float = 1.0:
+	set(value):
+		var next := clampf(value, 0.0, 3.0)
+		if wind_velocity_scale == next:
+			return
+		wind_velocity_scale = next
+		emit_changed()
+
+## Scales how much strong wind scatters individual drop trajectories. Zero leaves only the slight calm-air variation.
+@export_range(0.0, 2.0, 0.01) var velocity_randomization: float = 1.0:
+	set(value):
+		var next := clampf(value, 0.0, 2.0)
+		if velocity_randomization == next:
+			return
+		velocity_randomization = next
+		emit_changed()
+
+## Plays falling rain, splashes, and storm spray in slow or fast motion. This does not change weather, wind, or audio.
+@export_range(0.01, 2.0, 0.01, "suffix:x") var simulation_speed: float = 1.0:
+	set(value):
+		var next := clampf(value, 0.01, 2.0)
+		if simulation_speed == next:
+			return
+		simulation_speed = next
+		emit_changed()
+
+
+@export_group("Drop Lighting")
+## Adds emissive fill to the falling streaks, tinted by the layer color. Zero uses the regular lighting and transmission.
+@export_range(0.0, 2.0, 0.01) var extra_ambient_light: float = 0.0:
+	set(value):
+		var next := clampf(value, 0.0, 2.0)
+		if extra_ambient_light == next:
+			return
+		extra_ambient_light = next
+		emit_changed()
+
+## Strength of bright glints on occasional drop heads. The glints amplify existing light and transmission.
+@export_range(0.0, 10.0, 0.01) var light_sparkle: float = 0.0:
+	set(value):
+		var next := clampf(value, 0.0, 10.0)
+		if light_sparkle == next:
+			return
+		light_sparkle = next
 		emit_changed()
 
 
@@ -120,12 +179,22 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 
 
 @export_group("Contact Splashes")
-## Shows independently sampled opaque-surface contacts without changing falling rain.
+## Shows opaque-surface rain contacts without changing falling rain or storm spray.
 @export var splashes_enabled: bool = true:
 	set(value):
 		if splashes_enabled == value:
 			return
 		splashes_enabled = value
+		notify_property_list_changed()
+		emit_changed()
+
+## Fraction of the usual liquid splashes allowed in every collision mode. Zero disables splashes and their impact normals.
+@export_range(0.0, 1.0, 0.01) var splash_frequency: float = 1.0:
+	set(value):
+		var next := clampf(value, 0.0, 1.0)
+		if splash_frequency == next:
+			return
+		splash_frequency = next
 		emit_changed()
 
 ## Strength of real impact normals on nearby weather materials in Forward+ Falling Drop Contact mode. Zero disables the field.
@@ -143,6 +212,7 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 		if splash_collision == value:
 			return
 		splash_collision = value
+		notify_property_list_changed()
 		emit_changed()
 
 ## Simultaneous splash slots. Heightfield also uses these slots during its surface search.
@@ -304,6 +374,7 @@ enum SplashCollision { HEIGHTFIELD, TRAJECTORY_CACHE, FALLING_DROP_CONTACT }
 		if spray_enabled == value:
 			return
 		spray_enabled = value
+		notify_property_list_changed()
 		emit_changed()
 
 ## Maximum simultaneous storm spray contacts.
@@ -369,3 +440,18 @@ func _watch_layer(previous: Resource, next: Resource) -> void:
 
 func _layer_changed() -> void:
 	emit_changed()
+
+
+func _validate_property(property: Dictionary) -> void:
+	var field: StringName = property.name
+	var camera_biased := fall_distribution == FallDistribution.CAMERA_BIASED_VOLUME
+	var splash_control := field.begins_with("splash_") or field == &"contact_normal_strength" or field in SPLASH_APPEARANCE_PROPERTIES
+	if (
+		(camera_biased and (field == &"distant_layer" or (field == &"middle_layer" and not spray_enabled)))
+		or (not camera_biased and field.begins_with("fall_volume_"))
+		or (not splashes_enabled and splash_control)
+		or (splash_collision != SplashCollision.TRAJECTORY_CACHE and field in TRAJECTORY_CACHE_PROPERTIES)
+		or (field == &"contact_normal_strength" and (not camera_biased or splash_collision != SplashCollision.FALLING_DROP_CONTACT))
+		or (not spray_enabled and field.begins_with("spray_") and field != &"spray_enabled")
+	):
+		property.usage &= ~PROPERTY_USAGE_EDITOR

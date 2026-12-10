@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://c10n7q5yv4xfm"]
 
 [ext_resource type="Script" uid="uid://depghrqlm1fe8" path="res://addons/dynamic_sky/demo/udw_comparison/blizzard_lighting_calibration.gd" id="blizzard_calibration"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_celestial_settings.tres" id="comparison_celestial"]
 [ext_resource type="Environment" uid="uid://dyukxcge3owgr" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_environment.tres" id="comparison_environment"]
 [ext_resource type="Shader" uid="uid://b6csm6a477v81" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_lens.gdshader" id="comparison_lens"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_snow_settings.tres" id="comparison_snow_settings"]
@@ -86,7 +87,9 @@ latitude = 30.0
 start_weather = ExtResource("weather_blizzard")
 weather_presets = Array[ExtResource("weather_profile")]([ExtResource("weather_clear"), ExtResource("weather_partly_cloudy"), ExtResource("weather_cloudy"), ExtResource("weather_overcast"), ExtResource("weather_foggy"), ExtResource("weather_light_rain"), ExtResource("weather_rain"), ExtResource("weather_storm"), ExtResource("weather_light_snow"), ExtResource("weather_snow"), ExtResource("weather_blizzard"), ExtResource("weather_calm_dust"), ExtResource("weather_sandstorm")])
 snow_settings = ExtResource("comparison_snow_settings")
+celestial_settings = ExtResource("comparison_celestial")
 daylight_color = Color(1, 1, 1, 1)
+moon_energy = 0.0485
 metadata/source_actor = "Ultra_Dynamic_Sky_0"
 
 [node name="WorldEnvironment" parent="DynamicSky" index="0" unique_id=1677835470]

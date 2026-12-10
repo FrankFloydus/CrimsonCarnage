@@ -4,6 +4,7 @@ render_mode unshaded, blend_add, cull_front, depth_draw_never, fog_disabled, sha
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D optical_noise : filter_linear_mipmap, repeat_enable;
 uniform vec3 effect_tint = vec3(0.311279, 0.439230, 0.703125);
+uniform vec3 effect_tint_multiplier = vec3(1.0);
 uniform vec3 card_center = vec3(0.0);
 uniform vec2 wind_mps = vec2(0.0);
 uniform float particle_rgb = 0.0;
@@ -89,6 +90,6 @@ void fragment() {
 	float excess = max(radiance - 0.38, 0.0);
 	radiance = min(radiance, 0.38) + excess / (1.0 + 1.4 * excess);
 	// Unshaded ALBEDO bypasses the lit emission exposure normalization.
-	ALBEDO = effect_tint / max(EXPOSURE, 0.0001) * particle_rgb * 2.5 * radiance;
+	ALBEDO = effect_tint * effect_tint_multiplier / max(EXPOSURE, 0.0001) * particle_rgb * 2.5 * radiance;
 	ALPHA = depth_fade * camera_mask * fade;
 }

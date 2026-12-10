@@ -97,14 +97,14 @@ To add blood to a hittable scene, add **BloodComponent** to its root and route h
 
 ## Tune post-processing
 
-In the **3D** editor with the Playground open, choose **Post Processing → Preview in 3D**. Use **Post Processing → Edit Material** to open the settings in the Inspector. The preview applies the painterly filter, vignette, dithering, and posterization to the editor camera.
+In the **3D** editor with the Playground open, choose **Post Processing → Preview in 3D**. Use **Post Processing → Edit Material** to open the Retro settings in the Inspector.
 
-Press **F5** to play. With **Debug → Synchronize Scene Changes** enabled, edit the **Post Processing** material in the local Inspector while the game runs. Open it from the toolbar or double-click `materials/effects/post_processing.tres` in the FileSystem dock. Tap **P** in-game to bypass the painterly filter or restore it with the latest material settings. [Post-processing material](materials/effects/post_processing.tres)
+Press **F5** to play. With **Debug → Synchronize Scene Changes** enabled, edit the **Post Processing** material in the local Inspector while the game runs. Open it from the toolbar or double-click `materials/effects/post_processing.tres` in the FileSystem dock. [Post-processing material](materials/effects/post_processing.tres)
 
-Under **Shader Parameters → Painterly**, increase **Brush Stroke Strength** to bring out the elongated marks and **Edge Sharpness** to retain more original detail along high-contrast edges. **Brush Radius** sets the size of the color patches and strokes in render pixels. **Painterly Strength** sets the overall blend, and **Paper Grain Strength** sets the fine texture. Set an effect's strength to zero to disable it, or hide **PlayerPresentation → ScreenEffects → PostProcessing** to bypass the full pass. [Post-processing scene](scenes/effects/post_processing.tscn)
+Under **Shader Parameters → Basic**, use **Pixel Size** and **Color Depth** to adjust the image. The other groups control the palette, dithering, vignette and chromatic aberration. Hide **PlayerPresentation → ScreenEffects → PostProcessing** to bypass the pass. [Post-processing scene](scenes/effects/post_processing.tscn)
 
 ## Try Dynamic Sky
 
-In **Playground**, set **DynamicSky → Weather → Start Weather** to **Rain** or **Storm** before pressing **F6**. Compare the open path at spawn, the roof on four posts to the left, and the room with the open doorway to the right. Pause briefly at each spot to hear the weather mix settle and watch how the roof shelters the particles. [Weather test buildings](scenes/levels/weather_test_buildings.tscn)
+In **Playground**, drag **rain.tres** or **storm.tres** from the preset folder to **DynamicSky → Weather → Start Weather** before pressing **F6**. Compare the open path at spawn, the roof on four posts to the left, and the room with the open doorway to the right. Pause briefly at each spot to hear the weather mix settle and watch how the roof shelters the particles. [Weather presets](addons/dynamic_sky/presets) · [Weather test buildings](scenes/levels/weather_test_buildings.tscn)
 
 In the Godot editor, choose **Project → Tools → Open Dynamic Sky Demo** and press **F6**. West Ridge Observatory has exposed, sheltered, and lakeshore viewpoints. Switch between **Rain**, **Snow**, **Storm**, and **Sandstorm** to compare precipitation, accumulation, and audio. **Trigger Lightning** previews a distant strike and its delayed thunder. **Project → Tools → Add Dynamic Sky** inserts the editable rig into a 3D scene. [Addon guide](docs/dynamic_sky.md) · [Ultra Dynamic Sky 9.7 audit](docs/ultra_dynamic_sky_audit.md)

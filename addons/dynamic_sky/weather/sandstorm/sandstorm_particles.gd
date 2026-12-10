@@ -23,7 +23,14 @@ func apply_dust(
 	ground_height: float,
 	shelter: float,
 	sun_elevation: float = 0.7,
-	use_surface_collision: bool = false
+	use_surface_collision: bool = false,
+	ambient_radiance: Color = Color(0.3413, 0.2471, 0.1626),
+	particle_alpha: float = 0.60,
+	night_billow_opacity: float = 0.35,
+	particle_tint: Color = Color.WHITE,
+	sprite_sizes: Vector2 = Vector2.ONE,
+	velocity_randomization: float = 1.0,
+	time_scale: float = 1.0,
 ) -> void:
 	var density := clampf(dust, 0.0, 1.0) * density_scale * (1.0 - clampf(shelter, 0.0, 1.0))
 	if camera == null or density <= 0.001:
@@ -53,6 +60,18 @@ func apply_dust(
 			optical.set_shader_parameter(&"exposure", exposure)
 		_last_wind = wind
 		_last_exposure = exposure
+	for particles in _layers:
+		if not is_equal_approx(particles.speed_scale, time_scale):
+			particles.speed_scale = time_scale
+		var motion := particles.process_material as ShaderMaterial
+		motion.set_shader_parameter(&"velocity_randomization", velocity_randomization)
+		var optical := particles.material_override as ShaderMaterial
+		optical.set_shader_parameter(&"dust_particle_alpha", particle_alpha)
+		optical.set_shader_parameter(&"particle_tint", particle_tint)
+		optical.set_shader_parameter(&"draw_size_scale", sprite_sizes.x if particles == _billows else sprite_sizes.y)
+	var billow_optics := _billows.material_override as ShaderMaterial
+	billow_optics.set_shader_parameter(&"dust_radiance", Vector3(ambient_radiance.r, ambient_radiance.g, ambient_radiance.b))
+	billow_optics.set_shader_parameter(&"night_billow_opacity", night_billow_opacity)
 
 	_update_layer(_grains, pow(density, 0.77) * lerpf(0.43, 1.0, wind_strength))
 	_update_layer(_saltation, density * wind_strength)

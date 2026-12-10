@@ -11,6 +11,8 @@ var _next_path := 0
 var _request_budget := 0.0
 var _previous_position := Vector3.INF
 var _previous_forward := Vector3.FORWARD
+var _wind_velocity_scale: float = 1.0
+var _velocity_randomization: float = 1.0
 
 
 func configure(settings: DynamicSkyRainSettings) -> void:
@@ -18,9 +20,12 @@ func configure(settings: DynamicSkyRainSettings) -> void:
 	var same_resource := _settings == settings
 	_settings = settings
 	var collision_changed := _query.collision_mask != settings.splash_collision_mask
+	var motion_changed := _wind_velocity_scale != settings.wind_velocity_scale or _velocity_randomization != settings.velocity_randomization
+	_wind_velocity_scale = settings.wind_velocity_scale
+	_velocity_randomization = settings.velocity_randomization
 	_query.collision_mask = settings.splash_collision_mask
 	if same_resource and _image != null and _image.get_width() == count:
-		if collision_changed:
+		if collision_changed or motion_changed:
 			clear()
 		return
 	_image = Image.create_empty(count, 2, false, Image.FORMAT_RGBAF)
@@ -60,9 +65,9 @@ func update(delta: float, world: World3D, view: Transform3D, wind: Vector2) -> v
 	# Match the rig's Rain wind mapping, including the upwind offset of the source spawn origin.
 	var wind_strength := clampf((wind.length() - 4.0) / 7.7047, 0.0, 1.0)
 	var strong_wind := pow(clampf((wind_strength - 0.2) / 0.8, 0.0, 1.0), 2.5)
-	var horizontal := wind.normalized() * (9.0 * strong_wind)
+	var horizontal := wind.normalized() * (9.0 * strong_wind) * _wind_velocity_scale
 	var general_velocity := Vector3(horizontal.x, -7.5, horizontal.y)
-	var randomness := lerpf(0.01, 0.228, wind_strength)
+	var randomness := lerpf(0.01, lerpf(0.01, 0.228, wind_strength), _velocity_randomization)
 	var fall_speeds := _settings.near_layer.fall_speed_range if _settings.near_layer != null else Vector2(4.875, 9.0)
 	var camera_lead := (camera_velocity * Vector3(0.2, 0.4, 0.2)).clamp(Vector3.ONE * -50.0, Vector3.ONE * 50.0)
 	var spawn_origin := view.origin + forward * maxf(_settings.fall_volume_forward_offset, 0.0) + camera_lead
@@ -114,4 +119,6 @@ func _specific_velocity(general: Vector3, randomness: float, scale_range: Vector
 	var angle := _random.randf() * TAU
 	var horizontal := sqrt(maxf(1.0 - vertical * vertical, 0.0))
 	var direction := Vector3(cos(angle) * horizontal, vertical, sin(angle) * horizontal)
-	return scaled.lerp(direction * scaled.length(), randomness)
+	var velocity := scaled.lerp(direction * scaled.length(), randomness)
+	velocity.y = minf(velocity.y, -0.1)
+	return velocity

@@ -4,6 +4,7 @@ shader_type canvas_item;
 group_uniforms Basic;
 uniform float pixel_size : hint_range(1.0, 1920.0) = 768.0;
 uniform int color_depth : hint_range(1, 12) = 5;
+uniform bool preserve_fine_highlights = false;
 
 // Color Palette Settings
 group_uniforms Palette;
@@ -38,6 +39,7 @@ group_uniforms ChromaticAberration;
 uniform float aberration_strength : hint_range(0.0, 5.0) = 0.25;
 
 uniform sampler2D SCREEN_TEXTURE : hint_screen_texture;
+instance uniform bool screen_is_linear = false;
 
 const mat4 dither_pattern = mat4(
 	vec4(0.0, 12.0, 3.0, 15.0),
@@ -125,6 +127,42 @@ vec3 quantize_color(vec3 color) {
 	return floor(color * color_levels + 0.5) / (color_levels - 1.0);
 }
 
+vec3 encode_display_color(vec3 linear_color) {
+	vec3 low = 12.92 * linear_color;
+	vec3 high = 1.055 * pow(max(linear_color, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+	return mix(low, high, step(vec3(0.0031308), linear_color));
+}
+
+vec3 decode_display_color(vec3 display_color) {
+	vec3 low = display_color / 12.92;
+	vec3 high = pow(max((display_color + 0.055) / 1.055, vec3(0.0)), vec3(2.4));
+	return mix(low, high, step(vec3(0.04045), display_color));
+}
+
+float highlight_luminance(vec3 color) {
+	return dot(color, vec3(0.2126, 0.7152, 0.0722));
+}
+
+vec3 preserve_isolated_highlights(vec3 retro_color, vec2 snapped_uv, vec2 uv, vec2 half_cell) {
+	vec3 native_color = texture(SCREEN_TEXTURE, uv).rgb;
+	float native_y = highlight_luminance(native_color);
+	float center_y = highlight_luminance(texture(SCREEN_TEXTURE, snapped_uv).rgb);
+	if (abs(native_y - center_y) < 0.008) {
+		return retro_color;
+	}
+	vec4 neighbors = vec4(
+		highlight_luminance(texture(SCREEN_TEXTURE, snapped_uv + half_cell * vec2(-1.0, -1.0)).rgb),
+		highlight_luminance(texture(SCREEN_TEXTURE, snapped_uv + half_cell * vec2(-1.0, 1.0)).rgb),
+		highlight_luminance(texture(SCREEN_TEXTURE, snapped_uv + half_cell * vec2(1.0, -1.0)).rgb),
+		highlight_luminance(texture(SCREEN_TEXTURE, snapped_uv + half_cell).rgb)
+	);
+	float brightest_neighbor = max(max(neighbors.x, neighbors.y), max(neighbors.z, neighbors.w));
+	float darkest_neighbor = min(min(neighbors.x, neighbors.y), min(neighbors.z, neighbors.w));
+	float contrast = max(native_y, center_y) - brightest_neighbor;
+	float flat_surroundings = 1.0 - smoothstep(0.018, 0.045, brightest_neighbor - darkest_neighbor);
+	return mix(retro_color, native_color, smoothstep(0.012, 0.035, contrast) * flat_surroundings);
+}
+
 void vertex() {
 	// Apply jitter in vertex shader
 	VERTEX += vec2(
@@ -163,6 +201,15 @@ void fragment() {
 	} else {
 		color = texture(SCREEN_TEXTURE, pixelated);
 	}
+	if (preserve_fine_highlights) {
+		vec2 half_cell = 0.5 * vec2(1.0, 1.0 / aspect) / pixel_size;
+		color.rgb = preserve_isolated_highlights(color.rgb, pixelated, SCREEN_UV, half_cell);
+	}
+
+	// Palette entries, dither amplitude and bit depth are authored in display code values.
+	if (screen_is_linear) {
+		color.rgb = encode_display_color(color.rgb);
+	}
 
 	// Apply dithering before color quantization
 	if (dither_strength > 0.0) {
@@ -175,6 +222,10 @@ void fragment() {
 
 	// Apply hue shift
 	color.rgb = apply_hue_shift(color.rgb);
+
+	if (screen_is_linear) {
+		color.rgb = decode_display_color(max(color.rgb, vec3(0.0)));
+	}
 
 	// Apply vignette last
 	if (vignette_opacity > 0.0) {

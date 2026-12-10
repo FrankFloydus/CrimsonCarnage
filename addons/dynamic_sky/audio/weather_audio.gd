@@ -7,12 +7,31 @@ const WeatherAudioPortal := preload("res://addons/dynamic_sky/audio/weather_audi
 const WeatherState := preload("res://addons/dynamic_sky/weather/weather_state.gd")
 const CardinalOcclusion := preload("res://addons/dynamic_sky/audio/cardinal_occlusion.gd")
 const CardinalWeatherBeds := preload("res://addons/dynamic_sky/audio/cardinal_weather_beds.gd")
+const WeatherAudioBuses := preload("res://addons/dynamic_sky/audio/weather_audio_buses.gd")
 const SILENT_GAIN := 0.0001
 const AUDIBLE_INTENSITY := 0.001
 const RAY_SAMPLES: Array[float] = [0.0, -1.0, 1.0]
+const BED_NAMES: Array[StringName] = [&"rain", &"snow", &"wind", &"dust"]
+const LOOP_FIELDS: Array[StringName] = [
+	&"rain", &"rain_sheltered", &"snow", &"snow_sheltered", &"wind", &"wind_sheltered",
+	&"dust", &"dust_sheltered", &"close_rain", &"close_rain_sheltered", &"whistle", &"whistle_sheltered",
+]
 
 ## Overrides where weather audio is sampled. Empty uses the viewport's audio listener or camera.
 @export var listener_override: Node3D
+
+## Optional clip replacements. Empty pickers keep the recordings in the Weather Audio scene.
+@export var clips: DynamicSkyWeatherAudioClips:
+	set(value):
+		if clips == value:
+			return
+		if clips != null:
+			clips.changed.disconnect(_refresh_clips)
+		clips = value
+		if clips != null:
+			clips.changed.connect(_refresh_clips)
+		_refresh_clips()
+		_refresh_indoor_mix()
 
 ## Physics layers that can block outdoor sound. Zero bypasses geometry probes.
 @export_flags_3d_physics var occlusion_mask: int = 1
@@ -47,6 +66,67 @@ const RAY_SAMPLES: Array[float] = [0.0, -1.0, 1.0]
 ## Maximum distance from which thunder can be heard, in meters.
 @export_range(50.0, 10000.0, 10.0, "or_greater", "suffix:m") var thunder_range: float = 6400.0
 
+var enabled := true:
+	set(value):
+		if enabled == value:
+			return
+		enabled = value
+		if _buses != null:
+			_buses.set_enabled(value)
+		if is_node_ready():
+			set_physics_process(value)
+			if not value:
+				_stop_audio()
+
+var master_gain_db := 0.0:
+	set(value):
+		master_gain_db = value
+		if _buses != null:
+			_buses.set_master_gain(value)
+var rain_gain_db := 0.0:
+	set(value):
+		rain_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.RAIN, value)
+var snow_gain_db := 0.0:
+	set(value):
+		snow_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.SNOW, value)
+var wind_gain_db := 0.0:
+	set(value):
+		wind_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.WIND, value)
+var dust_gain_db := 0.0:
+	set(value):
+		dust_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.DUST, value)
+var whistle_gain_db := 0.0:
+	set(value):
+		whistle_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.WHISTLE, value)
+var thunder_gain_db := 0.0:
+	set(value):
+		thunder_gain_db = value
+		_set_layer_gain(WeatherAudioBuses.Layer.THUNDER, value)
+
+var occlusion_enabled := true:
+	set(value):
+		if occlusion_enabled == value:
+			return
+		occlusion_enabled = value
+		_probe_remaining = 0.0
+		_listener_id = 0
+		_refresh_indoor_mix()
+var indoor_gain_db := 0.0:
+	set(value):
+		indoor_gain_db = value
+		_refresh_indoor_mix()
+var indoor_cutoff_hz := WeatherAudioBuses.FILTER_BYPASS_HZ:
+	set(value):
+		indoor_cutoff_hz = value
+		_refresh_indoor_mix()
+var cardinal_probe_distance := CardinalOcclusion.TRACE_DISTANCE
+var cardinal_sample_interval := CardinalOcclusion.UPDATE_PERIOD
+
 
 class PortalOpenings:
 	var legacy: Vector2 = Vector2.ZERO
@@ -74,10 +154,13 @@ var _tree_generation: int = 0
 var _underwater: bool = false
 var _cardinal_sampler: CardinalOcclusion
 var _cardinal_beds: CardinalWeatherBeds
-var _open_players: Array[AudioStreamPlayer3D] = []
-var _sheltered_players: Array[AudioStreamPlayer3D] = []
-var _open_gain: Array[float] = []
-var _sheltered_gain: Array[float] = []
+var _buses: WeatherAudioBuses
+var _beds: Array[CardinalWeatherBeds.Pair] = []
+var _loop_cache: Dictionary[AudioStream, AudioStream] = {}
+var _loop_clips: Dictionary[StringName, AudioStream] = {}
+var _thunder_open: AudioStream
+var _thunder_sheltered: AudioStream
+var _baked_indoor_gain := 1.0
 var _upwind_offset: Array[Vector3] = []
 var _rng := RandomNumberGenerator.new()
 
@@ -85,24 +168,112 @@ var _rng := RandomNumberGenerator.new()
 @onready var _emitters: Array[Node3D] = [$Ambience/Rain, $Ambience/Snow, $Ambience/Wind, $Ambience/Dust]
 
 
+func _enter_tree() -> void:
+	_buses = WeatherAudioBuses.new(get_instance_id())
+	_buses.set_enabled(enabled)
+	_buses.set_master_gain(master_gain_db)
+	var gains: Array[float] = [rain_gain_db, snow_gain_db, wind_gain_db, dust_gain_db, whistle_gain_db, thunder_gain_db]
+	for index in gains.size():
+		_buses.set_layer_gain(index, gains[index])
+	_refresh_indoor_mix()
+	_route_beds()
+	_refresh_clips()
+	set_physics_process(enabled)
+
+
 func _ready() -> void:
 	for emitter in _emitters:
-		var open := emitter.get_node(^"Open") as AudioStreamPlayer3D
-		var sheltered := emitter.get_node(^"Sheltered") as AudioStreamPlayer3D
-		_open_players.append(open)
-		_sheltered_players.append(sheltered)
-		_open_gain.append(open.volume_linear)
-		_sheltered_gain.append(sheltered.volume_linear)
+		var bed := CardinalWeatherBeds.Pair.new(emitter, 0.0)
+		bed.indoor_gain = _baked_indoor_gain
+		_beds.append(bed)
 		_upwind_offset.append(emitter.position)
+	_route_beds()
+	_refresh_clips()
+	set_physics_process(enabled)
 
 
 func _exit_tree() -> void:
+	_stop_audio()
+	_buses.release()
+	_buses = null
+
+
+func _route_beds() -> void:
+	for index in _beds.size():
+		_beds[index].route(_buses, index)
+	if is_instance_valid(_cardinal_beds):
+		_cardinal_beds.route_buses(_buses)
+
+
+func _refresh_clips() -> void:
+	if _buses == null:
+		return
+	var next_cache: Dictionary[AudioStream, AudioStream] = {}
+	_loop_clips.clear()
+	_thunder_open = null
+	_thunder_sheltered = null
+	if clips != null:
+		for field in LOOP_FIELDS:
+			var stream := clips.get(field) as AudioStream
+			if stream == null:
+				continue
+			if not next_cache.has(stream):
+				next_cache[stream] = _loop_cache[stream] if _loop_cache.has(stream) else _with_loop(stream, true)
+			_loop_clips[field] = next_cache[stream]
+		_thunder_open = _with_loop(clips.thunder, false)
+		_thunder_sheltered = _thunder_open if clips.thunder_sheltered == null or clips.thunder_sheltered == clips.thunder else _with_loop(clips.thunder_sheltered, false)
+	_loop_cache = next_cache
+	for index in _beds.size():
+		var name := BED_NAMES[index]
+		var sheltered_name := StringName(String(name) + "_sheltered")
+		_beds[index].set_clips(_loop_clips.get(name), _loop_clips.get(sheltered_name), clips != null)
+	if is_instance_valid(_cardinal_beds):
+		_cardinal_beds.set_clips(_loop_clips, clips != null)
+
+
+func _with_loop(stream: AudioStream, loop: bool) -> AudioStream:
+	if stream is AudioStreamWAV:
+		if (stream.loop_mode != AudioStreamWAV.LOOP_DISABLED) != loop:
+			var wave := stream.duplicate() as AudioStreamWAV
+			wave.loop_mode = AudioStreamWAV.LOOP_FORWARD if loop else AudioStreamWAV.LOOP_DISABLED
+			if loop:
+				wave.loop_begin = 0
+				wave.loop_end = roundi(wave.get_length() * wave.mix_rate)
+			return wave
+	elif stream != null and &"loop" in stream and bool(stream.get(&"loop")) != loop:
+		var copy := stream.duplicate() as AudioStream
+		copy.set(&"loop", loop)
+		return copy
+	return stream
+
+
+func _set_layer_gain(layer: int, gain_db: float) -> void:
+	if _buses != null:
+		_buses.set_layer_gain(layer, gain_db)
+
+
+func _refresh_indoor_mix() -> void:
+	if _buses == null:
+		return
+	var active := occlusion_enabled and not _underwater
+	var mix_gain := indoor_gain_db if active else 0.0
+	# Shared replacement recordings still need their sheltered timbre underwater.
+	var filter_active := active or (_underwater and clips != null)
+	_buses.set_indoor_mix(mix_gain, indoor_cutoff_hz if filter_active else WeatherAudioBuses.FILTER_BYPASS_HZ)
+	_baked_indoor_gain = db_to_linear(mix_gain)
+	for bed in _beds:
+		bed.indoor_gain = _baked_indoor_gain
+	if is_instance_valid(_cardinal_beds):
+		_cardinal_beds.set_baked_indoor_gain(_baked_indoor_gain)
+
+
+func _stop_audio() -> void:
 	_tree_generation += 1
 	_listener_id = 0
 	_mixed_intensity = Vector4.ZERO
-	for index in _open_players.size():
-		_open_players[index].stop()
-		_sheltered_players[index].stop()
+	_cardinal_mix_initialized = false
+	for bed in _beds:
+		bed.stop()
 	if is_instance_valid(_cardinal_beds):
 		_cardinal_beds.stop_beds()
 	for voice in get_children():
@@ -134,6 +305,11 @@ func _physics_process(delta: float) -> void:
 		_target_cardinal_cover = Vector4.ONE
 		_target_rain_portal_openness = 0.0
 		_target_close_rain_cover = 1.0
+	elif not occlusion_enabled:
+		_target_cover = Vector2.ZERO
+		_target_cardinal_cover = Vector4.ZERO
+		_target_rain_portal_openness = 0.0
+		_target_close_rain_cover = 0.0
 	elif _intensity != Vector4.ZERO or _mixed_intensity.length_squared() > AUDIBLE_INTENSITY:
 		_probe_remaining -= delta
 		if _probe_remaining <= 0.0 or new_listener:
@@ -146,7 +322,7 @@ func _physics_process(delta: float) -> void:
 				_rain_portal_openness = _target_rain_portal_openness
 				_close_rain_cover = _target_close_rain_cover
 				_cardinal_mix_initialized = true
-			_probe_remaining = CardinalOcclusion.UPDATE_PERIOD if use_cardinal_occlusion else cover_sample_interval
+			_probe_remaining = cardinal_sample_interval if use_cardinal_occlusion else cover_sample_interval
 	else:
 		_probe_remaining = 0.0
 	_listener_id = listener.get_instance_id()
@@ -186,6 +362,7 @@ func set_underwater(underwater: bool) -> void:
 		return
 	_underwater = underwater
 	_probe_remaining = 0.0
+	_refresh_indoor_mix()
 	if underwater:
 		_target_cover = Vector2.ONE
 		_cover = Vector2.ONE
@@ -198,13 +375,19 @@ func set_underwater(underwater: bool) -> void:
 	elif is_inside_tree():
 		# Re-sample the current observer immediately on the next physics update.
 		_listener_id = 0
-	if is_node_ready():
-		_update_beds()
+	if is_node_ready() and enabled:
+		var listener := _get_listener()
+		_update_beds(listener != null and listener.get_viewport().is_audio_listener_3d())
+
+
+## Runtime route used by the independent Radial Storm thunder bed.
+func get_thunder_bus() -> StringName:
+	return _buses.route(WeatherAudioBuses.Layer.THUNDER) if _buses != null else &"Master"
 
 
 ## Schedules a spatial thunder roll from a strike. Intensity is normalized from zero to one.
 func play_thunder(world_position: Vector3, intensity: float = 1.0) -> void:
-	if not is_inside_tree() or intensity <= 0.0:
+	if not enabled or not is_inside_tree() or intensity <= 0.0:
 		return
 	var listener := _get_listener()
 	if listener == null:
@@ -234,7 +417,7 @@ func _directional_position(authored_offset: Vector3, upwind: Vector3) -> Vector3
 
 
 func _sample_cover(listener: Node3D, upwind: Vector3) -> Vector2:
-	if occlusion_mask == 0:
+	if not occlusion_enabled or occlusion_mask == 0:
 		_target_cardinal_cover = Vector4.ZERO
 		_target_rain_portal_openness = 0.0
 		_target_close_rain_cover = 0.0
@@ -243,7 +426,7 @@ func _sample_cover(listener: Node3D, upwind: Vector3) -> Vector2:
 	var exclude := _listener_colliders(listener)
 	if _cardinal_sampler == null:
 		_cardinal_sampler = CardinalOcclusion.new()
-	var distance := CardinalOcclusion.TRACE_DISTANCE if use_cardinal_occlusion else cover_probe_distance
+	var distance := cardinal_probe_distance if use_cardinal_occlusion else cover_probe_distance
 	var openness := _cardinal_sampler.sample(get_world_3d().direct_space_state, origin, occlusion_mask, exclude, distance)
 	var cover := Vector2(1.0 - openness.upward, 1.0 - openness.in_direction(upwind))
 	if use_cardinal_occlusion:
@@ -291,7 +474,7 @@ func _sample_portal_openings(origin: Vector3, upwind: Vector3, exclude: Array[RI
 
 func _blocked_fraction(from: Vector3, to: Vector3, exclude: Array[RID]) -> float:
 	var direction := to - from
-	if occlusion_mask == 0 or direction.length_squared() < 0.01:
+	if not occlusion_enabled or occlusion_mask == 0 or direction.length_squared() < 0.01:
 		return 0.0
 	var across := direction.cross(Vector3.UP).normalized()
 	if across.is_zero_approx():
@@ -317,48 +500,55 @@ func _listener_colliders(listener: Node3D) -> Array[RID]:
 	return exclude
 
 
-func _update_beds(close_rain_enabled: bool = false) -> void:
-	for index in _emitters.size():
-		var intensity := _mixed_intensity[index]
+func _update_beds(centered_audio_enabled: bool = false) -> void:
+	var basic_rain := _update_directional_and_center_beds(centered_audio_enabled)
+	for index in _beds.size():
+		var intensity := basic_rain if index == 0 else _mixed_intensity[index]
 		var shelter := _cover.x if index < 2 else _cover.y
-		var open := _open_players[index]
-		var sheltered := _sheltered_players[index]
+		var bed := _beds[index]
 		var replaced_by_cardinal := use_cardinal_occlusion and (index == 0 or index == 2)
 		var dry := intensity <= AUDIBLE_INTENSITY and _intensity[index] <= AUDIBLE_INTENSITY
 		if _listener_id == 0 or replaced_by_cardinal or dry:
-			if open.playing:
-				open.stop()
-				sheltered.stop()
+			bed.stop()
 			continue
-		open.volume_linear = maxf(intensity * (1.0 - shelter) * _open_gain[index], SILENT_GAIN)
-		sheltered.volume_linear = maxf(intensity * shelter * _sheltered_gain[index], SILENT_GAIN)
-		if not open.playing and intensity > AUDIBLE_INTENSITY:
-			open.play()
-			sheltered.play()
-	_update_cardinal_beds(close_rain_enabled)
+		bed.mix(intensity, shelter)
+		if intensity > AUDIBLE_INTENSITY:
+			bed.start_if_missing()
 
 
-func _update_cardinal_beds(close_rain_enabled: bool) -> void:
-	if not use_cardinal_occlusion or _listener_id == 0:
+func _update_directional_and_center_beds(centered_audio_enabled: bool) -> float:
+	var rain := _mixed_intensity.x
+	var basic_close_rain := _loop_clips.has(&"rain") and _loop_clips.has(&"close_rain")
+	var basic_whistle := _loop_clips.has(&"wind") and _loop_clips.has(&"whistle")
+	if _listener_id == 0 or not (use_cardinal_occlusion or basic_close_rain or basic_whistle):
 		if is_instance_valid(_cardinal_beds):
 			_cardinal_beds.stop_beds()
-		return
+		return rain
 	if not is_instance_valid(_cardinal_beds):
-		if maxf(_mixed_intensity.x, _mixed_intensity.z) <= AUDIBLE_INTENSITY:
-			return
+		if maxf(rain, _mixed_intensity.z) <= AUDIBLE_INTENSITY:
+			return rain
 		_cardinal_beds = CARDINAL_WEATHER_BEDS.instantiate() as CardinalWeatherBeds
 		add_child(_cardinal_beds)
+		_cardinal_beds.route_buses(_buses)
+		_cardinal_beds.set_clips(_loop_clips, clips != null)
+		_cardinal_beds.set_baked_indoor_gain(_baked_indoor_gain)
 		_cardinal_beds.global_basis = Basis.IDENTITY
 	_cardinal_beds.global_position = _ambience.global_position
+	if not use_cardinal_occlusion:
+		return _cardinal_beds.apply_basic_center_mix(
+			rain, _cover, centered_audio_enabled and basic_close_rain, centered_audio_enabled and basic_whistle,
+			_source_wind_strength, _wind_gust,
+		)
 	var rain_cover := (_cardinal_cover - Vector4.ONE * _rain_portal_openness).max(Vector4.ZERO)
 	_cardinal_beds.apply_mix(
-		_mixed_intensity.x, _mixed_intensity.z, rain_cover, _cardinal_cover, _close_rain_cover, _wind,
-		close_rain_enabled, _source_wind_strength, _wind_gust,
+		rain, _mixed_intensity.z, rain_cover, _cardinal_cover, _close_rain_cover, _wind,
+		centered_audio_enabled, _source_wind_strength, _wind_gust,
 	)
+	return rain
 
 
 func _play_arrived_thunder(world_position: Vector3, intensity: float, generation: int) -> void:
-	if not is_inside_tree() or generation != _tree_generation:
+	if not enabled or not is_inside_tree() or generation != _tree_generation:
 		return
 	var listener := _get_listener()
 	if listener == null or listener.global_position.distance_to(world_position) >= thunder_range:
@@ -372,6 +562,13 @@ func _play_arrived_thunder(world_position: Vector3, intensity: float, generation
 	source.global_position = source_position
 	var open := source.get_node(^"Open") as AudioStreamPlayer3D
 	var sheltered := source.get_node(^"Sheltered") as AudioStreamPlayer3D
+	if _thunder_open != null:
+		open.stream = _thunder_open
+	if _thunder_sheltered != null:
+		sheltered.stream = _thunder_sheltered
+	var baked_sheltered := clips != null and open.stream != sheltered.stream
+	open.bus = get_thunder_bus()
+	sheltered.bus = _buses.route(WeatherAudioBuses.Layer.THUNDER, not baked_sheltered)
 	var level := clampf(intensity, 0.0, 1.0)
 	var pitch := _rng.randf_range(0.89, 1.10)
 	open.max_distance = thunder_range
@@ -379,7 +576,16 @@ func _play_arrived_thunder(world_position: Vector3, intensity: float, generation
 	open.pitch_scale = pitch
 	sheltered.pitch_scale = pitch
 	open.volume_linear = maxf(open.volume_linear * level * (1.0 - cover), SILENT_GAIN)
-	sheltered.volume_linear = maxf(sheltered.volume_linear * level * cover, SILENT_GAIN)
-	open.finished.connect(source.queue_free, CONNECT_ONE_SHOT)
+	var gain := _baked_indoor_gain if baked_sheltered else 1.0
+	sheltered.volume_linear = maxf(sheltered.volume_linear * gain * level * cover, SILENT_GAIN)
+	open.finished.connect(_release_finished_thunder.bind(source), CONNECT_ONE_SHOT)
+	sheltered.finished.connect(_release_finished_thunder.bind(source), CONNECT_ONE_SHOT)
 	open.play()
 	sheltered.play()
+
+
+func _release_finished_thunder(source: Node3D) -> void:
+	var open := source.get_node(^"Open") as AudioStreamPlayer3D
+	var sheltered := source.get_node(^"Sheltered") as AudioStreamPlayer3D
+	if not open.playing and not sheltered.playing:
+		source.queue_free()

@@ -1,3 +1,4 @@
+@tool
 extends MeshInstance3D
 ## Presents the cloud ray card for a full strike while its independent envelope runs.
 
@@ -15,6 +16,7 @@ var intensity: float = 1.0:
 			clear()
 
 var envelope: Curve
+var editor_preview: bool = false
 
 var _supported: bool = false
 var _age: float = 0.0
@@ -28,6 +30,9 @@ var _noise := FastNoiseLite.new()
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		set_process(false)
+		return
 	clear()
 	_supported = _material != null and RenderingServer.get_current_rendering_method() == "forward_plus"
 	if not _supported:
@@ -64,6 +69,11 @@ func set_environment(cloud_top_m: float, wind: Vector2) -> void:
 		_wind = wind
 		if is_processing():
 			_material.set_shader_parameter(&"wind_mps", _wind)
+
+
+func set_effect_tint(tint: Vector3) -> void:
+	if _material != null:
+		_material.set_shader_parameter(&"effect_tint_multiplier", tint)
 
 
 func clear() -> void:

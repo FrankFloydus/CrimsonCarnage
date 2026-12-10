@@ -41,6 +41,7 @@ uniform vec4 deposit_wet_optics = vec4(0.22, 1.0, 1.0, 1.0);
 // Film geometry packs tiling, normal strength, coverage gain and wall coverage.
 uniform vec4 deposit_wet_geometry = vec4(1.0, 0.35, 1.0, 0.37);
 uniform vec2 deposit_wet_finish = vec2(0.30, 0.10);
+uniform float deposit_dust_water_absorption : hint_range(0.0, 1.0) = 1.0;
 
 uniform sampler2D deposit_puddle_coverage : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deposit_puddle_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -141,9 +142,10 @@ void dynamic_sky_apply_deposits(
 
 	float dust_amount = deposit_relief_coverage(deposit_dust_height, ground,
 		weather.z * deposit_dust_geometry.w, deposit_dust_geometry.x, deposit_dust_height_influence);
+	float dust = 0.0;
 	if (dust_amount > 0.0) {
 		float pattern = snow_deposit_noise(ground * deposit_dust_geometry.z + vec2(world_position.y * 0.19, 0.0));
-		float dust = smoothstep(pattern - 0.22, pattern + 0.34, dust_amount) * mix(0.22, 0.92, upward);
+		dust = smoothstep(pattern - 0.22, pattern + 0.34, dust_amount) * mix(0.22, 0.92, upward);
 		dust *= smoothstep(0.0, 0.15, dust_amount);
 		if (dust > 0.001) {
 			TerrainPBR finish = deposit_sample(deposit_dust_albedo, deposit_dust_normal, deposit_dust_orm,
@@ -169,33 +171,42 @@ void dynamic_sky_apply_deposits(
 		return;
 	}
 	float wet = clamp(liquid * mix(deposit_wet_geometry.w, 1.0, upward) * deposit_wet_geometry.z, 0.0, 1.0);
+	// Exposed grain-filled patches absorb water. The diffuse wet tint still darkens them.
+	float dust_blanket = smoothstep(0.55, 0.92, dust_amount) * upward;
+	float absorption = deposit_dust_water_absorption * max(smoothstep(0.32, 0.76, dust), dust_blanket) * (1.0 - snow);
+	float free_water = 1.0 - absorption;
+	float film_wetness = wet * free_water;
+	float puddle_liquid = liquid * free_water;
 	float footprint = max(length(dFdx(ground)), length(dFdy(ground)));
-	vec2 pool = deposit_pool_coverage(ground, liquid, up.y, occlusion, footprint);
+	vec2 pool = deposit_pool_coverage(ground, puddle_liquid, up.y, occlusion, footprint);
 	float puddle = pool.x;
 
-	if (wet > 0.0) {
+	vec3 wet_multiplier = deposit_wet_tint.rgb;
+	if (film_wetness > 0.0) {
 		TerrainPBR finish = deposit_sample(deposit_wet_albedo, deposit_wet_normal, deposit_wet_orm,
 			world_position, up, deposit_wet_geometry.x, deposit_wet_has_maps);
+		wet_multiplier *= mix(vec3(1.0), finish.albedo, free_water);
 		float substrate = smoothstep(0.34, 0.85, surface_roughness);
 		float film_roughness = deposit_wet_optics.x * finish.orm.g * mix(0.58, 1.22, substrate);
-		surface_albedo *= mix(vec3(1.0), finish.albedo * deposit_wet_tint.rgb, wet);
-		surface_roughness = mix(surface_roughness, min(surface_roughness, film_roughness), wet);
-		surface_metallic *= mix(1.0, finish.orm.b * deposit_wet_optics.y, wet);
-		surface_specular = clamp(surface_specular * mix(1.0, deposit_wet_optics.z, wet), 0.0, 1.0);
-		occlusion *= mix(1.0, finish.orm.r, wet * deposit_wet_optics.w);
-		normal_view = deposit_normal(normal_view, up, finish.deviation, view_from_world, wet * deposit_wet_geometry.y);
-		float film = wet * upward * (1.0 - puddle);
+		surface_roughness = mix(surface_roughness, min(surface_roughness, film_roughness), film_wetness);
+		surface_metallic *= mix(1.0, finish.orm.b * deposit_wet_optics.y, film_wetness);
+		surface_specular = clamp(surface_specular * mix(1.0, deposit_wet_optics.z, film_wetness), 0.0, 1.0);
+		occlusion *= mix(1.0, finish.orm.r, film_wetness * deposit_wet_optics.w);
+		normal_view = deposit_normal(normal_view, up, finish.deviation, view_from_world, film_wetness * deposit_wet_geometry.y);
+		float film = film_wetness * upward * (1.0 - puddle);
 		surface_clearcoat = max(surface_clearcoat, film * deposit_wet_finish.x);
 		surface_clearcoat_roughness = mix(surface_clearcoat_roughness, mix(0.34, 0.77, substrate), film);
 	}
+	surface_albedo *= mix(vec3(1.0), wet_multiplier, wet);
 
 	float rain = weather.w * smoothstep(0.90, 0.985, up.y);
 	vec3 contact = vec3(0.0);
-	if (wet > 0.0 && rain_contact_gain > 0.0 && rain_contact_mapping.z > 0.0 && up.y >= 0.35 && weather.w > 0.01) {
+	if (film_wetness > 0.0 && deposit_wet_finish.y > 0.0 && rain_contact_gain > 0.0
+			&& rain_contact_mapping.z > 0.0 && up.y >= 0.35 && weather.w > 0.01) {
 		contact = rain_contact_surface_stamp(world_position, footprint);
-		contact.z *= rain_contact_gain * smoothstep(0.05, 0.45, wet);
+		contact.z *= rain_contact_gain * smoothstep(0.05, 0.45, wet) * free_water;
 	}
-	float film_weight = deposit_wet_finish.y * wet * (1.0 - puddle) * (1.0 - contact.z);
+	float film_weight = deposit_wet_finish.y * film_wetness * (1.0 - puddle) * (1.0 - contact.z);
 	float ripple_detail = rain_puddle_lod(footprint);
 	vec3 impacts = vec3(0.0);
 	vec2 film_normal = vec2(0.0);
@@ -207,7 +218,7 @@ void dynamic_sky_apply_deposits(
 	if (puddle > 0.001) {
 		float ripple_strength = deposit_puddle_ripples.x * mix(0.52, 1.0, pool.y);
 		float water_roughness = rain_puddle_filtered_roughness(deposit_puddle_optics.x,
-			puddle * liquid * ripple_strength, ripple_detail, rain_procedural_pool_variance(deposit_puddle_ripples.y, rain));
+			puddle * puddle_liquid * ripple_strength, ripple_detail, rain_procedural_pool_variance(deposit_puddle_ripples.y, rain));
 		surface_albedo *= mix(vec3(1.0), deposit_puddle_tint.rgb, pool.y);
 		surface_roughness = mix(surface_roughness, water_roughness, puddle);
 		surface_metallic *= 1.0 - puddle;

@@ -1,10 +1,13 @@
 shader_type spatial;
 render_mode cull_disabled, specular_schlick_ggx;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform vec3 dry_color : source_color = vec3(0.31, 0.22, 0.11);
 uniform vec3 pale_color : source_color = vec3(0.57, 0.44, 0.24);
 uniform float vein_contrast : hint_range(0.0, 1.0) = 0.32;
 uniform float openness : hint_range(0.0, 1.0) = 1.0;
+uniform float fragment_opacity : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 world_position;
 varying vec4 fragment_state;
@@ -26,7 +29,7 @@ void fragment() {
 	ALBEDO = mix(dry_color, pale_color, tint);
 	ROUGHNESS = 0.86;
 	SPECULAR = 0.24;
-	ALPHA = life * view_fade * sheltered * contact;
+	ALPHA = life * view_fade * sheltered * contact * fragment_opacity * weather_particle_distance_alpha(distance_to_camera);
 	if (!FRONT_FACING) {
 		NORMAL = -NORMAL;
 	}

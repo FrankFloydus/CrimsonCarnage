@@ -41,7 +41,7 @@ const MORNING_MIST_SCALE := Vector3(0.89645, 0.89412, 0.87493)
 ## Exposure ratios at lunar elevations of 31 and 59 degrees, respectively.
 @export var night_exposure_ratios := Vector2(0.70, 0.97)
 
-## Fraction of the rig's direct moonlight that reaches the ground under the reference overcast.
+## Extra moonlight attenuation under the reference overcast in modes without Dynamic 2D light transmission.
 @export_range(0.0, 1.0, 0.005) var moon_energy_ratio: float = 0.065
 
 ## Linear RGB correction for the low Sun scattering around the reference twilight.
@@ -228,7 +228,8 @@ func _update() -> void:
 	_apply_shadow(_sun, _shadow_opacity, _shadow_enabled, blizzard_weight)
 	if is_instance_valid(_moon):
 		var moon_energy := float(_moon_energy.base(_moon, &"light_energy", false, true))
-		_moon_energy.apply(moon_energy * lerpf(1.0, moon_energy_ratio, blizzard_weight))
+		var moon_scale := 1.0 if rig.get_cloud_mode() == DynamicSky.CloudMode.DYNAMIC_2D else moon_energy_ratio
+		_moon_energy.apply(moon_energy * lerpf(1.0, moon_scale, blizzard_weight))
 		_apply_shadow(_moon, _moon_shadow_opacity, _moon_shadow_enabled, blizzard_weight)
 	var authored_exposure := float(_exposure.base(environment, &"tonemap_exposure"))
 	_exposure.apply(authored_exposure * lerpf(1.0, reference_exposure, blizzard_weight))

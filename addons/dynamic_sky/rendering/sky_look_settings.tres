@@ -6,4 +6,6 @@
 resource_local_to_scene = true
 resource_name = "Sky Look"
 script = ExtResource("1_settings")
-fog_brightness = 1.81
+night_sky_horizon = Color(0.05304657, 0.0764828, 0.12657242, 1)
+night_sky_zenith = Color(0.00696187, 0.01207195, 0.02715824, 1)
+night_sky_glow_lighting = 0.55

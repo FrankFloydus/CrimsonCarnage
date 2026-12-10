@@ -45,13 +45,87 @@ extends Resource
 		emit_changed()
 
 @export_group("Dust Particles")
-## Scales suspended dust, bouncing grit and gust billows independently of the fog. Zero hides all three particle layers.
+## Enables airborne dust cards and grains. Fog, wind and settled dust keep their normal behavior.
+@export var dust_particles_enabled: bool = true:
+	set(value):
+		if dust_particles_enabled == value:
+			return
+		dust_particles_enabled = value
+		emit_changed()
+
+## Scales the number of broad dust cards and fine grains independently of fog. Zero stops dust emission.
 @export_range(0.0, 1.0, 0.01) var dust_particle_density_scale: float = 1.0:
 	set(value):
 		var density := clampf(value, 0.0, 1.0)
 		if dust_particle_density_scale == density:
 			return
 		dust_particle_density_scale = density
+		emit_changed()
+
+## Opacity of airborne dust particles. Zero hides them while preserving wind fog and dust deposits.
+@export_range(0.0, 1.0, 0.01) var dust_particle_alpha: float = 0.60:
+	set(value):
+		var opacity := clampf(value, 0.0, 1.0)
+		if dust_particle_alpha == opacity:
+			return
+		dust_particle_alpha = opacity
+		emit_changed()
+
+## Additional opacity multiplier for large dust swirls after dusk. Fine dust and daylight are unaffected.
+@export_range(0.0, 1.0, 0.01) var night_billow_opacity: float = 0.35:
+	set(value):
+		var opacity := clampf(value, 0.0, 1.0)
+		if night_billow_opacity == opacity:
+			return
+		night_billow_opacity = opacity
+		emit_changed()
+
+## Tint multiplied into the light scattered by dust sprites. White keeps the resolved scene color.
+@export_color_no_alpha var dust_particle_tint: Color = Color.WHITE:
+	set(value):
+		if dust_particle_tint == value:
+			return
+		dust_particle_tint = value
+		emit_changed()
+
+## Scales the width and height of broad dust swirls. One keeps the original size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var dust_card_size: float = 1.0:
+	set(value):
+		if dust_card_size == value:
+			return
+		dust_card_size = value
+		emit_changed()
+
+## Scales suspended grains and fine spots. One keeps the original size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var dust_grain_size: float = 1.0:
+	set(value):
+		if dust_grain_size == value:
+			return
+		dust_grain_size = value
+		emit_changed()
+
+## Nominal dust travel speed at the strongest wind, before gusts. Other dust rendering modes scale relative to 14 m/s.
+@export_range(0.0, 28.0, 0.1, "suffix:m/s") var dust_wind_velocity: float = 14.0:
+	set(value):
+		if dust_wind_velocity == value:
+			return
+		dust_wind_velocity = value
+		emit_changed()
+
+## Controls variation around the mean dust path. Zero makes drift more uniform without changing the shared wind gusts.
+@export_range(0.0, 2.0, 0.01, "suffix:×") var dust_velocity_randomization: float = 1.0:
+	set(value):
+		if dust_velocity_randomization == value:
+			return
+		dust_velocity_randomization = value
+		emit_changed()
+
+## Scales the lifetime clock and motion of dust particles. One runs at normal speed and leaves fog motion independent.
+@export_range(0.1, 2.0, 0.01, "suffix:×") var dust_particle_time_scale: float = 1.0:
+	set(value):
+		if dust_particle_time_scale == value:
+			return
+		dust_particle_time_scale = value
 		emit_changed()
 
 @export_group("Shelter")

@@ -6,10 +6,11 @@ extends Resource
 
 const RadialStormSpawning = preload("res://addons/dynamic_sky/weather/radial_storm_spawning.gd")
 const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weather_library.tres")
+const FACTORY_WEATHER = preload("res://addons/dynamic_sky/configuration/factory_weather.tres")
 
 @export_group("Clock and Location")
 ## Authored starting time in hours. The controller's runtime clock advances independently.
-@export_range(0.0, 24.0, 0.01, "suffix:h") var time_of_day: float = 14.0:
+@export_range(0.0, 24.0, 0.01, "suffix:h") var time_of_day: float = 9.6:
 	set(value):
 		time_of_day = fposmod(value, 24.0)
 		emit_changed()
@@ -37,8 +38,8 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		notify_property_list_changed()
 		emit_changed()
 
-## Geographic latitude in degrees. Positive values are north of the equator.
-@export_range(-89.0, 89.0, 0.1, "degrees") var latitude: float = 35.0:
+## Tilt of the simple solar path in degrees. Astronomy separately defines geographic latitude.
+@export_range(-89.0, 89.0, 0.1, "degrees") var latitude: float = 30.0:
 	set(value):
 		latitude = clampf(value, -89.0, 89.0)
 		emit_changed()
@@ -58,7 +59,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		emit_changed()
 
 @export_group("Weather")
-## Registered profile for scene startup and editor preview. Empty uses Clear.
+## Weather for scene startup and editor preview. Edit the local resource or drop a saved preset here.
 @export var start_weather: DynamicSkyWeather:
 	set(value):
 		_watch_resource(start_weather, value)
@@ -73,7 +74,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 			var settings := DynamicSkyStartWeatherOverrides.new()
 			var base: DynamicSkyWeather = start_weather
 			if base == null:
-				base = preload("res://addons/dynamic_sky/presets/clear.tres")
+				base = FACTORY_WEATHER
 			settings.initialize_from(base)
 			start_weather_overrides = settings
 		notify_property_list_changed()
@@ -93,7 +94,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		notify_property_list_changed()
 		emit_changed()
 
-@export_group("Climate")
+@export_group("Climate and Automation")
 ## Optional seasonal probability table and automatic weather-change schedule.
 @export var climate: DynamicSkyClimate:
 	set(value):
@@ -107,35 +108,29 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		radial_storm_spawning = value
 		emit_changed()
 
-@export_group("Wind")
-## Shared direction-source and gust settings consumed by the wind resolver.
+@export_group("Shared Weather Effects")
+@export_subgroup("Shared Particle Settings")
+## Shared particle visibility and draw-distance limits across the local weather emitters.
+@export var particle_settings: DynamicSkyParticleSettings:
+	set(value):
+		_watch_resource(particle_settings, value)
+		particle_settings = value
+		emit_changed()
+
+@export_subgroup("Wind Simulation")
+## Shared gust timing, front spacing, variation limits and optional direction override. Edit wind speed and gustiness on the weather's Wind module.
 @export var wind_settings: DynamicSkyWindSettings:
 	set(value):
 		_watch_resource(wind_settings, value)
 		wind_settings = value
 		emit_changed()
 
+@export_subgroup("Airborne Weather")
 ## Shared wind-driven mist settings for volumetric, post-process, or disabled presentation.
 @export var wind_fog_settings: DynamicSkyWindFogSettings:
 	set(value):
 		_watch_resource(wind_fog_settings, value)
 		wind_fog_settings = value
-		emit_changed()
-
-## Shared response and translation limits for the optional wind camera-shake component.
-## The DynamicSky root owns its separate enable switch and explicit camera override.
-@export var wind_shake_settings: DynamicSkyWindShakeSettings:
-	set(value):
-		_watch_resource(wind_shake_settings, value)
-		wind_shake_settings = value
-		emit_changed()
-
-@export_group("Weather Effects")
-## Snow spawn volume, cached trajectories, physical wind scale, and flake size.
-@export var snow_settings: DynamicSkySnowSettings:
-	set(value):
-		_watch_resource(snow_settings, value)
-		snow_settings = value
 		emit_changed()
 
 ## Local rain/snow/dust haze densities, colors, and shelter probes.
@@ -145,6 +140,21 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		airborne_settings = value
 		emit_changed()
 
+@export_subgroup("Wind Effects")
+## Shared response and translation limits for the optional wind camera-shake component.
+## The DynamicSky root owns its separate enable switch and explicit camera override.
+@export var wind_shake_settings: DynamicSkyWindShakeSettings:
+	set(value):
+		_watch_resource(wind_shake_settings, value)
+		wind_shake_settings = value
+		emit_changed()
+
+## Enables reversible camera offsets from strong wind.
+@export var wind_shake_enabled: bool = false:
+	set(value):
+		wind_shake_enabled = value
+		emit_changed()
+
 ## Flying debris enablement, wind thresholds, collision, and shelter tuning.
 @export var wind_debris_settings: DynamicSkyWindDebrisSettings:
 	set(value):
@@ -152,18 +162,19 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		wind_debris_settings = value
 		emit_changed()
 
-## Audio shelter probes, smoothing, sound speed, and thunder range.
-@export var weather_audio_settings: DynamicSkyWeatherAudioSettings:
+@export_subgroup("Precipitation")
+## Shared rain rendering and contact controls used by weather profiles with rain.
+@export var rain_settings: DynamicSkyRainSettings:
 	set(value):
-		_watch_resource(weather_audio_settings, value)
-		weather_audio_settings = value
+		_watch_resource(rain_settings, value)
+		rain_settings = value
 		emit_changed()
 
-## Distant strike position, channel shape, branch count, and stroke timing.
-@export var lightning_settings: DynamicSkyLightningSettings:
+## Snow spawn volume, cached trajectories, physical wind scale, and flake size.
+@export var snow_settings: DynamicSkySnowSettings:
 	set(value):
-		_watch_resource(lightning_settings, value)
-		lightning_settings = value
+		_watch_resource(snow_settings, value)
+		snow_settings = value
 		emit_changed()
 
 ## Enables heightfield rain collision and geometry-clipped snow trajectories.
@@ -178,10 +189,20 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		snow_contact_enabled = value
 		emit_changed()
 
-## Opts the viewing camera into reversible offsets from strong wind.
-@export var wind_shake_enabled: bool = false:
+@export_subgroup("Weather Audio")
+## Audio shelter probes, smoothing, sound speed, and thunder range.
+@export var weather_audio_settings: DynamicSkyWeatherAudioSettings:
 	set(value):
-		wind_shake_enabled = value
+		_watch_resource(weather_audio_settings, value)
+		weather_audio_settings = value
+		emit_changed()
+
+@export_subgroup("Lightning Strikes")
+## Distant strike position, channel shape, branch count, and stroke timing.
+@export var lightning_settings: DynamicSkyLightningSettings:
+	set(value):
+		_watch_resource(lightning_settings, value)
+		lightning_settings = value
 		emit_changed()
 
 @export_group("Material Weather")
@@ -194,14 +215,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		emit_changed()
 
 
-@export_group("Rain and Cloud Shadows")
-## Visible rain layers and contacts. Weather-driven wetness, sky, and audio remain independent.
-@export var rain_settings: DynamicSkyRainSettings:
-	set(value):
-		_watch_resource(rain_settings, value)
-		rain_settings = value
-		emit_changed()
-
+@export_group("Cloud Shadows")
 ## Directional cloud-shadow map projection, sampling, strength, and refresh controls.
 @export var cloud_shadow_settings: DynamicSkyCloudShadowSettings:
 	set(value):
@@ -417,6 +431,10 @@ func get_scalar_values() -> Dictionary[StringName, Variant]:
 		&"snow_contact_enabled": snow_contact_enabled,
 		&"wind_shake_enabled": wind_shake_enabled,
 	}
+
+
+func _init() -> void:
+	start_weather = FACTORY_WEATHER.duplicate(true) as DynamicSkyWeather
 
 
 func _validate_property(property: Dictionary) -> void:

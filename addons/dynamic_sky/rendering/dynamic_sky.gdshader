@@ -1,5 +1,5 @@
 shader_type sky;
-render_mode use_half_res_pass;
+render_mode use_half_res_pass, compose_layers_before_fog;
 
 group_uniforms Runtime;
 // Normalized world-space directions from the observer toward the sun and moon.
@@ -19,6 +19,7 @@ uniform float daylight_cloud_transport : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 daylight_cloud_distant_sky = vec3(0.0);
 // Brief lightning illumination of the visible sky and cloud cover.
 uniform float lightning_flash : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 lightning_effect_tint = vec3(1.0);
 // Normalized direction toward a nearby bolt. Zero uses broad cloud lightning.
 uniform vec3 lightning_direction = vec3(0.0);
 // Position of a visible strike relative to the observer, in kilometers. Zero uses angular lighting.
@@ -29,6 +30,8 @@ uniform float lightning_radius_km : hint_range(0.05, 2.0, 0.01) = 0.41;
 uniform float lightning_cloud_strength : hint_range(0.0, 1.5, 0.01) = 0.78;
 // Strength of the suspended mineral haze.
 uniform float dust_density : hint_range(0.0, 1.0) = 0.0;
+// Weather fog's atmospheric scattering strength, independent of the cloud sheets.
+uniform float atmospheric_fog_amount : hint_range(0.0, 1.0) = 0.0;
 // Daylight scattering in the visible dust sky, separate from the lighting cubemap.
 uniform float daylight_dust_scattering_scale = 1.0;
 // Visible radiance of distant mineral haze under a high moon.
@@ -59,10 +62,8 @@ uniform vec3 sky_ground : source_color = vec3(0.29, 0.33, 0.39);
 
 group_uniforms Celestials;
 // Angular radii of the disks in degrees.
-uniform float sun_angular_radius : hint_range(0.1, 4.0, 0.05) = 0.27;
-uniform float moon_angular_radius : hint_range(0.1, 4.0, 0.05) = 0.95;
-// Brightness multiplier for the fixed star field. Zero hides stars.
-uniform float star_brightness : hint_range(0.0, 4.0, 0.05) = 1.0;
+uniform float sun_angular_radius : hint_range(0.1, 4.0, 0.05) = 0.91;
+uniform float moon_angular_radius : hint_range(0.1, 4.0, 0.05) = 0.9457;
 
 group_uniforms Cloud_Volume;
 // Balanced traces at half resolution. High traces denser rays at full resolution.
@@ -163,9 +164,9 @@ vec3 cloud_flash_radiance(vec3 position, vec3 light, float density, float angula
 		}
 	}
 	float scatter = 0.52 + 0.48 * sqrt(clamp(density, 0.0, 1.0));
-	vec3 addition = vec3(0.21, 0.29, 0.43) * strength * scatter * lightning_cloud_strength;
+	vec3 addition = vec3(0.21, 0.29, 0.43) * strength * scatter * lightning_cloud_strength * lightning_effect_tint;
 	float headroom = max(0.74 - max(light.r, max(light.g, light.b)), 0.0);
-	return addition * min(1.0, headroom / max(addition.b, 0.0001));
+	return addition * min(1.0, headroom / max(max(addition.r, max(addition.g, addition.b)), 0.0001));
 }
 
 float low_sun_strength() {
@@ -173,7 +174,11 @@ float low_sun_strength() {
 	return smoothstep(-0.052, 0.011, sun_y) * (1.0 - smoothstep(0.043, 0.24, sun_y));
 }
 
-vec3 atmosphere(vec3 direction) {
+float atmosphere_horizon_reduction(float view_y) {
+	return mix(0.51, 1.0, smoothstep(0.0, 0.39, view_y));
+}
+
+vec3 atmosphere(vec3 direction, bool radiance_bake) {
 	vec3 planet_scatter = planet_atmosphere_scattering(direction);
 	if (sky_color_mode == 1) {
 		float coverage = cloud_mode == 2 ? 0.0 : cloud_coverage;
@@ -195,10 +200,11 @@ vec3 atmosphere(vec3 direction) {
 	radiance *= mix(vec3(1.0), tint, 0.15) * vec3(1.06, 0.91, 0.73);
 	float sunward = max(dot(direction, sun_direction), 0.0);
 	float daylight = smoothstep(-0.075, 0.085, sun_y);
-	float horizon_reduction = mix(0.51, 1.0, smoothstep(0.0, 0.39, view_y));
-	radiance *= mix(mix(0.22, 1.0, pow(sunward, 4.0)), 1.0, daylight) * horizon_reduction;
-	// Aerosols close to the horizon spread low-angle sunlight into a broad warm glow.
-	radiance += vec3(1.41, 0.72, 0.27) * (pow(sunward, 20.0) + 0.28 * pow(sunward, 5.0)) * exp(-view_y * 3.5) * low_sun_strength();
+	radiance *= mix(mix(0.22, 1.0, pow(sunward, 4.0)), 1.0, daylight) * atmosphere_horizon_reduction(view_y);
+	if (cloud_mode != 3) {
+		// Aerosols close to the horizon spread low-angle sunlight into a broad warm glow.
+		radiance += vec3(1.41, 0.72, 0.27) * (pow(sunward, 20.0) + 0.28 * pow(sunward, 5.0)) * exp(-view_y * 3.5) * low_sun_strength();
+	}
 
 	float night = 1.0 - smoothstep(-0.18, 0.02, sun_y);
 	float blue_hour = smoothstep(-0.20, -0.10, sun_y) * (1.0 - smoothstep(-0.065, 0.025, sun_y));
@@ -213,34 +219,13 @@ vec3 atmosphere(vec3 direction) {
 	float storm_haze = cloud_mode == 2 ? 0.0 : smoothstep(0.76, 1.0, cloud_coverage) * (1.0 - smoothstep(0.015, 0.38, view_y));
 	vec3 storm_light = mix(vec3(0.006, 0.012, 0.027), vec3(0.105, 0.151, 0.237), day);
 	radiance = mix(radiance, storm_light, storm_haze * 0.89);
-	float dust_scattering_scale = AT_CUBEMAP_PASS ? 1.0 : daylight_dust_scattering_scale;
+	float dust_scattering_scale = radiance_bake ? 1.0 : daylight_dust_scattering_scale;
 	vec3 dust_scatter = mix(vec3(0.012, 0.008, 0.005), vec3(0.190, 0.153, 0.116) * dust_scattering_scale, day);
 	float dusty_air = dust_density * mix(0.98, 0.90, smoothstep(0.0, 0.65, view_y));
 	radiance = mix(radiance, dust_scatter, dusty_air);
 	radiance += planet_scatter;
 	vec3 ground = sky_ground * mix(0.004, 0.34, day);
 	return mix(radiance, ground, smoothstep(0.0, 0.085, -direction.y));
-}
-
-float star_field(vec3 direction) {
-	vec3 point = direction * 176.0;
-	vec3 cell = floor(point);
-	float brightness = hash_point(cell);
-	float stellar_band = 1.0 - smoothstep(0.0, 0.42, abs(dot(direction, vec3(0.74, 0.41, 0.53))));
-	float threshold = mix(0.979, 0.947, stellar_band);
-	if (brightness < threshold) {
-		return 0.0;
-	}
-	vec3 center = vec3(
-		hash_point(cell + vec3(7.0, 0.0, 0.0)),
-		hash_point(cell + vec3(0.0, 13.0, 0.0)),
-		hash_point(cell + vec3(0.0, 0.0, 23.0))
-	);
-	center = mix(vec3(0.23), vec3(0.77), center);
-	float strength = (brightness - threshold) / (1.0 - threshold);
-	float radius = mix(0.11, 0.23, strength);
-	float distance_to_center = length(fract(point) - center);
-	return (1.0 - smoothstep(radius * 0.18, radius, distance_to_center)) * mix(0.06, 1.0, strength * strength);
 }
 
 #include "res://addons/dynamic_sky/rendering/celestial_appearance.gdshaderinc"
@@ -310,7 +295,7 @@ vec3 cloud_fill_at(float elevation) {
 }
 
 vec4 trace_main_cloud_layer(vec3 direction, bool high_quality, out float first_distance) {
-	vec3 sky_color = atmosphere(direction);
+	vec3 sky_color = atmosphere(direction, false);
 	float sunlight = smoothstep(-0.075, 0.045, sun_direction.y);
 	float daylight = smoothstep(-0.10, 0.14, sun_direction.y);
 	float global_overcast = smoothstep(0.63, 1.0, cloud_coverage);
@@ -538,7 +523,7 @@ vec4 trace_clouds(vec3 direction, bool high_quality) {
 				* 0.089524655 * exp(-dust_density * vec3(1.49, 1.72, 2.01));
 		}
 		light_color += planet_weather_scattering(direction) * 0.06;
-		upper = upper_clouds(direction, upper_distance, atmosphere(direction), light_color, daylight);
+		upper = upper_clouds(direction, upper_distance, atmosphere(direction, false), light_color, daylight);
 	}
 
 	int count = min(extra_cloud_layer_count, MAX_EXTRA_CLOUD_LAYERS);
@@ -555,7 +540,7 @@ vec4 trace_clouds(vec3 direction, bool high_quality) {
 	layers[1] = upper;
 	distances[0] = primary_distance;
 	distances[1] = upper_distance;
-	vec3 sky_color = atmosphere(direction);
+	vec3 sky_color = atmosphere(direction, false);
 	for (int index = 0; index < count; index++) {
 		layers[index + 2] = trace_extra_cloud_layer(
 			direction, sky_color, extra_cloud_layer_shapes[index], extra_cloud_layer_styles[index],
@@ -582,8 +567,200 @@ vec4 trace_clouds(vec3 direction, bool high_quality) {
 	return result;
 }
 
+float sky_horizontal_alignment(vec3 ray, vec3 light_direction) {
+	return dot(ray.xz, light_direction.xz) / max(length(ray.xz) * length(light_direction.xz), 0.001);
+}
+
 #include "res://addons/dynamic_sky/rendering/cloud_modes/layered_cloud_modes.gdshaderinc"
 #include "res://addons/dynamic_sky/rendering/cloud_modes/clear_wisps.gdshaderinc"
+#include "res://addons/dynamic_sky/rendering/color_modes/atmosphere_twilight.gdshaderinc"
+
+float clear_day_height_fog_weight() {
+	return smoothstep(0.13, 0.43, sun_direction.y)
+		* (1.0 - smoothstep(0.12, 0.45, cloud_coverage))
+		* (1.0 - smoothstep(0.0, 0.30, dust_density));
+}
+
+vec3 dynamic_2d_lunar_atmosphere(vec3 ray) {
+	float after_sunset = smoothstep(0.10, 0.22, -sun_direction.y);
+	float moonlight = moon_illumination() * smoothstep(0.0, 0.15, moon_direction.y);
+	float dust_visibility = 1.0 - smoothstep(0.015, 0.33, dust_density);
+	float weight = after_sunset * moonlight * dust_visibility * smoothstep(-0.35, -0.12, ray.y);
+	if (weight <= 0.0) {
+		return vec3(0.0);
+	}
+
+	// Broad atmospheric transport measured separately from the visible lunar disk and its halo.
+	float full_night = smoothstep(0.224, 0.612, -sun_direction.y);
+	float coverage = smoothstep(0.10, 0.66, cloud_coverage);
+	float anisotropy = mix(0.74, 0.61, coverage);
+	float forward = max(dot(ray, moon_direction), 0.0);
+	float phase = pow(pow(1.0 - anisotropy, 2.0) / (1.0 + anisotropy * anisotropy - 2.0 * anisotropy * forward), 1.5);
+	float elevation = max(ray.y, 0.0);
+	float air_path = exp(-7.0 * elevation * elevation);
+	vec3 diffuse = mix(vec3(0.00310, 0.00444, 0.00776), vec3(0.0, 0.00016, 0.00107), full_night);
+	vec3 directional = mix(vec3(0.00891, 0.01200, 0.02082), vec3(0.00737, 0.01029, 0.02037), full_night);
+	vec3 ambient = full_night * vec3(0.00050, 0.00076, 0.00160);
+	// Weather fog and coverage both increase the scattered light visible through gaps.
+	float fog_scatter = 1.06 * (1.0 - exp(-10.0 * atmospheric_fog_amount)) * full_night;
+	float scatter_gain = 1.0 + 0.32 * coverage + fog_scatter;
+	return (ambient + (diffuse + directional * phase) * air_path) * weight * scatter_gain;
+}
+
+vec3 dynamic_2d_air_radiance(vec3 ray, bool radiance_bake) {
+	// Match the clear-air gradient by angle so gaps and distant cloud haze see the same radiance.
+	vec3 radiance = atmosphere(ray, radiance_bake);
+	float elevation = max(ray.y, 0.0);
+	float upper_sky = smoothstep(0.09, 0.61, elevation);
+	float horizon = 1.0 - smoothstep(0.02, 0.19, elevation);
+	float solar_elevation = sun_direction.y;
+	float full_day = smoothstep(0.17, 0.78, solar_elevation);
+	float solar_facing = sky_horizontal_alignment(ray, sun_direction);
+	// At the poles, blend each azimuth response to its mean because the heading is undefined.
+	float azimuth_weight = smoothstep(0.0, 0.30, length(ray.xz));
+	float antisolar = mix(0.381, smoothstep(0.0, 0.72, -solar_facing), azimuth_weight)
+		* (1.0 - smoothstep(0.46, 0.8, solar_elevation));
+	vec3 overhead = mix(vec3(0.53, 0.54, 0.50), vec3(0.64, 0.73, 0.77), full_day);
+	vec3 lower = mix(vec3(1.10, 0.99, 0.87), vec3(0.90, 0.95, 0.97), full_day);
+	vec3 day_gain = mix(lower, overhead, upper_sky);
+	vec3 horizon_gain = mix(vec3(0.91, 1.0, 1.12), vec3(0.88, 0.96, 1.07), full_day);
+	day_gain *= mix(vec3(1.0), horizon_gain, horizon);
+	vec3 antisolar_gain = mix(vec3(0.45, 0.51, 0.60), vec3(0.52, 0.54, 0.57), upper_sky);
+	day_gain *= mix(vec3(1.0), antisolar_gain, antisolar);
+
+	float night_horizon = (1.0 - smoothstep(0.11, 0.34, elevation))
+		* (1.0 - smoothstep(-0.25, TWILIGHT_MIN_SUN_Y, solar_elevation));
+	vec3 night_gain = mix(vec3(0.47, 0.45, 0.50), vec3(0.090, 0.068, 0.058), night_horizon);
+	vec3 gain = mix(night_gain, day_gain, smoothstep(0.015, 0.19, solar_elevation));
+	gain *= mix(0.085, 1.0, smoothstep(-0.31, -0.035, solar_elevation));
+	float packed_horizon_rolloff = 0.0;
+	if (dynamic_2d_packed_density) {
+		float clear_air = 1.0 - smoothstep(0.32, 0.49, cloud_coverage);
+		float daytime = smoothstep(0.025, 0.16, solar_elevation);
+		float low_sun = 1.0 - smoothstep(0.43, 0.75, solar_elevation);
+		float wide_grazing = 1.0 - smoothstep(0.05, 0.17, elevation);
+		float rolloff = 0.29 * exp2(-elevation / 0.018) + 0.18 * low_sun * wide_grazing;
+		packed_horizon_rolloff = rolloff * daytime * clear_air;
+	}
+	float clear_air_weight = 1.0 - smoothstep(0.0, 0.45, dust_density);
+	float air_weight = smoothstep(-0.085, 0.0, ray.y) * clear_air_weight;
+	float daytime_horizon = radiance_bake ? 0.0 : smoothstep(TWILIGHT_HORIZON_MAX_SUN_Y, 0.43, solar_elevation);
+	float packed_horizon_weight = mix(smoothstep(-0.003, 0.004, ray.y), 1.0, daytime_horizon);
+	float packed_air_gain = 1.0 - packed_horizon_rolloff * packed_horizon_weight;
+	vec3 air = radiance * mix(vec3(1.0), gain * packed_air_gain, air_weight);
+
+	float twilight_sun_weight = smoothstep(TWILIGHT_MIN_SUN_Y, -0.025, solar_elevation)
+		* (1.0 - smoothstep(0.025, TWILIGHT_MAX_SUN_Y, solar_elevation));
+	float horizon_extension = smoothstep(-0.36, -0.18, ray.y);
+	float twilight_sky_weight = clear_air_weight * horizon_extension * (1.0 - smoothstep(0.65, 0.9, cloud_coverage));
+	float twilight_weight = twilight_sun_weight * twilight_sky_weight;
+	float horizon_sun_weight = smoothstep(TWILIGHT_HORIZON_MIN_SUN_Y, -TWILIGHT_OUTER_SAMPLE_SUN_Y, solar_elevation);
+	if (radiance_bake) {
+		horizon_sun_weight *= 1.0 - smoothstep(TWILIGHT_OUTER_SAMPLE_SUN_Y, TWILIGHT_HORIZON_MAX_SUN_Y, solar_elevation);
+	}
+	float continuation_weight = horizon_sun_weight * twilight_sky_weight;
+	vec3 sample_ray = ray;
+	// Continue the atmosphere over the horizon when the terrain leaves the sky exposed.
+	// Ease the vertical lookup into the horizontal ray before its square-root mapping.
+	const float horizon_shoulder = 0.0035;
+	if (continuation_weight > 0.0 && ray.y < horizon_shoulder) {
+		float t = clamp(ray.y / horizon_shoulder, 0.0, 1.0);
+		float sample_y = horizon_shoulder * t * t * t * t * t * (15.0 - 24.0 * t + 10.0 * t * t);
+		vec2 horizontal_ray = normalize(ray.xz) * sqrt(1.0 - sample_y * sample_y);
+		sample_ray = vec3(horizontal_ray.x, sample_y, horizontal_ray.y);
+		radiance = atmosphere(sample_ray, radiance_bake);
+		float sample_horizon_weight = mix(smoothstep(-0.003, 0.004, sample_y), 1.0, daytime_horizon);
+		float sample_horizon_gain = 1.0 - packed_horizon_rolloff * sample_horizon_weight;
+		vec3 horizontal_air = radiance * mix(vec3(1.0), gain * sample_horizon_gain, clear_air_weight);
+		air = mix(air, horizontal_air, continuation_weight);
+	}
+	if (twilight_sky_weight > 0.0 && solar_elevation > TWILIGHT_HORIZON_MIN_SUN_Y && solar_elevation < TWILIGHT_MAX_SUN_Y) {
+		vec3 azimuth_terms = twilight_azimuth_terms(sample_ray, sun_direction);
+		vec3 twilight = radiance * twilight_atmosphere_gain(sample_ray.y, azimuth_terms);
+		air = mix(air, twilight, twilight_weight);
+		air *= exp2(twilight_solar_log_gain(sample_ray.y, solar_elevation, azimuth_terms) * twilight_sky_weight);
+	}
+	if (!radiance_bake) {
+		// The height fog supplies the attenuation in clear daylight. Restore the measured
+		// portion of incoming sky radiance across sunward, lateral and opposite bearings.
+		float horizon_light = clear_day_height_fog_weight() * (1.0 - smoothstep(0.04, 0.33, elevation))
+			* smoothstep(-0.006, 0.005, ray.y);
+		float high_sun = smoothstep(0.43, 0.87, solar_elevation);
+		vec3 lateral = mix(vec3(0.60, 0.48, 0.28), vec3(1.05, 0.95, 0.75), high_sun);
+		vec3 sunward = mix(vec3(0.86, 0.88, 0.72), vec3(1.20, 1.18, 1.0), high_sun);
+		vec3 opposite = mix(vec3(0.43, 0.36, 0.25), vec3(0.69, 0.56, 0.40), high_sun);
+		vec3 first_order = (sunward - opposite) * 0.5;
+		vec3 second_order = (sunward + opposite) * 0.5 - lateral;
+		vec3 recovery = lateral + first_order * solar_facing + second_order * solar_facing * solar_facing;
+		vec3 incoming_air = radiance / atmosphere_horizon_reduction(sample_ray.y);
+		air = mix(air, incoming_air, horizon_light * recovery);
+	}
+	return air + dynamic_2d_lunar_atmosphere(ray);
+}
+
+vec3 dynamic_2d_sky_capture(vec3 ray) {
+	vec3 air = sky_color_mode == 0 ? dynamic_2d_air_radiance(ray, true) : atmosphere(ray, true);
+	bool visible_sheet = ray.y > 0.0 || altitude_at(cloud_observer_position_km) >= dynamic_2d_base_km;
+	bool overcast_horizon = ray.y > DYNAMIC_2D_OVERCAST_HORIZON_CUTOFF
+		&& dynamic_2d_overcast_weight(cloud_coverage) > 0.0;
+	if (cloud_coverage <= 0.0 || (!visible_sheet && !overcast_horizon)) {
+		return air;
+	}
+	// Capture the same advected sheets at radiance resolution. Sky convolution filters the
+	// result for rough reflections and diffuse light.
+	float sun_cloud_mask;
+	vec4 clouds = shade_dynamic_2d_clouds(ray, air, sun_direction, moon_direction, cloud_offset,
+		cloud_coverage, moon_illumination(), true, sun_cloud_mask);
+	return air * (1.0 - clouds.a) + clouds.rgb;
+}
+
+vec3 apply_clear_day_height_fog(vec3 color, vec3 ray) {
+	float solar_elevation = sun_direction.y;
+	float weight = clear_day_height_fog_weight() * smoothstep(-0.65, -0.40, ray.y);
+	if (weight <= 0.0) {
+		return color;
+	}
+
+	// Integrate the source Clear baseline height fog along an infinite ray. An upward
+	// ray exits the layer, while a horizontal or downward ray reaches its full optical depth.
+	const float extinction = 0.0002642492;
+	const float falloff = 0.0045054567;
+	const float start_distance = 73.57904;
+	float observer_height = max(cloud_observer_position_km.y * 1000.0, 0.0);
+	float transmittance = 0.0;
+	if (ray.y > 0.0) {
+		float entry_height = observer_height + start_distance * ray.y;
+		float optical_depth = (extinction / falloff) * exp(-falloff * entry_height) / ray.y;
+		transmittance = exp(-optical_depth);
+	}
+	// Distant-sky irradiance and directional in-scatter measured from the source fog.
+	vec3 ambient = vec3(0.0575, 0.0932, 0.1326) + vec3(0.0678, 0.1453, 0.3252) * solar_elevation;
+	vec3 sun_light = vec3(0.8806, 0.5500, 0.1894) + vec3(0.1972, 0.3977, 0.7048) * solar_elevation;
+	float phase = pow(max(dot(ray, sun_direction), 0.0), 5.0);
+	return mix(color, ambient + sun_light * phase, weight * (1.0 - transmittance));
+}
+
+vec3 apply_cloud_bank_horizon_fog(vec3 color, vec3 ray) {
+	float lateral_distance = length(ray.xz);
+	float low_light = 1.0 - smoothstep(0.0, 0.12, sun_direction.y);
+	float broken_banks = smoothstep(0.28, 0.45, cloud_coverage) * (1.0 - smoothstep(0.62, 0.78, cloud_coverage));
+	float weather_fog = smoothstep(0.02, 0.10, atmospheric_fog_amount) * (1.0 - smoothstep(0.035, 0.27, dust_density));
+	float horizon = (1.0 - smoothstep(0.012, 0.080, ray.y)) * smoothstep(-0.45, -0.22, ray.y);
+	float weight = low_light * broken_banks * weather_fog * horizon;
+	if (weight <= 0.0 || lateral_distance <= 0.0) {
+		return color;
+	}
+
+	// Shallow rays cross the full haze column, which scatters light from just above the layer.
+	const float haze_top = 0.080;
+	vec2 heading = ray.xz / lateral_distance * sqrt(1.0 - haze_top * haze_top);
+	vec3 incoming_ray = vec3(heading.x, haze_top, heading.y);
+	vec3 incoming = dynamic_2d_air_radiance(incoming_ray, false)
+		+ night_sky_glow(incoming_ray, sun_direction.y, cloud_coverage, dust_density);
+	float sunset_glare = smoothstep(0.2, 0.8, sky_horizontal_alignment(ray, sun_direction))
+		* smoothstep(-0.16, -0.015, sun_direction.y);
+	return mix(color, incoming * mix(0.53, 0.26, sunset_glare), weight);
+}
 
 void sky() {
 	bool from_space = celestial_mode == 1 || cloud_mode == 4;
@@ -593,64 +770,111 @@ void sky() {
 		ALPHA = 0.0;
 		if (!AT_HALF_RES_PASS) {
 			if (AT_CUBEMAP_PASS) {
-				COLOR = apply_ambient_sky_look(space_backdrop(EYEDIR, true), sun_direction.y);
+				COLOR = apply_ambient_sky_look(space_backdrop(EYEDIR, true), sun_direction.y, EYEDIR.y);
 			} else {
-				COLOR = draw_celestials(vec3(0.0), EYEDIR, true);
+				COLOR = draw_celestials(vec3(0.0), EYEDIR, true, 1.0);
 				COLOR = apply_visible_sky_look(COLOR, sun_direction.y);
 			}
 		}
 	} else if (AT_CUBEMAP_PASS) {
-		// The reflection pass captures slow sky and weather color without tracing the moving volume.
-		COLOR = atmosphere(EYEDIR);
-		if (!AT_HALF_RES_PASS && cloud_mode != 2) {
-			float daylight = smoothstep(-0.18, 0.16, sun_direction.y);
-			float sky_weight = smoothstep(-0.07, 0.29, EYEDIR.y);
-			vec3 cloud_tint = mix(vec3(0.004, 0.007, 0.016), mix(cloud_shadow, cloud_light, 0.26), daylight);
-			cloud_tint *= cloud_fill_at(sun_direction.y);
-			COLOR = mix(COLOR, cloud_tint, cloud_coverage * cloud_coverage * sky_weight * 0.75);
+		if (cloud_mode == 3) {
+			COLOR = AT_HALF_RES_PASS ? vec3(0.0) : dynamic_2d_sky_capture(EYEDIR);
+			// Match ground fill under banks. The fully overcast sheet already emits much less light.
+			float open_sky = 1.0 - smoothstep(0.40, 0.58, cloud_coverage);
+			float bank_gain = mix(0.26, 1.0, open_sky * open_sky * open_sky);
+			float skylight_gain = mix(bank_gain, 0.58, dynamic_2d_overcast_weight(cloud_coverage));
+			// With the Sun high, broken banks admit less diffuse sky light beneath their projected shadows.
+			float broken_banks = smoothstep(0.32, 0.50, cloud_coverage)
+				* (1.0 - clamp((cloud_coverage - 0.50) / 0.19, 0.0, 1.0));
+			float high_sun = smoothstep(0.50, 0.80, sun_direction.y);
+			skylight_gain *= 1.0 - 0.78 * broken_banks * high_sun;
+			if (dynamic_2d_packed_density) {
+				// Broken banks reduce diffuse irradiance. Match the response of the captured
+				// sky across twilight using terrain lit with both directional lights disabled.
+				float solar_elevation = sun_direction.y;
+				float daylight = smoothstep(0.025, 0.20, solar_elevation);
+				float night = smoothstep(0.0, 0.29, -solar_elevation);
+				// Keep the diffuse horizon light on nearby receivers when the direct beam is below the bank.
+				float twilight_bank_gain = mix(0.89, 0.74, night);
+				float daylight_bank_gain = mix(0.095, 0.082, smoothstep(0.22, 0.86, solar_elevation));
+				float tracked_gain = mix(twilight_bank_gain, daylight_bank_gain, daylight);
+				float dust_visibility = 1.0 - smoothstep(0.035, 0.27, dust_density);
+				skylight_gain = mix(skylight_gain, tracked_gain, broken_banks * dust_visibility);
+			}
+			COLOR *= mix(1.0, skylight_gain, dynamic_2d_opacity);
+		} else {
+			// Capture atmospheric color without tracing the moving volume.
+			COLOR = atmosphere(EYEDIR, true);
+			if (!AT_HALF_RES_PASS && cloud_mode != 2) {
+				float daylight = smoothstep(-0.18, 0.16, sun_direction.y);
+				float sky_weight = smoothstep(-0.07, 0.29, EYEDIR.y);
+				vec3 cloud_tint = mix(vec3(0.004, 0.007, 0.016), mix(cloud_shadow, cloud_light, 0.26), daylight);
+				cloud_tint *= cloud_fill_at(sun_direction.y);
+				COLOR = mix(COLOR, cloud_tint, cloud_coverage * cloud_coverage * sky_weight * 0.75);
+			}
 		}
-		COLOR = apply_ambient_sky_look(COLOR * night_storm_irradiance, sun_direction.y);
+		float cloudiness = cloud_mode == 2 ? 0.0 : cloud_coverage;
+		COLOR += night_sky_glow(EYEDIR, sun_direction.y, cloudiness, dust_density) * sky_look_night_glow_lighting;
+		COLOR = apply_ambient_sky_look(COLOR * night_storm_irradiance, sun_direction.y, EYEDIR.y);
 	} else if (AT_HALF_RES_PASS) {
 		vec4 clouds = vec4(0.0);
-		float visible_base = cloud_mode == 3 ? dynamic_2d_base_km : cloud_base_km;
 		bool has_clouds = cloud_mode == 0 ? visible_cloud_volumes(EYEDIR)
-			: cloud_coverage > 0.0 && (EYEDIR.y > 0.0 || altitude_at(cloud_observer_position_km) >= visible_base);
+			: cloud_coverage > 0.0 && (EYEDIR.y > 0.0 || altitude_at(cloud_observer_position_km) >= cloud_base_km);
 		if (!high_volume && has_clouds) {
 			if (cloud_mode == 0) {
 				clouds = trace_clouds(EYEDIR, false);
 			} else if (cloud_mode == 1) {
 				clouds = shade_static_cloud_layer(
-					EYEDIR, atmosphere(EYEDIR), sun_direction, moon_direction, cloud_coverage, moon_illumination()
-				);
-			} else if (cloud_mode == 3) {
-				clouds = shade_dynamic_2d_clouds(
-					EYEDIR, atmosphere(EYEDIR), sun_direction, moon_direction, cloud_offset,
-					cloud_coverage, moon_illumination()
+					EYEDIR, atmosphere(EYEDIR, false), sun_direction, moon_direction, cloud_coverage, moon_illumination()
 				);
 			}
 		}
 		COLOR = clouds.rgb;
 		ALPHA = clouds.a;
 	} else {
-		vec3 color = atmosphere(EYEDIR);
+		vec3 sky_color = cloud_mode == 3 && sky_color_mode == 0
+			? dynamic_2d_air_radiance(EYEDIR, false) : atmosphere(EYEDIR, false);
+		float cloudiness = cloud_mode == 2 ? 0.0 : cloud_coverage;
+		vec3 color = sky_color + night_sky_glow(EYEDIR, sun_direction.y, cloudiness, dust_density);
 		vec3 atmospheric_flash = vec3(0.0);
-		if (EYEDIR.y > 0.0) {
-			color = draw_celestials(color, EYEDIR, false);
-			color += aurora_emission(EYEDIR);
-			atmospheric_flash = flash_in_direction(EYEDIR) * vec3(0.014, 0.023, 0.042);
-			color += atmospheric_flash;
-		}
-		vec4 clouds = HALF_RES_COLOR;
-		if (high_volume && visible_cloud_volumes(EYEDIR)) {
+		float sun_cloud_mask = 0.0;
+		vec4 clouds = cloud_mode == 3 ? vec4(0.0) : HALF_RES_COLOR;
+		if (cloud_mode == 3 && cloud_coverage > 0.0) {
+			// Compose these sheets before the native sky fog and intensity are applied.
+			bool visible_sheet = EYEDIR.y > 0.0 || altitude_at(cloud_observer_position_km) >= dynamic_2d_base_km;
+			bool overcast_horizon = EYEDIR.y > DYNAMIC_2D_OVERCAST_HORIZON_CUTOFF
+				&& dynamic_2d_overcast_weight(cloud_coverage) > 0.0;
+			if (visible_sheet || overcast_horizon) {
+				clouds = shade_dynamic_2d_clouds(EYEDIR, sky_color, sun_direction, moon_direction, cloud_offset,
+					cloud_coverage, moon_illumination(), false, sun_cloud_mask);
+			}
+		} else if (high_volume && visible_cloud_volumes(EYEDIR)) {
 			clouds = trace_clouds(EYEDIR, true);
+		}
+		if (EYEDIR.y > 0.0) {
+			// The solar disk sees the optical thickness of the denser sheet before compositing.
+			float sun_disk_transmission = pow(1.0 - clamp(sun_cloud_mask, 0.0, 1.0), 8.0);
+			color = draw_celestials(color, EYEDIR, false, sun_disk_transmission);
+			color += aurora_emission(EYEDIR);
+			atmospheric_flash = flash_in_direction(EYEDIR) * vec3(0.014, 0.023, 0.042) * lightning_effect_tint;
+			color += atmospheric_flash;
+		} else {
+			color += lunar_halo_below_horizon(EYEDIR);
 		}
 		COLOR = color * (1.0 - clouds.a) + clouds.rgb;
 		if (cloud_mode == 0 && cloud_coverage < 0.18 && clear_wisp_amount > 0.0) {
 			vec4 wisps = clear_wisps(EYEDIR);
 			float wisp_visibility = extra_cloud_layer_count > 0 ? 1.0 - clouds.a : 1.0;
 			COLOR = mix(COLOR, wisps.rgb, wisps.a * wisp_visibility);
+		} else if (cloud_mode == 3 && cloud_coverage < DYNAMIC_2D_WISPS_OVERCAST_CUTOFF
+			&& clear_wisp_amount > 0.0 && dust_density < DYNAMIC_2D_WISPS_DUST_CUTOFF) {
+			COLOR += dynamic_2d_wisp_scattering(EYEDIR, sky_color, clouds.a);
 		}
 		COLOR += atmospheric_rainbow(EYEDIR, sun_direction);
+		if (cloud_mode == 3 && sky_color_mode == 0) {
+			COLOR = apply_clear_day_height_fog(COLOR, EYEDIR);
+			COLOR = apply_cloud_bank_horizon_fog(COLOR, EYEDIR);
+		}
 		if (horizon_fog_strength > 0.0) {
 			float horizon_weight = 1.0 - smoothstep(
 				horizon_fog_direction_y_range.x, horizon_fog_direction_y_range.y, EYEDIR.y

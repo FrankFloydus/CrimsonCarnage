@@ -4,6 +4,8 @@ extends Node3D
 ## Owns the clock, atmosphere, directional lights, and global weather for one world.
 
 signal weather_transition_finished(profile: DynamicSkyWeather)
+signal editor_weather_authored(profile: DynamicSkyWeather)
+signal editor_hour_authored(hour: float)
 ## Reports each civil hour crossed during normal runtime advancement.
 signal civil_hour_changed(hour: int, day_offset: int)
 ## Reports a new Gregorian date at runtime midnight.
@@ -42,7 +44,7 @@ enum ColorMode {
 	SIMPLIFIED_COLOR = 1,
 }
 
-const CLEAR_WEATHER = preload("res://addons/dynamic_sky/presets/clear.tres")
+const FACTORY_WEATHER = DynamicSkyConfiguration.FACTORY_WEATHER
 const WeatherState = preload("res://addons/dynamic_sky/weather/weather_state.gd")
 const RadialStormSpawning = preload("res://addons/dynamic_sky/weather/radial_storm_spawning.gd")
 const RadialStormScheduler = preload("res://addons/dynamic_sky/weather/radial_storm_scheduler.gd")
@@ -52,11 +54,16 @@ const CloudDaylightTransport = preload("res://addons/dynamic_sky/rendering/cloud
 const MaterialWeatherBinding = preload("res://addons/dynamic_sky/surfaces/material_weather_binding.gd")
 const MaterialWeatherPreview = preload("res://addons/dynamic_sky/surfaces/material_weather_preview.gd")
 const EditorSkyMaterial = preload("res://addons/dynamic_sky/rendering/editor_sky_material.gd")
+const LiveWeather = preload("res://addons/dynamic_sky/weather/live_weather.gd")
 const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weather_library.tres")
 const PRECIPITATION_SCENE = preload("res://addons/dynamic_sky/precipitation/precipitation.tscn")
 const AIRBORNE_SCENE = preload("res://addons/dynamic_sky/weather/airborne/airborne_weather.tscn")
+const WIND_DEBRIS_SCENE = preload("res://addons/dynamic_sky/weather/wind_debris/wind_debris.tscn")
+const LIGHTNING_SCENE = preload("res://addons/dynamic_sky/lightning/lightning.tscn")
 const GROUP := &"dynamic_sky_worlds"
 const CLOUD_OFFSET_PERIOD := 128.0
+# The matched clear-weather wind of 0.6 m/s crosses a morph cycle in about 390 seconds.
+const WISP_MORPH_DISTANCE_KM := 0.233
 const MAX_RADIAL_CLOUD_CELLS := 8
 const SOURCE_NIGHT_DUST_FOG_CHROMA := Vector3(1.048197, 0.970968, 1.145661)
 const SOURCE_DAY_DUST_FOG_SCALE := Color(0.74605, 0.73285, 0.80466, 1.0)
@@ -68,7 +75,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 	&"rainbow_settings", &"snow_settings", &"airborne_settings", &"wind_fog_settings",
 	&"screen_settings", &"wind_shake_settings", &"wind_debris_settings",
 	&"weather_audio_settings", &"lightning_settings", &"material_weather_settings",
-	&"rain_settings", &"cloud_shadow_settings", &"radial_storm_spawning",
+	&"rain_settings", &"particle_settings", &"cloud_shadow_settings", &"radial_storm_spawning",
 ]
 
 @export_group("Configuration")
@@ -91,10 +98,17 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 
 @export_group("Clock")
 ## Time in hours. Without Astronomy or custom clock settings, sunrise is at 6 and sunset at 18.
-@export_range(0.0, 24.0, 0.01, "suffix:h") var time_of_day: float = 14.0:
+@export_range(0.0, 24.0, 0.01, "suffix:h") var time_of_day: float = 9.6:
 	set(value):
-		time_of_day = fposmod(value, 24.0)
+		var hour := fposmod(value, 24.0)
+		var authored_change := (
+			Engine.is_editor_hint() and is_node_ready()
+			and not _advancing_clock and not is_equal_approx(time_of_day, hour)
+		)
+		time_of_day = hour
 		_celestial_changed()
+		if authored_change:
+			editor_hour_authored.emit(time_of_day)
 
 ## Real seconds per full day when the separate day and night schedule is inactive.
 @export_range(0.0, 3600.0, 1.0, "or_greater", "suffix:s") var day_length_seconds: float = 0.0
@@ -118,8 +132,8 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 			_clock.reset(_calendar_day_offset, time_of_day, astronomy)
 			set_process(not Engine.is_editor_hint() or use_system_time)
 
-## Geographic latitude in degrees. Positive values are north of the equator.
-@export_range(-89.0, 89.0, 0.1, "degrees") var latitude: float = 35.0:
+## Tilt of the simple solar path in degrees. Astronomy separately defines geographic latitude.
+@export_range(-89.0, 89.0, 0.1, "degrees") var latitude: float = 30.0:
 	set(value):
 		latitude = clampf(value, -89.0, 89.0)
 		_celestial_changed()
@@ -160,7 +174,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_planets_changed()
 
 @export_group("Weather")
-## Registered profile for scene startup and editor preview. Empty uses Clear.
+## Weather for scene startup and editor preview. Edit the local resource or drop a saved preset here.
 @export var start_weather: DynamicSkyWeather:
 	set(value):
 		_watch_resource_change(start_weather, value, _start_weather_changed)
@@ -173,7 +187,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		override_start_weather = value
 		if value and start_weather_overrides == null and configuration == null:
 			var settings := DynamicSkyStartWeatherOverrides.new()
-			settings.initialize_from(start_weather if start_weather != null else CLEAR_WEATHER)
+			settings.initialize_from(start_weather if start_weather != null else FACTORY_WEATHER)
 			start_weather_overrides = settings
 		notify_property_list_changed()
 		_start_weather_changed()
@@ -185,7 +199,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		start_weather_overrides = value
 		_start_weather_changed()
 
-## Reusable weather library that travels with this rig into other scenes. Empty uses stock presets.
+## Weather entries for the demo and runtime menus. An empty array uses the stock library.
 @export_storage var weather_presets: Array[DynamicSkyWeather] = DEFAULT_WEATHER_LIBRARY.presets.duplicate():
 	set(value):
 		weather_presets = DEFAULT_WEATHER_LIBRARY.presets.duplicate() if value.is_empty() else value
@@ -204,19 +218,15 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 			_apply_sky()
 			_apply_weather_effects(0.0)
 
-@export_group("Wind")
-## Shared airflow direction and gust settings for clouds, particles, audio, and wind receivers.
-@export var wind_settings: DynamicSkyWindSettings = preload("res://addons/dynamic_sky/weather/wind/wind_settings.tres")
-
-@export_group("Climate")
-## Optional seasonal weather schedule. Empty leaves changes under manual control.
+@export_group("Climate and Automation")
+## Seasonal blending, temperature offsets, and optional automatic weather changes.
 @export var climate: DynamicSkyClimate:
 	set(value):
+		_watch_resource_change(climate, value, _climate_settings_changed)
 		climate = value
-		_climate_time_remaining = 0.0
+		_climate_settings_changed()
 
 
-@export_group("Radial Storm Spawning")
 ## Optional schedule for storms that travel across the active camera. Manually placed storms remain independent.
 @export var radial_storm_spawning: RadialStormSpawning
 
@@ -270,7 +280,12 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		cloud_shadow_settings = value
 		_effect_settings_changed()
 
-@export_group("Atmospheric Optics")
+@export_group("Shared Weather Effects")
+@export_subgroup("Wind Simulation")
+## Shared gust timing, front spacing, variation limits and optional direction override. Edit wind speed and gustiness on the weather's Wind module.
+@export var wind_settings: DynamicSkyWindSettings = preload("res://addons/dynamic_sky/weather/wind/wind_settings.tres")
+
+@export_subgroup("Atmospheric Optics")
 ## Anti-solar rainbow optics and lingering rain/fog moisture. Disabled in the saved default.
 ## This resource owns the effect's tuning; the sky material receives its runtime outputs.
 @export var rainbow_settings: DynamicSkyRainbowSettings:
@@ -282,7 +297,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 			rainbow_settings.changed.connect(_rainbow_settings_changed)
 		_rainbow_settings_changed()
 
-@export_group("Precipitation")
+@export_subgroup("Precipitation")
 ## Visible near, middle, and distant rain, optics, splashes, and storm spray.
 ## Its enable switch leaves the weather rain channel, sky, audio, and surface wetness independent.
 @export var rain_settings: DynamicSkyRainSettings:
@@ -297,6 +312,14 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 	set(value):
 		_watch_effect_settings(snow_settings, value)
 		snow_settings = value
+		_effect_settings_changed()
+
+@export_subgroup("Shared Particle Settings")
+## Shared particle visibility and draw-distance limits across precipitation, dust, and wind debris.
+@export var particle_settings: DynamicSkyParticleSettings:
+	set(value):
+		_watch_effect_settings(particle_settings, value)
+		particle_settings = value
 		_effect_settings_changed()
 
 ## Camera used to position precipitation and update its shelter/collision field. Empty follows the active viewport camera.
@@ -318,7 +341,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Airborne Weather")
+@export_subgroup("Airborne Weather")
 ## Local rain mist, snow haze, sand density, colors, and shelter probes.
 ## Empty restores the component's saved standalone settings.
 @export var airborne_settings: DynamicSkyAirborneSettings:
@@ -336,7 +359,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Screen Weather")
+@export_subgroup("Screen Weather")
 ## Camera droplets, frost, heat distortion, and shelter response.
 ## Empty restores the component's saved standalone settings.
 @export var screen_settings: DynamicSkyScreenSettings:
@@ -352,7 +375,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Wind Camera Shake")
+@export_subgroup("Wind Effects")
 ## Wind thresholds, view offsets, frequency, response, and shelter for optional camera shake.
 ## Empty restores the component's saved standalone settings.
 @export var wind_shake_settings: DynamicSkyWindShakeSettings:
@@ -374,7 +397,6 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Wind Debris")
 ## Enables flying debris and owns wind thresholds, shelter, and surface collision.
 ## Empty restores the component's saved standalone settings.
 @export var wind_debris_settings: DynamicSkyWindDebrisSettings:
@@ -390,8 +412,8 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Weather Audio")
-## Rain and wind occlusion probes, audio smoothing, thunder range, and sound speed.
+@export_subgroup("Weather Audio")
+## Weather recordings, their mix levels, sound occlusion, and thunder propagation.
 ## Empty restores the component's saved standalone settings.
 @export var weather_audio_settings: DynamicSkyWeatherAudioSettings:
 	set(value):
@@ -406,7 +428,7 @@ const CONFIGURATION_REFERENCES: Array[StringName] = [
 		_effect_settings_changed()
 
 
-@export_group("Lightning Strikes")
+@export_subgroup("Lightning Strikes")
 ## Strike geometry, observer distance, collision, branch, and return-stroke tuning.
 ## Empty restores the component's saved standalone settings.
 @export var lightning_settings: DynamicSkyLightningSettings:
@@ -535,9 +557,12 @@ var _weather := WeatherState.new()
 var _radial_storm_scheduler := RadialStormScheduler.new()
 var _clock := SkyClock.new()
 var _advancing_clock: bool = false
-var _cloud_offset: Vector2 = Vector2.ZERO
+## Keep subpixel movement even after the Dynamic 2D pattern has traveled many kilometers.
+var _cloud_offset_x := 0.0
+var _cloud_offset_z := 0.0
 var _cloud_clock_origin: float = 0.0
 var _cloud_motion_seconds: float = 0.0
+var _wisp_motion := Vector3.ZERO
 var _cloud_run_seed: int = randi()
 var _cloud_startup_offsets := Vector3.ZERO
 var _cloud_authored_parameters: Dictionary[StringName, Variant] = {}
@@ -550,10 +575,12 @@ var _planet_sun_direction := Vector3.ZERO
 var _planet_moon_direction := Vector3.ZERO
 var _sky_parameter_bases: Dictionary[StringName, Variant] = {}
 var _wind_phase: float = 0.0
+var _wind_direction_elapsed: float = 0.0
 var _rainbow_moisture: float = 0.0
 var _flash_remaining: float = 0.0
 var _flash_intensity: float = 0.0
 var _flash_world_position: Vector3
+var _sheet_light_base_color := Color.WHITE
 var _lightning_rng := RandomNumberGenerator.new()
 var _lightning_budget: float = 0.0
 var _climate_rng := RandomNumberGenerator.new()
@@ -588,6 +615,9 @@ var _editor_weather_camera: Camera3D
 var _editor_weather_position := Vector3.ZERO
 var _preview_precipitation
 var _preview_airborne: DynamicSkyAirborneWeather
+var _preview_wind_debris: DynamicSkyWindDebris
+var _preview_lightning: DynamicSkyLightning
+var _preview_sheet_light: DirectionalLight3D
 var _preview_surfaces: Array[DynamicSkySurface] = []
 var _preview_material_weather := MaterialWeatherPreview.new()
 var _preview_material_refresh := 0.0
@@ -605,6 +635,10 @@ var _resolved_start_weather: DynamicSkyWeather
 @onready var _screen_weather: DynamicSkyScreenWeather = get_node_or_null("ScreenWeather")
 @onready var _modifiers: DynamicSkyModifierStack = get_node_or_null("Modifiers")
 @onready var _exposure: DynamicSkyWeatherExposure = get_node_or_null("WeatherExposure")
+
+
+func _init() -> void:
+	start_weather = FACTORY_WEATHER.duplicate(true) as DynamicSkyWeather
 
 
 func _enter_tree() -> void:
@@ -639,6 +673,11 @@ func _effect_settings_changed() -> void:
 			_preview_material_refresh = 0.0
 			_apply_sky()
 		_apply_weather_effects(0.0)
+
+
+func _climate_settings_changed() -> void:
+	_climate_time_remaining = 0.0
+	_preview_material_refresh = 0.0
 
 
 func _apply_effect_authoring() -> void:
@@ -696,6 +735,8 @@ func _apply_effect_authoring() -> void:
 	var strikes := get_node_or_null("LightningStrikes")
 	if strikes != null:
 		strikes.observer = lightning_observer
+	if is_node_ready():
+		_sync_particle_draw_distance()
 	_sync_preview_effect_settings()
 
 
@@ -747,6 +788,10 @@ func _ready() -> void:
 		set_process(false)
 		return
 
+	# A local-to-scene material may have been bound before PackedScene copied its saved parameters.
+	_apply_authored_render_modes()
+	_sheet_light_base_color = _lightning.light_color
+	_sync_particle_draw_distance()
 	_weather.apply(_starting_profile())
 	_cloud_authored_parameters.assign(cloud_settings.get_shader_parameters() if cloud_settings != null else {})
 	_refresh_cloud_startup_offsets()
@@ -756,8 +801,6 @@ func _ready() -> void:
 		rainbow_settings.changed.connect(_rainbow_settings_changed)
 	if _exposure != null:
 		_exposure.settings = exposure_settings
-	if volumetric_quality >= 0:
-		_set_sky_parameter(&"volumetric_quality", volumetric_quality)
 	if use_system_time:
 		_synchronize_system_time()
 	_cloud_clock_origin = _absolute_hour()
@@ -774,9 +817,13 @@ func _ready() -> void:
 	_apply_sky()
 	_apply_weather_effects(0.0)
 	set_process(not Engine.is_editor_hint() or use_system_time)
+	if not Engine.is_editor_hint():
+		LiveWeather.attach(self)
 
 
 func _exit_tree() -> void:
+	if not Engine.is_editor_hint():
+		LiveWeather.detach(self)
 	_radial_storm_scheduler.stop()
 	_planet_lighting.clear()
 	_restore_authored_sky_parameters()
@@ -795,6 +842,7 @@ func _process(delta: float) -> void:
 		return
 	if wind_settings != null:
 		_wind_phase += delta * wind_settings.phase_speed()
+		_wind_direction_elapsed += delta
 	var absolute_hour := _absolute_hour()
 	var next_absolute_hour := _next_clock_hour(absolute_hour, delta)
 	if use_system_time:
@@ -822,14 +870,27 @@ func _process(delta: float) -> void:
 		))
 	else:
 		_apply_sky()
-	if _cloud_shadows != null:
-		var camera := get_viewport().get_camera_3d()
-		_cloud_projector_active = _cloud_shadows.apply_sky(
-			_sun, _sky_material, global_position, camera, delta
-		)
+	_update_cloud_projector(get_viewport().get_camera_3d(), delta)
 	_apply_weather_effects(delta)
 	if completed_profile != null:
 		weather_transition_finished.emit(completed_profile)
+
+
+func _update_cloud_projector(camera: Camera3D, delta: float) -> void:
+	if _cloud_shadows == null:
+		return
+	var target := _sun
+	var sun_can_project := (
+		is_instance_valid(_sun) and _sun.light_energy > 0.0
+		and _sun.global_basis.z.y > DynamicSkyCloudShadows.MIN_SUN_ELEVATION
+	)
+	if (
+		get_cloud_mode() == CloudMode.DYNAMIC_2D and not sun_can_project
+		and is_instance_valid(_moon) and _moon.light_energy > 0.0
+	):
+		target = _moon
+	var projected := _cloud_shadows.apply_sky(target, _sky_material, global_position, camera, delta)
+	_cloud_projector_active = projected and target == _sun
 
 
 func _validate_property(property: Dictionary) -> void:
@@ -889,12 +950,15 @@ func _apply_configuration() -> void:
 
 
 func _sync_environment_resources() -> void:
+	if Engine.is_editor_hint() and not is_inside_tree():
+		return
 	var world_environment := get_node_or_null("WorldEnvironment") as WorldEnvironment
 	var active_environment := null if world_environment == null else world_environment.environment
 	var active_sky: Sky = active_environment.sky if active_environment != null else null
 	var active_material := active_sky.sky_material as ShaderMaterial if active_sky != null else null
 	var preview_needs_rebind := (
-		Engine.is_editor_hint() and active_material != null and _editor_sky_material.requires_rebind()
+		Engine.is_editor_hint() and active_material != null and active_material.shader != null
+		and not _editor_sky_material.is_bound_to(active_sky, active_material, self)
 	)
 	if (
 		active_environment == _environment and active_sky == _native_sky
@@ -915,13 +979,18 @@ func _sync_environment_resources() -> void:
 	_environment = active_environment
 	_native_sky = active_sky
 	_native_sky_material = active_material
-	_sky_material = _editor_sky_material.bind(active_sky, active_material) if Engine.is_editor_hint() else active_material
-	if _sky_material != null:
-		if cloud_mode >= 0:
-			_set_sky_parameter(&"cloud_mode", cloud_mode)
-		if color_mode >= 0:
-			_set_sky_parameter(&"sky_color_mode", color_mode)
-	if _sky_material != null and volumetric_quality >= 0:
+	_sky_material = _editor_sky_material.bind(active_sky, active_material, self) if Engine.is_editor_hint() else active_material
+	_apply_authored_render_modes()
+
+
+func _apply_authored_render_modes() -> void:
+	if _sky_material == null:
+		return
+	if cloud_mode >= 0:
+		_set_sky_parameter(&"cloud_mode", cloud_mode)
+	if color_mode >= 0:
+		_set_sky_parameter(&"sky_color_mode", color_mode)
+	if volumetric_quality >= 0:
 		_set_sky_parameter(&"volumetric_quality", volumetric_quality)
 
 
@@ -1079,11 +1148,13 @@ func capture_state() -> DynamicSkySnapshot:
 	snapshot.day_offset = _calendar_day_offset
 	snapshot.day_length_seconds = day_length_seconds
 	snapshot.use_system_time = use_system_time
-	snapshot.cloud_offset = _cloud_offset
+	snapshot.cloud_offset = Vector2(_cloud_offset_x, _cloud_offset_z)
 	snapshot.cloud_motion_seconds = _cloud_motion_seconds
+	snapshot.wisp_motion = _wisp_motion
 	snapshot.cloud_clock_hours = _absolute_hour() - _cloud_clock_origin
 	snapshot.cloud_startup_offsets = _cloud_startup_offsets
 	snapshot.wind_phase = _wind_phase
+	snapshot.wind_direction_elapsed_seconds = _wind_direction_elapsed
 	snapshot.rainbow_moisture = _rainbow_moisture
 	snapshot.cloud_mode = get_cloud_mode()
 	snapshot.color_mode = get_color_mode()
@@ -1107,6 +1178,7 @@ func restore_state(snapshot: DynamicSkySnapshot) -> bool:
 		or not is_finite(snapshot.day_length_seconds) or snapshot.day_length_seconds < 0.0
 		or not snapshot.cloud_offset.is_finite()
 		or not is_finite(snapshot.cloud_motion_seconds) or snapshot.cloud_motion_seconds < 0.0
+		or not snapshot.wisp_motion.is_finite()
 		or not is_finite(snapshot.cloud_clock_hours) or not snapshot.cloud_startup_offsets.is_finite()
 		or not is_finite(snapshot.rainbow_moisture)
 		or snapshot.rainbow_moisture < 0.0 or snapshot.rainbow_moisture > 2.0
@@ -1122,11 +1194,16 @@ func restore_state(snapshot: DynamicSkySnapshot) -> bool:
 	_calendar_day_offset = snapshot.day_offset
 	day_length_seconds = snapshot.day_length_seconds
 	use_system_time = snapshot.use_system_time
-	_cloud_offset = snapshot.cloud_offset.posmod(CLOUD_OFFSET_PERIOD)
+	_cloud_offset_x = snapshot.cloud_offset.x
+	_cloud_offset_z = snapshot.cloud_offset.y
 	_cloud_motion_seconds = snapshot.cloud_motion_seconds
+	_wisp_motion = snapshot.wisp_motion
 	_cloud_clock_origin = float(snapshot.day_offset) * 24.0 + fposmod(snapshot.time_of_day, 24.0) - snapshot.cloud_clock_hours
 	_cloud_startup_offsets = snapshot.cloud_startup_offsets
 	_wind_phase = snapshot.wind_phase
+	_wind_direction_elapsed = snapshot.wind_direction_elapsed_seconds
+	if _wind_direction_elapsed < 0.0:
+		_wind_direction_elapsed = _wind_phase * wind_settings.gust_period_seconds if wind_settings != null else 0.0
 	_rainbow_moisture = snapshot.rainbow_moisture
 	_flash_remaining = 0.0
 	_lightning_budget = 0.0
@@ -1154,6 +1231,11 @@ func get_temperature_at(world_position: Vector3) -> float:
 	return _get_clear_temperature() + float(get_weather_at(world_position)[&"temperature_offset"])
 
 
+## Returns spring, summer, autumn, and winter weights for the current weather calendar.
+func get_season_weights() -> Vector4:
+	return _season_weights_at(time_of_day) if climate != null else Vector4(0.0, 1.0, 0.0, 0.0)
+
+
 ## Returns world-space wind at a point, including coherent local gusts, in meters per second.
 func get_wind_at(world_position: Vector3) -> Vector3:
 	if is_space_mode():
@@ -1164,8 +1246,17 @@ func get_wind_at(world_position: Vector3) -> Vector3:
 	var base_wind: Vector2 = conditions[&"wind"]
 	var gustiness: float = conditions[&"gustiness"]
 	if wind_settings != null:
-		return wind_settings.sample_wind(base_wind, gustiness, world_position, _wind_phase, self)
+		return wind_settings.sample_wind(base_wind, gustiness, world_position, _wind_phase, self, _wind_direction_elapsed)
 	return Vector3(base_wind.x, 0.0, base_wind.y)
+
+
+## Returns the separately scaled directional wind output used by foliage receivers.
+func get_directional_wind_at(world_position: Vector3) -> Vector3:
+	if wind_settings == null:
+		return get_wind_at(world_position)
+	if not wind_settings.directional_source_enabled:
+		return Vector3.ZERO
+	return get_wind_at(world_position) * wind_settings.directional_source_speed_scale
 
 
 func _get_observer_wind() -> Vector2:
@@ -1183,7 +1274,7 @@ func _get_view_wind_sample() -> Vector4:
 		return Vector4(wind.x, 0.0, wind.y, 1.0)
 	var camera := _get_weather_camera()
 	var point := global_position if camera == null else camera.global_position
-	return wind_settings.sample_wind_and_gust(wind, _view_weather[&"gustiness"], point, _wind_phase, self)
+	return wind_settings.sample_wind_and_gust(wind, _view_weather[&"gustiness"], point, _wind_phase, self, _wind_direction_elapsed)
 
 
 ## Returns the world-space unit direction toward the sun.
@@ -1219,7 +1310,7 @@ func get_moon_direction() -> Vector3:
 	if astronomy != null:
 		base_moon = _astronomy_state[&"moon_direction"]
 	if celestial_settings != null:
-		return celestial_settings.resolve_moon_direction(base_moon, get_sun_direction(), latitude, north_rotation)
+		return celestial_settings.resolve_moon_direction(base_moon, get_sun_direction(), latitude, north_rotation, astronomy == null)
 	return base_moon
 
 
@@ -1241,23 +1332,31 @@ func set_calendar_day_offset(day_offset: int) -> void:
 
 ## Requests lightning in the distant cloud deck ahead of the active camera.
 func trigger_lightning() -> void:
-	if _strikes != null and not Engine.is_editor_hint() and not is_space_mode():
+	if is_space_mode():
+		return
+	if _preview_lightning != null and is_instance_valid(_editor_weather_camera):
+		_preview_lightning.preview_near_observer(_editor_weather_camera)
+	elif _strikes != null and not Engine.is_editor_hint():
 		_strikes.strike_near_observer()
 
 
-func _advance_lightning(delta: float) -> void:
+func _advance_lightning(delta: float, editor_camera: Camera3D = null) -> void:
+	var effect := _preview_lightning if Engine.is_editor_hint() else _strikes
 	var bolt_rate: float = _view_weather[&"lightning_rate"]
 	var sheet_rate: float = _view_weather[&"sheet_lightning_rate"]
 	var rate := bolt_rate + sheet_rate
-	if rate < 0.05 or _strikes == null or is_space_mode():
+	if rate < 0.05 or effect == null or is_space_mode():
 		_lightning_budget = 0.0
 		return
 	if _lightning_budget == 0.0:
 		_lightning_budget = _lightning_rng.randf_range(0.32, 0.55)
 	_lightning_budget -= rate * delta / 60.0
-	if _lightning_budget <= 0.0 and _flash_remaining == 0.0 and not _strikes.is_processing():
+	if _lightning_budget <= 0.0 and _flash_remaining == 0.0 and not effect.is_processing():
 		var sheet_only := sheet_rate > 0.0 and _lightning_rng.randf() * rate >= bolt_rate
-		_strikes.strike_near_observer(sheet_only)
+		if editor_camera != null:
+			effect.preview_near_observer(editor_camera, sheet_only)
+		else:
+			effect.strike_near_observer(sheet_only)
 		_lightning_budget = _lightning_rng.randf_range(0.56, 1.44)
 
 
@@ -1270,9 +1369,15 @@ func trigger_lightning_at(world_position: Vector3) -> void:
 func _on_lightning_struck(world_position: Vector3, intensity: float) -> void:
 	if is_space_mode():
 		return
-	_flash_remaining = 0.0 if _strikes.is_processing() else maxf(lightning_duration, 0.05)
+	var effect := _preview_lightning if Engine.is_editor_hint() else _strikes
+	if effect == null:
+		return
+	_flash_remaining = 0.0 if effect.is_processing() else maxf(lightning_duration, 0.05)
 	_flash_intensity = intensity
-	_flash_world_position = _strikes.get_flash_position()
+	_flash_world_position = effect.get_flash_position()
+	if Engine.is_editor_hint():
+		_apply_sky()
+		return
 	if _exposure != null and _strikes.is_processing():
 		_exposure.hold_night_storm_exposure()
 	if _audio != null and _thunder_exposure > 0.0:
@@ -1281,7 +1386,7 @@ func _on_lightning_struck(world_position: Vector3, intensity: float) -> void:
 
 
 func _starting_profile() -> DynamicSkyWeather:
-	var base := start_weather if start_weather != null else CLEAR_WEATHER
+	var base := start_weather if start_weather != null else FACTORY_WEATHER
 	if not override_start_weather or start_weather_overrides == null:
 		return base
 	if _resolved_start_weather == null:
@@ -1292,10 +1397,12 @@ func _starting_profile() -> DynamicSkyWeather:
 func _start_weather_changed() -> void:
 	_resolved_start_weather = null
 	if is_node_ready() and Engine.is_editor_hint():
-		_weather.apply(_starting_profile())
+		var profile := _starting_profile()
+		_weather.apply(profile)
 		_preview_material_refresh = 0.0
 		_refresh_view_weather()
 		_apply_sky()
+		editor_weather_authored.emit(profile)
 
 
 ## Updates the transient visual effects from the 3D editor's observer and the authored weather.
@@ -1308,17 +1415,23 @@ func update_editor_weather_preview(camera: Camera3D, delta: float, scene_root: N
 	var cloud_motion := cloud_settings != null and cloud_settings.preview_cloud_movement
 	if cloud_motion:
 		_advance_cloud_motion(delta)
-	if observer_changed or cloud_motion or Time.get_ticks_msec() >= _editor_shader_refresh_at:
+	var was_flashing := _flash_remaining > 0.0 or (_preview_lightning != null and _preview_lightning.is_processing())
+	_update_editor_lightning(camera, delta)
+	var flashing := _flash_remaining > 0.0 or (_preview_lightning != null and _preview_lightning.is_processing())
+	if observer_changed or cloud_motion or was_flashing or flashing or Time.get_ticks_msec() >= _editor_shader_refresh_at:
 		_apply_sky()
+	_update_cloud_projector(camera, delta)
 	var active := not is_space_mode()
 	var rain: float = _view_weather[&"rain"] if active else 0.0
 	var snow: float = _view_weather[&"snow"] if active else 0.0
 	var dust: float = _view_weather[&"dust"] if active else 0.0
 	if wind_settings != null:
 		_wind_phase += delta * wind_settings.phase_speed()
+		_wind_direction_elapsed += delta
 	var wind_sample := _get_view_wind_sample()
 	var wind := Vector2(wind_sample.x, wind_sample.z)
 	var elevation := get_sun_direction().y
+	_update_camera_weather_exposure(camera, rain, dust, elevation, delta)
 	if _preview_precipitation == null and _precipitation != null and maxf(rain, snow) > 0.0:
 		_preview_precipitation = PRECIPITATION_SCENE.instantiate()
 		_preview_precipitation.editor_preview = true
@@ -1328,6 +1441,7 @@ func update_editor_weather_preview(camera: Camera3D, delta: float, scene_root: N
 		add_child(_preview_precipitation, false, Node.INTERNAL_MODE_BACK)
 	if _preview_precipitation != null:
 		_preview_precipitation.camera_override = camera
+		_preview_precipitation.set_observer_active(_weather_particles_enabled())
 		_preview_precipitation.apply_weather(rain, snow, wind, dust, elevation)
 	if _preview_airborne == null and _airborne != null and (maxf(rain, maxf(snow, dust)) > 0.0 or wind.length() > 5.0):
 		_preview_airborne = AIRBORNE_SCENE.instantiate() as DynamicSkyAirborneWeather
@@ -1337,8 +1451,57 @@ func update_editor_weather_preview(camera: Camera3D, delta: float, scene_root: N
 	if _preview_airborne != null:
 		_preview_airborne.bind_environment(_environment)
 		_apply_airborne_weather(_preview_airborne, rain, snow, dust, wind, delta, elevation, camera, false)
+	_update_editor_wind_debris(camera, wind, delta)
 	if scene_root != null:
 		_apply_editor_surface_weather(scene_root, delta)
+
+
+func _update_editor_wind_debris(camera: Camera3D, wind: Vector2, delta: float) -> void:
+	if _wind_debris == null or not _wind_debris.enabled or not _weather_particles_enabled():
+		_clear_editor_wind_debris()
+		return
+	if _preview_wind_debris == null:
+		if wind.length() <= _wind_debris.start_wind_speed or _airborne_exposure <= 0.0:
+			return
+		_preview_wind_debris = WIND_DEBRIS_SCENE.instantiate() as DynamicSkyWindDebris
+		_preview_wind_debris.editor_preview = true
+		_sync_preview_effect_settings()
+		add_child(_preview_wind_debris, false, Node.INTERNAL_MODE_BACK)
+	_preview_wind_debris.camera_override = camera
+	_preview_wind_debris.apply_weather(wind, _view_weather[&"gustiness"], delta, _airborne_exposure)
+
+
+func _clear_editor_wind_debris() -> void:
+	if is_instance_valid(_preview_wind_debris):
+		_preview_wind_debris.free()
+	_preview_wind_debris = null
+
+
+func _update_editor_lightning(camera: Camera3D, delta: float) -> void:
+	if _strikes == null or not _strikes.preview_flashes or is_space_mode():
+		_clear_editor_lightning()
+		return
+	if _preview_lightning == null:
+		_preview_lightning = LIGHTNING_SCENE.instantiate() as DynamicSkyLightning
+		_preview_lightning.copy_preview_settings_from(_strikes)
+		_preview_lightning.struck.connect(_on_lightning_struck)
+		add_child(_preview_lightning, false, Node.INTERNAL_MODE_BACK)
+		_preview_sheet_light = _lightning.duplicate(0) as DirectionalLight3D
+		_preview_sheet_light.light_energy = 0.0
+		add_child(_preview_sheet_light, false, Node.INTERNAL_MODE_BACK)
+	_flash_remaining = maxf(_flash_remaining - delta, 0.0)
+	_advance_lightning(delta, camera)
+
+
+func _clear_editor_lightning() -> void:
+	if _preview_lightning == null:
+		return
+	_preview_lightning.free()
+	_preview_lightning = null
+	_preview_sheet_light.free()
+	_preview_sheet_light = null
+	_flash_remaining = 0.0
+	_lightning_budget = 0.0
 
 
 ## Clears the editor observer and frees its visual effects when the viewport closes or preview is disabled.
@@ -1347,12 +1510,19 @@ func end_editor_weather_preview() -> void:
 		return
 	var was_active := is_instance_valid(_editor_weather_camera)
 	_editor_weather_camera = null
+	if _exposure != null:
+		_exposure.clear_observer()
+	if _cloud_shadows != null:
+		_cloud_shadows.clear_editor_projection()
+		_cloud_projector_active = false
 	if is_instance_valid(_preview_precipitation):
 		_preview_precipitation.free()
 	_preview_precipitation = null
 	if is_instance_valid(_preview_airborne):
 		_preview_airborne.free()
 	_preview_airborne = null
+	_clear_editor_wind_debris()
+	_clear_editor_lightning()
 	for surface in _preview_surfaces:
 		if is_instance_valid(surface):
 			surface.clear_weather_preview()
@@ -1375,6 +1545,32 @@ func _sync_preview_effect_settings() -> void:
 			if (property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) and (property.usage & PROPERTY_USAGE_EDITOR):
 				_preview_airborne.set(property.name, _airborne.get(property.name))
 		_preview_airborne.dust_particle_density_scale = _airborne.dust_particle_density_scale
+	if _preview_wind_debris != null and _wind_debris != null:
+		_preview_wind_debris.copy_visual_settings_from(_wind_debris)
+	if _preview_lightning != null and _strikes != null:
+		_preview_lightning.copy_preview_settings_from(_strikes)
+	for root in [_preview_precipitation, _preview_airborne, _preview_wind_debris]:
+		_apply_particle_draw_distance(root)
+
+
+func _weather_particles_enabled() -> bool:
+	return particle_settings == null or particle_settings.enabled
+
+
+func _sync_particle_draw_distance() -> void:
+	if Engine.is_editor_hint():
+		return
+	for root in [_precipitation, _airborne, _wind_debris]:
+		_apply_particle_draw_distance(root)
+
+
+func _apply_particle_draw_distance(effect: Node) -> void:
+	if effect == null:
+		return
+	var distance_range := particle_settings.get_distance_range() if particle_settings != null else Vector2.ZERO
+	for node in effect.find_children("*", "GPUParticles3D", true, false):
+		var particles := node as GPUParticles3D
+		particles.set_instance_shader_parameter(&"weather_particle_distance_range", distance_range)
 
 
 func _apply_editor_surface_weather(scene_root: Node, delta: float) -> void:
@@ -1387,7 +1583,7 @@ func _apply_editor_surface_weather(scene_root: Node, delta: float) -> void:
 	var current_surfaces: Array[DynamicSkySurface] = []
 	var profile: DynamicSkyWeather = null if is_space_mode() else _starting_profile()
 	var temperature := _get_clear_temperature()
-	_preview_material_weather.apply(scene_root, world, profile, temperature, material_weather_settings, time_of_day)
+	_preview_material_weather.apply(scene_root, world, profile, temperature, material_weather_settings, time_of_day, get_sun_direction().y)
 	if profile != null:
 		for surface: DynamicSkySurface in get_tree().get_nodes_in_group(DynamicSkySurface.GROUP):
 			if scene_root.is_ancestor_of(surface) and surface.get_surface_world() == world:
@@ -1441,8 +1637,14 @@ func _advance_cloud_motion(delta: float) -> void:
 	if cloud_settings != null:
 		wind = cloud_settings.get_motion_wind(wind)
 	# Advect the pattern downwind by sampling upstream.
-	_cloud_offset = (_cloud_offset - wind * (cloud_drift_scale * motion_delta)).posmod(CLOUD_OFFSET_PERIOD)
+	var cloud_travel := wind * (cloud_drift_scale * motion_delta)
+	_cloud_offset_x -= cloud_travel.x
+	_cloud_offset_z -= cloud_travel.y
 	_cloud_motion_seconds += motion_delta
+	if cloud_travel != Vector2.ZERO:
+		var upstream_uv := -Vector2(wind.y, wind.x).normalized()
+		var phase := fposmod(_wisp_motion.z + cloud_travel.length() / WISP_MORPH_DISTANCE_KM, 1.0)
+		_wisp_motion = Vector3(upstream_uv.x, upstream_uv.y, phase)
 
 
 func _refresh_astronomy_state() -> void:
@@ -1457,7 +1659,7 @@ func _spawn_scheduled_radial_storm(absolute_hour: float) -> void:
 	if wind.is_zero_approx():
 		wind = Vector2.DOWN
 	if wind_settings != null:
-		var steady_wind := wind_settings.sample_wind(wind, 0.0, control_point, _wind_phase, self)
+		var steady_wind := wind_settings.sample_wind(wind, 0.0, control_point, _wind_phase, self, _wind_direction_elapsed)
 		wind = Vector2(steady_wind.x, steady_wind.z)
 
 	var date: Dictionary = {}
@@ -1473,7 +1675,7 @@ func _spawn_scheduled_radial_storm(absolute_hour: float) -> void:
 
 
 func _advance_climate(delta: float, clock_step: float) -> void:
-	if climate == null:
+	if climate == null or not climate.automatic_weather_enabled:
 		return
 
 	match climate.schedule:
@@ -1490,16 +1692,17 @@ func _advance_climate(delta: float, clock_step: float) -> void:
 			if time_of_day + clock_step < 24.0:
 				return
 
-	var season: int = climate.season
-	if astronomy != null:
-		var upcoming_day := _calendar_day_offset + floori((time_of_day + clock_step) / 24.0)
-		var month: int = astronomy.get_civil_date(upcoming_day)["month"]
-		season = posmod(floori(float(month % 12) / 3.0) - 1, 4)
-		if latitude < 0.0:
-			season = (season + 2) % 4
-	var profile := climate.sample_weather(season, _climate_rng)
+	var profile := climate.sample_weather_blended(_season_weights_at(time_of_day + clock_step), _climate_rng)
 	if profile != null:
 		set_weather(profile, climate.blend_seconds)
+
+
+func _season_weights_at(hour: float) -> Vector4:
+	var date: Dictionary = {}
+	if astronomy != null:
+		var day := _calendar_day_offset + floori(hour / 24.0)
+		date = astronomy.get_civil_date(day)
+	return climate.get_season_weights(date, fposmod(hour, 24.0), latitude)
 
 
 func _refresh_view_weather() -> void:
@@ -1514,7 +1717,7 @@ func _refresh_view_weather() -> void:
 	var camera_id := 0 if camera == null else camera.get_instance_id()
 	if camera_id != _exposure_camera_id:
 		_wet_on_emerge_pending = false
-	if _exposure != null and camera != null and not Engine.is_editor_hint():
+	if _exposure != null and camera != null:
 		var base := _get_cloud_layer_value(&"cloud_base_km", 0.60)
 		var thickness := _get_cloud_layer_value(&"cloud_thickness_km", 0.70)
 		var mode := get_cloud_mode()
@@ -1529,7 +1732,7 @@ func _refresh_view_weather() -> void:
 		if _observer_underwater:
 			_thunder_exposure = 0.0
 			_wet_on_emerge_pending = false
-		elif camera_id == _exposure_camera_id:
+		elif not Engine.is_editor_hint() and camera_id == _exposure_camera_id:
 			_wet_on_emerge_pending = _wet_on_emerge_pending or _exposure.should_wet_on_emerge(was_underwater, false)
 	_exposure_camera_id = camera_id
 
@@ -1582,6 +1785,8 @@ func _get_cloud_layer_value(parameter: StringName, fallback: float) -> float:
 
 
 func _apply_sky() -> void:
+	if Engine.is_editor_hint() and not is_inside_tree():
+		return
 	_sync_environment_resources()
 	if _sky_material == null or _weather.current.is_empty():
 		_planet_lighting.clear()
@@ -1604,48 +1809,100 @@ func _apply_sky() -> void:
 	var dust: float = 0.0 if space_mode else _view_weather[&"dust"]
 	var daylight_dust := _daylight_dust_weight(dust, elevation)
 	var moonlit_dust := _moonlit_dust_weight(dust, elevation)
-	var blocks_light := not space_mode and get_cloud_mode() != CloudMode.CLEAR
+	var active_cloud_mode := get_cloud_mode()
+	var dynamic_cloud_lighting := not space_mode and active_cloud_mode == CloudMode.DYNAMIC_2D
+	var blocks_light := not space_mode and active_cloud_mode != CloudMode.CLEAR
+	var overcast := clampf((cloud_coverage - 0.4) / 0.3, 0.0, 1.0)
 	var cloud_attenuation := lerpf(1.0, 0.22, cloud_coverage * cloud_coverage) if blocks_light else 1.0
+	if dynamic_cloud_lighting:
+		# Dynamic 2D uses a uniform overcast dimmer in addition to its projected shadows.
+		var overcast_transmission := lerpf(0.125, 0.175, clampf(elevation / 0.78, 0.0, 1.0))
+		cloud_attenuation = lerpf(1.0, overcast_transmission, overcast * overcast)
 	var dust_attenuation := pow(1.0 - dust * 0.93, 1.6)
 	var planet_weather_lighting := _planet_lighting.apply(self, space_mode, cloud_attenuation, dust_attenuation)
 	_apply_authored_sky_parameters(sun_direction, cloud_coverage, planet_weather_lighting)
 	var projector_weight := smoothstep(0.035, 0.13, elevation) if _cloud_projector_active else 0.0
-	var sun_attenuation := dust_attenuation * lerpf(cloud_attenuation, 1.0, projector_weight)
+	var geometry_transmission := 1.0 - smoothstep(0.675, 0.688, cloud_coverage) if dynamic_cloud_lighting else 1.0
+	var sun_cloud_transmission := cloud_attenuation * geometry_transmission if dynamic_cloud_lighting else lerpf(cloud_attenuation, 1.0, projector_weight)
+	var wind_fog := _get_effective_wind_fog_settings()
+	var source_dust := wind_fog != null and wind_fog.mode == DynamicSkyWindFogSettings.Mode.SOURCE_SNOW_AND_DUST
+	# Dust shadows remove a fraction of the incoming beam. Scattering in the fog is resolved separately.
+	var direct_dust_transmission := 1.0 - dust if source_dust else dust_attenuation
+	var sun_attenuation := direct_dust_transmission * sun_cloud_transmission
+	var broken_bank_weight := 0.0
+	if (
+		dynamic_cloud_lighting and get_color_mode() == ColorMode.SKY_ATMOSPHERE and elevation > 0.0
+		and bool(_sky_material.get_shader_parameter(&"dynamic_2d_packed_density"))
+	):
+		var broken_banks := smoothstep(0.32, 0.50, cloud_coverage) * (1.0 - smoothstep(0.50, 0.69, cloud_coverage))
+		var dust_visibility := 1.0 - smoothstep(0.035, 0.27, dust)
+		broken_bank_weight = broken_banks * dust_visibility
+		# The cloud projector filters the beam after atmospheric extinction along its slant path.
+		var air_mass := 1.0 / maxf(elevation, 0.04)
+		var beam_transmission := minf(1.0, 1.082 * exp(-0.14 * air_mass))
+		sun_attenuation *= lerpf(1.0, beam_transmission, broken_bank_weight)
 	var flash := 0.0
 	var full_strike := false
-	if not Engine.is_editor_hint() and _strikes != null:
+	var strike_effect := _preview_lightning if Engine.is_editor_hint() else _strikes
+	var flash_scale := 1.0
+	var flash_tint := Color.WHITE
+	if strike_effect != null:
+		flash_scale = strike_effect.get_intensity_scale(elevation, _environment.ambient_light_energy if _environment != null else 0.0)
+		flash_tint = strike_effect.effect_tint.srgb_to_linear()
 		if space_mode:
-			_strikes.clear_flash()
+			strike_effect.clear_flash()
 			_flash_remaining = 0.0
 		else:
-			full_strike = _strikes.is_processing()
+			full_strike = strike_effect.is_processing()
 			if full_strike:
 				var cloud_base_m := global_position.y + 1000.0 * _get_cloud_layer_value(&"cloud_base_km", 0.60)
 				var cloud_top_m := cloud_base_m + 1000.0 * _get_cloud_layer_value(&"cloud_thickness_km", 0.70)
-				_strikes.set_glow_environment(elevation, cloud_base_m, cloud_top_m, _view_weather[&"wind"])
+				strike_effect.set_glow_environment(elevation, cloud_base_m, cloud_top_m, _view_weather[&"wind"], flash_scale)
 	if lightning_energy > 0.0 and not space_mode:
 		if full_strike:
-			flash = _strikes.get_full_flash_intensity()
+			flash = strike_effect.get_full_flash_intensity()
 		else:
 			var fade := clampf(_flash_remaining / maxf(lightning_duration, 0.05), 0.0, 1.0)
-			flash = _flash_intensity * pow(fade, 2.4)
+			flash = _flash_intensity * pow(fade, 2.4) * flash_scale
 
 	_point_light(_sun, sun_direction)
 	_point_light(_moon, moon_direction)
 	var lighting_brightness := look_settings.get_lighting_brightness(elevation, cloud_coverage) if look_settings != null else 1.0
 	var solar_enabled := celestial_settings == null or celestial_settings.sun_light_enabled
 	var lunar_enabled := celestial_settings == null or celestial_settings.moon_light_enabled
+	var dust_fog_lighting: DynamicSkyDustFogLighting
+	var dust_fog_weight := 0.0
+	var dust_fog_color_linear := Color.BLACK
+	if (
+		source_dust and dust > 0.30 and get_color_mode() == ColorMode.SKY_ATMOSPHERE
+		and float(_view_weather[&"fog_density"]) > 0.0
+	):
+		dust_fog_lighting = wind_fog.dust_fog_lighting
+	if dust_fog_lighting != null:
+		dust_fog_weight = smoothstep(0.30, 0.70, dust)
+		dust_fog_color_linear = dust_fog_lighting.sample_radiance(
+			elevation, moon_direction.y, sun_energy if solar_enabled else 0.0,
+			moon_energy * lunar_illumination if lunar_enabled else 0.0, dust_fog_color,
+		)
 	_sun.light_energy = (
 		sun_energy * lighting_brightness * smoothstep(-0.01, 0.24, elevation)
-		* sun_attenuation * lerpf(1.0, 0.10, daylight_dust)
+		* sun_attenuation
 	) if solar_enabled else 0.0
 	var solar_color := sunset_light_color.lerp(daylight_color, smoothstep(0.0, 0.36, elevation))
 	_sun.light_color = look_settings.get_lighting_color(solar_color) if look_settings != null else solar_color
 	_moon.light_color = look_settings.get_lighting_color(moon_light_color) if look_settings != null else moon_light_color
 	var night := 1.0 - smoothstep(-0.18, 0.12, elevation)
+	var moon_transmission := cloud_attenuation
+	if dynamic_cloud_lighting:
+		# The directional beam and the fog's lunar radiance have separate transmission paths.
+		var overcast_minimum := lerpf(0.125, 0.175, clampf((absf(elevation) - 0.10) / 0.60, 0.0, 1.0))
+		var heavy_fog := clampf(2.0 * (float(_view_weather[&"fog_amount"]) - 0.5), 0.0, 1.0)
+		moon_transmission = geometry_transmission * lerpf(1.0, overcast_minimum, overcast * overcast) * lerpf(1.0, 0.5 * overcast_minimum, heavy_fog)
+	if source_dust or not dynamic_cloud_lighting:
+		moon_transmission *= direct_dust_transmission
 	_moon.light_energy = (
 		moon_energy * lighting_brightness * smoothstep(0.0, 0.33, moon_direction.y)
-		* lunar_illumination * night * cloud_attenuation * dust_attenuation
+		* lunar_illumination * night * moon_transmission
 	) if lunar_enabled else 0.0
 	var night_storm_weight := _night_storm_weight(float(_weather.view[&"rain"]), elevation) if not space_mode else 0.0
 	var night_storm := exposure_settings.night_storm if exposure_settings != null else null
@@ -1654,16 +1911,23 @@ func _apply_sky() -> void:
 		_moon.light_energy *= lerpf(1.0, night_storm.moon_irradiance, night_storm_weight)
 		night_storm_irradiance = lerpf(1.0, night_storm.sky_irradiance, night_storm_weight)
 	_set_sky_parameter(&"night_storm_irradiance", night_storm_irradiance)
-	_lightning.light_energy = 0.0 if full_strike else lightning_energy * flash
+	var sheet_light := _preview_sheet_light if Engine.is_editor_hint() else _lightning
+	if sheet_light != null and strike_effect != null:
+		var sheet_color := _lightning.light_color if Engine.is_editor_hint() else _sheet_light_base_color
+		sheet_light.light_color = sheet_color * strike_effect.light_source_tint
+		sheet_light.shadow_enabled = strike_effect.sheet_cast_shadows
+		sheet_light.light_energy = lightning_energy * flash if not full_strike and strike_effect.light_source_enabled else 0.0
 
 	var horizon_fog_strength := _apply_distance_fog(
 		space_mode, cloud_coverage, dust, elevation, daylight_dust, moonlit_dust,
+		dust_fog_color_linear, dust_fog_weight, broken_bank_weight,
 	)
 	_set_sky_parameter(&"sun_direction", sun_direction)
 	_set_sky_parameter(&"moon_direction", moon_direction)
 	_set_sky_parameter(&"moon_phase", moon_phase)
 	_set_sky_parameter(&"star_rotation", _astronomy_state.get(&"star_rotation", Basis.IDENTITY))
 	_set_sky_parameter(&"cloud_coverage", cloud_coverage)
+	_set_sky_parameter(&"atmospheric_fog_amount", float(_view_weather[&"fog_amount"]))
 	var daylight_transport := 0.0
 	if not space_mode and get_cloud_mode() == CloudMode.VOLUMETRIC and get_color_mode() == ColorMode.SKY_ATMOSPHERE:
 		daylight_transport = float(_view_weather[&"daylight_cloud_transport"]) * smoothstep(0.03, 0.35, elevation)
@@ -1671,13 +1935,24 @@ func _apply_sky() -> void:
 	if daylight_transport > 0.0:
 		_set_sky_parameter(&"daylight_cloud_distant_sky", CloudDaylightTransport.sample(elevation))
 	_apply_radial_cloud_field()
-	var cloud_offset := _cloud_offset
+	var wrap_cloud_offset := active_cloud_mode != CloudMode.DYNAMIC_2D
+	var cloud_offset := Vector2(_cloud_offset_x, _cloud_offset_z)
+	if wrap_cloud_offset:
+		cloud_offset = Vector2(
+			fposmod(_cloud_offset_x, CLOUD_OFFSET_PERIOD),
+			fposmod(_cloud_offset_z, CLOUD_OFFSET_PERIOD)
+		)
 	if cloud_settings != null:
-		cloud_offset = cloud_settings.cloud_offset_at(_cloud_startup_offsets, _cloud_offset, _absolute_hour() - _cloud_clock_origin)
+		cloud_offset = cloud_settings.cloud_offset_at(
+			_cloud_startup_offsets, cloud_offset, _absolute_hour() - _cloud_clock_origin, wrap_cloud_offset
+		)
 	_set_sky_parameter(&"cloud_offset", cloud_offset)
+	if get_cloud_mode() == CloudMode.DYNAMIC_2D:
+		_set_sky_parameter(&"dynamic_2d_wisp_motion", _wisp_motion)
 	_set_sky_parameter(&"dust_density", dust)
 	_set_sky_parameter(&"daylight_dust_scattering_scale", lerpf(1.0, 1.68, daylight_dust))
 	_set_sky_parameter(&"lightning_flash", minf(flash, 1.0))
+	_set_sky_parameter(&"lightning_effect_tint", Vector3(flash_tint.r, flash_tint.g, flash_tint.b))
 	var camera := _get_weather_camera()
 	var flash_from_camera := Vector3.ZERO
 	var cloud_observer_position := Vector3.ZERO
@@ -1697,7 +1972,7 @@ func _apply_sky() -> void:
 		_set_sky_parameter(&"moonlit_dust_fog_radiance", Vector3(radiance.r, radiance.g, radiance.b))
 	_set_sky_parameter(&"moonlit_dust_fog_weight", moonlit_sky)
 	_apply_rainbow(camera)
-	if Engine.is_editor_hint() and _exposure != null:
+	if Engine.is_editor_hint() and _exposure != null and camera == null:
 		_exposure.update_exposure_bias(_environment, dust, elevation, cloud_coverage, float(_view_weather[&"fog_amount"]))
 
 
@@ -1837,6 +2112,7 @@ func _moonlit_dust_weight(dust: float, sun_elevation: float) -> float:
 
 func _apply_distance_fog(
 	space_mode: bool, cloud_coverage: float, dust: float, elevation: float, daylight_dust: float, moonlit_dust: float,
+	dust_fog_color_linear: Color, dust_fog_weight: float, broken_bank_weight: float,
 ) -> float:
 	var fog_density: float = _view_weather[&"fog_density"]
 	_environment.fog_enabled = not space_mode and fog_density > 0.0
@@ -1876,17 +2152,30 @@ func _apply_distance_fog(
 		fog_color = (fog_color.srgb_to_linear() * lerpf(1.0, 0.62, storm_dimming)).linear_to_srgb()
 		fog_color.a = fog_alpha
 	if daylight_dust > 0.0:
-		# Account for the terrain renderer's fog response in linear light.
+		# The reference dust fog is warmer and dimmer at low Sun angles.
 		var linear := fog_color.srgb_to_linear()
-		fog_color = linear.lerp(linear * SOURCE_DAY_DUST_FOG_SCALE, daylight_dust).linear_to_srgb()
+		var dust_irradiance := lerpf(0.52, 0.60, smoothstep(0.34, 0.71, elevation))
+		var daylight_fog := linear * SOURCE_DAY_DUST_FOG_SCALE * dust_irradiance
+		fog_color = linear.lerp(daylight_fog, daylight_dust).linear_to_srgb()
+	if dust_fog_weight > 0.0:
+		var fog_alpha := fog_color.a
+		fog_color = fog_color.srgb_to_linear().lerp(dust_fog_color_linear, dust_fog_weight).linear_to_srgb()
+		fog_color.a = fog_alpha
 	if look_settings != null:
 		fog_color = look_settings.adjust_fog_color(fog_color, time_of_day, elevation, cloud_coverage, _view_weather[&"fog_amount"])
+	if _environment.fog_enabled and broken_bank_weight > 0.0:
+		# The daytime haze under the bank receives less diffuse light. Keep its optical depth.
+		var bank_daylight := broken_bank_weight * smoothstep(0.025, 0.20, elevation)
+		var fog_alpha := fog_color.a
+		fog_color = (fog_color.srgb_to_linear() * lerpf(1.0, 0.18, bank_daylight)).linear_to_srgb()
+		fog_color.a = fog_alpha
 	_environment.fog_light_color = fog_color
 
 	var weather_veil := (1.0 - exp(-fog_density * 125.0)) * 0.93
 	var sky_affect := maxf(weather_veil, dust * 0.91)
-	# The source height fog obscures clouds behind dense daylight dust, including at full cloud coverage.
-	sky_affect = lerpf(sky_affect, 1.0, daylight_dust)
+	# Keep nighttime sky transmission so the Moon remains visible through dense dust.
+	var daytime_veil := dust_fog_weight * smoothstep(-0.12, 0.015, elevation)
+	sky_affect = lerpf(sky_affect, 1.0, maxf(daylight_dust, daytime_veil))
 	_environment.fog_sky_affect = lerpf(sky_affect, maxf(sky_affect, 0.76), blizzard)
 	var aerial_mix := lerpf(0.58, 0.06, smoothstep(0.003, 0.016, fog_density))
 	aerial_mix = lerpf(aerial_mix, minf(aerial_mix, 0.28), storm)
@@ -1995,9 +2284,25 @@ func _apply_rainbow(camera: Camera3D) -> void:
 
 
 func _night_storm_weight(rain: float, elevation: float) -> float:
-	if Engine.is_editor_hint() or _exposure == null:
+	if _exposure == null:
 		return 0.0
 	return _exposure.get_night_storm_weight(rain, elevation)
+
+
+func _update_camera_weather_exposure(
+	camera: Camera3D, rain: float, dust: float, sun_elevation: float, delta: float,
+) -> Vector2:
+	if _exposure == null:
+		return Vector2.ZERO
+	var storm_weight := _night_storm_weight(rain, sun_elevation) if not _observer_underwater else 0.0
+	_exposure.update_camera_exposure(
+		camera, dust, sun_elevation, storm_weight, delta, _view_weather[&"cloud_coverage"], _view_weather[&"fog_amount"],
+	)
+	_exposure.update_cloud_interior(
+		camera, _sky_material, _environment, global_position,
+		not is_space_mode() and not _observer_underwater and get_cloud_mode() == CloudMode.VOLUMETRIC,
+	)
+	return _exposure.get_night_storm_grade(camera, storm_weight)
 
 
 func _apply_airborne_weather(
@@ -2007,6 +2312,7 @@ func _apply_airborne_weather(
 	var local_dust_scattering := lerpf(1.0, 1.0 / 1.65, _daylight_dust_weight(dust, sun_elevation))
 	# The visible lunar glow comes from the distant haze. Keep the nearby dust veil subdued.
 	local_dust_scattering *= lerpf(1.0, 0.42, maxf(_moonlit_dust_weight(dust, sun_elevation), 0.0))
+	airborne.particles_visible = _weather_particles_enabled()
 	airborne.apply_weather(
 		rain, snow, dust, wind, delta, sun_elevation, camera, collision_enabled,
 		_airborne_exposure, _view_weather[&"fog_amount"], (_view_weather[&"wind"] as Vector2).length(),
@@ -2026,7 +2332,7 @@ func _apply_weather_effects(delta: float) -> void:
 	var wind := Vector2(wind_sample.x, wind_sample.z)
 	var sun_elevation := get_sun_direction().y
 	if _precipitation != null:
-		_precipitation.set_observer_active(not space_mode and not _observer_underwater)
+		_precipitation.set_observer_active(not space_mode and not _observer_underwater and _weather_particles_enabled())
 		_precipitation.apply_weather(rain, snow, wind, dust, sun_elevation)
 	if _audio != null:
 		var muffle := _observer_underwater and exposure_settings != null and exposure_settings.force_underwater_audio_occlusion
@@ -2034,7 +2340,7 @@ func _apply_weather_effects(delta: float) -> void:
 		var base_wind: Vector2 = Vector2.ZERO if space_mode else _view_weather[&"wind"]
 		var mean_wind := base_wind
 		if wind_settings != null:
-			var steady_wind := wind_settings.sample_wind(base_wind, 0.0, global_position, _wind_phase, self)
+			var steady_wind := wind_settings.sample_wind(base_wind, 0.0, global_position, _wind_phase, self, _wind_direction_elapsed)
 			mean_wind = Vector2(steady_wind.x, steady_wind.z)
 		_audio.apply_weather(rain, snow, dust, wind, WeatherState.source_wind_strength(base_wind), wind_sample.w, mean_wind)
 	if _airborne != null:
@@ -2044,20 +2350,10 @@ func _apply_weather_effects(delta: float) -> void:
 	_apply_underwater_fog_mask(_observer_underwater, _airborne != null)
 	if space_mode and _environment != null:
 		_environment.volumetric_fog_enabled = false
-	var night_grade := Vector2.ZERO
-	if _exposure != null:
-		var camera := get_viewport().get_camera_3d()
-		var night_storm_weight := _night_storm_weight(rain, sun_elevation) if not _observer_underwater else 0.0
-		_exposure.update_camera_exposure(
-			camera, dust, sun_elevation, night_storm_weight, delta, _view_weather[&"cloud_coverage"], _view_weather[&"fog_amount"],
-		)
-		night_grade = _exposure.get_night_storm_grade(camera, night_storm_weight)
-		_exposure.update_cloud_interior(
-			camera, _sky_material, _environment, global_position,
-			not space_mode and not _observer_underwater and get_cloud_mode() == CloudMode.VOLUMETRIC,
-		)
+	var night_grade := _update_camera_weather_exposure(get_viewport().get_camera_3d(), rain, dust, sun_elevation, delta)
 	if _wind_debris != null:
-		_wind_debris.apply_weather(wind, _view_weather[&"gustiness"], delta, _airborne_exposure)
+		var debris_exposure := _airborne_exposure if _weather_particles_enabled() else 0.0
+		_wind_debris.apply_weather(wind, _view_weather[&"gustiness"], delta, debris_exposure)
 	if _screen_weather != null:
 		var temperature := _get_clear_temperature() + float(_view_weather[&"temperature_offset"])
 		var screen_active := not space_mode and not (
@@ -2070,7 +2366,7 @@ func _apply_weather_effects(delta: float) -> void:
 	var preserve_radial_cloud_coverage := _uses_radial_cloud_field()
 	_material_weather.apply(
 		_weather, delta, _get_clear_temperature(), material_weather_settings,
-		not space_mode, preserve_radial_cloud_coverage, time_of_day,
+		not space_mode, preserve_radial_cloud_coverage, time_of_day, get_sun_direction().y,
 	)
 	if _precipitation != null and rain_settings != null and rain_settings.contact_normal_strength > 0.0:
 		var receivers: Array[MeshInstance3D] = []
@@ -2099,6 +2395,7 @@ func _apply_weather_effects(delta: float) -> void:
 				weather_here[&"rain"], accumulation[&"snow"], accumulation[&"dust"],
 				delta, temperature + float(accumulation[&"temperature_offset"]),
 				accumulation[&"snow_coverage_limit"], precipitation,
+				float(accumulation.get(&"rain_dust_wash", 1.0)),
 			)
 
 
@@ -2120,7 +2417,8 @@ func _apply_underwater_fog_mask(underwater: bool, fog_updated: bool = false) -> 
 
 func _get_clear_temperature() -> float:
 	var daylight := smoothstep(-0.15, 0.72, get_sun_direction().y)
-	return lerpf(night_temperature, day_temperature, daylight)
+	var seasonal_offset := climate.get_temperature_offset(get_season_weights()) if climate != null else 0.0
+	return lerpf(night_temperature, day_temperature, daylight) + seasonal_offset
 
 
 func _point_light(light: DirectionalLight3D, direction: Vector3) -> void:

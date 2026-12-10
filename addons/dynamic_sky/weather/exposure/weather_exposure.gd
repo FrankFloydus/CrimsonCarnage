@@ -42,7 +42,13 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	clear_observer()
+
+
+## Clears the observer's temporary exposure and interior fog when the preview detaches.
+func clear_observer() -> void:
 	_clear_camera_exposure()
+	_hide_cloud_interior()
 	clear_exposure_bias()
 
 
@@ -114,7 +120,10 @@ func update_camera_exposure(
 		var speed := 0.0 if _flash_hold_remaining > 0.0 else float(template.get(BRIGHT_SCENE_SPEED))
 		if not is_equal_approx(float(_exposure_camera_attributes.get(BRIGHT_SCENE_SPEED)), speed):
 			_exposure_camera_attributes.set(BRIGHT_SCENE_SPEED, speed)
-	if camera.attributes == null:
+	if Engine.is_editor_hint():
+		# Attach the fallback directly to the renderer so the preview never edits camera attributes in the scene.
+		RenderingServer.camera_set_camera_attributes(camera.get_camera_rid(), _exposure_camera_attributes.get_rid())
+	elif camera.attributes == null:
 		camera.attributes = _exposure_camera_attributes
 
 
@@ -182,8 +191,12 @@ func get_night_storm_grade(camera: Camera3D, weight: float) -> Vector2:
 
 
 func _clear_camera_exposure() -> void:
-	if is_instance_valid(_exposure_camera) and _exposure_camera.attributes == _exposure_camera_attributes:
-		_exposure_camera.attributes = null
+	if is_instance_valid(_exposure_camera):
+		if Engine.is_editor_hint():
+			var authored := _exposure_camera.attributes
+			RenderingServer.camera_set_camera_attributes(_exposure_camera.get_camera_rid(), authored.get_rid() if authored != null else RID())
+		elif _exposure_camera.attributes == _exposure_camera_attributes:
+			_exposure_camera.attributes = null
 	_exposure_camera = null
 	_exposure_camera_template = null
 	_exposure_camera_attributes = null

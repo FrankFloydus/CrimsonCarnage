@@ -82,6 +82,19 @@ enum Mode {
 		calibrate_daylight_dust = value
 		emit_changed()
 
+## Solar and lunar lighting for dense dust in Dynamic 2D with Sky Atmosphere.
+## Clear the profile to use the distance fog color from the rig.
+@export var dust_fog_lighting: DynamicSkyDustFogLighting:
+	set(value):
+		if dust_fog_lighting == value:
+			return
+		if dust_fog_lighting != null:
+			dust_fog_lighting.changed.disconnect(emit_changed)
+		dust_fog_lighting = value
+		if dust_fog_lighting != null:
+			dust_fog_lighting.changed.connect(emit_changed)
+		emit_changed()
+
 ## Maximum Legacy Post Process haze from strong dry wind.
 @export_range(0.0, 1.0, 0.001) var dry_wind_amount: float = 0.09:
 	set(value):
@@ -140,7 +153,7 @@ func _validate_property(property: Dictionary) -> void:
 		&"dust_amount":
 			if mode != Mode.POST_PROCESS and mode != Mode.SOURCE_SNOW_AND_DUST:
 				property.usage &= ~PROPERTY_USAGE_EDITOR
-		&"calibrate_daylight_dust", &"daylight_dust_scattering":
+		&"calibrate_daylight_dust", &"daylight_dust_scattering", &"dust_fog_lighting":
 			if mode != Mode.SOURCE_SNOW_AND_DUST:
 				property.usage &= ~PROPERTY_USAGE_EDITOR
 		&"intensity_scale", &"trace_distance_meters", &"sample_step_meters", &"noise_scale_meters", &"extinction_per_meter", &"density_variation":

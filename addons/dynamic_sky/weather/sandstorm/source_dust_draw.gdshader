@@ -1,10 +1,16 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, blend_mix, cull_back, depth_draw_never, shadows_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D atlas : filter_linear_mipmap, repeat_disable;
 uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform vec3 dust_radiance = vec3(0.50, 0.40, 0.32);
 uniform float exposure = 1.0;
+uniform float dust_particle_alpha : hint_range(0.0, 1.0) = 0.60;
+uniform float night_billow_opacity : hint_range(0.0, 1.0) = 0.35;
+uniform vec3 particle_tint : source_color = vec3(1.0);
+uniform float draw_size_scale = 1.0;
 uniform float shelter = 0.0;
 uniform float depth_fade_distance = 1.0;
 uniform bool spot = false;
@@ -17,7 +23,7 @@ varying flat vec2 tile;
 
 void vertex() {
 	vec3 center = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
-	float size = length(MODEL_MATRIX[0].xyz);
+	float size = length(MODEL_MATRIX[0].xyz) * draw_size_scale;
 	float angle = INSTANCE_CUSTOM.x;
 	float sine = sin(angle);
 	float cosine = cos(angle);
@@ -59,9 +65,17 @@ void fragment() {
 		float covered_margin = min(min(side_margin.x, side_margin.y), roof_half_size.y - position.y);
 		roof_exposure = 1.0 - smoothstep(0.0, 0.30, covered_margin);
 	}
-	ALBEDO = dust_radiance * particle_luminance * mix(night_factor, vec3(1.0), exposure);
-	ALPHA = mask * opacity * (1.0 - shelter) * roof_exposure * mix(spot ? 0.30 : 0.58, 1.0, exposure)
-		* soft_intersection(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX);
+	// Ambient daylight fills broad dust wisps as they pass through the illuminated fog.
+	float fill = (spot ? 0.0 : 0.72) * smoothstep(0.75, 1.0, exposure);
+	float diffuse = mix(particle_luminance, 1.0, fill);
+	vec3 lit_dust = dust_radiance * diffuse * mix(night_factor, vec3(1.0), exposure);
+	// Large wisps scatter the same low light as the surrounding dust fog after dusk.
+	float night_billow = spot ? 0.0 : 1.0 - smoothstep(0.0, 0.75, exposure);
+	ALBEDO = mix(lit_dust, dust_radiance, night_billow) * particle_tint;
+	float light_opacity = mix(spot ? 0.30 : 0.58, 1.0, exposure);
+	float alpha_scale = (dust_particle_alpha / 0.60) * mix(1.0, night_billow_opacity, night_billow);
+	ALPHA = mask * opacity * (1.0 - shelter) * roof_exposure * light_opacity * alpha_scale
+		* soft_intersection(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX) * weather_particle_distance_alpha(length(VERTEX));
 }
 
 

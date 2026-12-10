@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, specular_disabled, fog_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 #include "res://addons/dynamic_sky/precipitation/rain/rain_splash_light.gdshaderinc"
 
 uniform vec4 tint : source_color = vec4(0.70, 0.78, 0.85, 0.50);
@@ -58,7 +60,7 @@ void fragment() {
 	}
 	ALBEDO = tint.rgb;
 	EMISSION = ALBEDO * splash_receiver_radiance(receiver_view, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
-	ALPHA = tint.a * profile * opacity * surface_fade;
+	ALPHA = tint.a * profile * opacity * surface_fade * weather_particle_distance_alpha(length(VERTEX));
 }
 
 void light() {

@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="DynamicSkyDepositCatalog" format=3]
+[gd_resource type="Resource" script_class="DynamicSkyDepositCatalog" format=3 uid="uid://b1kj52vu5qbdc"]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/deposits/weather_deposit_catalog.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://wup1lbh6l8r5" path="res://addons/dynamic_sky/surfaces/deposits/weather_deposit_catalog.gd" id="1_script"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/snow_deposit.tres" id="2_snow"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/dust_deposit.tres" id="3_dust"]
+[ext_resource type="Resource" uid="uid://cek8ydp0d1vaf" path="res://addons/dynamic_sky/surfaces/deposits/dust_deposit.tres" id="3_dust"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/wet_surface_deposit.tres" id="4_wet"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/puddle_deposit.tres" id="5_puddles"]
 

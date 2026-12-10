@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_back, depth_draw_never, depth_test_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 // Linear packed G = sharp snow, B = defocused snow. Each cell is selected independently.
 uniform sampler2D snow_sheet : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -125,7 +127,7 @@ void fragment() {
 	SPECULAR = 0.5;
 	EMISSION = (ambient_fog_color * snow_ambient_intensity + background * 0.55) * snow_color;
 	ALPHA = depth_fade * mask * sprite_alpha * snow_sprite_alpha * dof.y
-		* daytime_blizzard_visibility.x * distant_visibility;
+		* daytime_blizzard_visibility.x * distant_visibility * weather_particle_distance_alpha(length(VERTEX));
 }
 
 void light() {

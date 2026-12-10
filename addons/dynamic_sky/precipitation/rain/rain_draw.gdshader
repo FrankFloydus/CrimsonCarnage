@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled, skip_vertex_transform, vertex_lighting;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
 uniform vec4 tint : source_color = vec4(0.69, 0.75, 0.79, 0.0925);
@@ -12,6 +14,9 @@ uniform float refraction_pixels : hint_range(0.0, 2.0) = 0.82;
 uniform float transmission_weight : hint_range(0.0, 1.0) = 0.64;
 uniform float storm_opacity_boost : hint_range(0.0, 2.0) = 0.0;
 uniform float storm_shutter_boost : hint_range(0.0, 1.0) = 0.0;
+uniform float extra_ambient_light : hint_range(0.0, 2.0) = 0.0;
+uniform float light_sparkle : hint_range(0.0, 10.0) = 0.0;
+uniform float simulation_speed = 1.0;
 instance uniform float storm = 0.0;
 // Half camera translation velocity plus one meter times its forward-vector derivative.
 instance uniform vec3 camera_motion = vec3(0.0);
@@ -57,7 +62,7 @@ void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
 	float width = abs(VERTEX.x) * 2.0 * size;
 	vec3 world_velocity = vec3(INSTANCE_CUSTOM.x, -INSTANCE_CUSTOM.y, INSTANCE_CUSTOM.w);
-	vec3 view_velocity = mat3(VIEW_MATRIX) * (world_velocity - camera_motion);
+	vec3 view_velocity = mat3(VIEW_MATRIX) * (world_velocity * simulation_speed - camera_motion);
 	float speed = length(view_velocity);
 	vec3 direction = speed > 0.001 ? view_velocity / speed : vec3(0.0, -1.0, 0.0);
 	vec3 side = cross(-center / max(length(center), 0.0001), direction);
@@ -82,6 +87,7 @@ void vertex() {
 	opacity = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.94, 1.0, age));
 	opacity *= smoothstep(view_depth_range.x, view_depth_range.y, depth);
 	opacity *= 1.0 - smoothstep(view_depth_range.z, view_depth_range.w, depth);
+	opacity *= weather_particle_distance_alpha(length(center));
 	opacity *= max(1.0 - speed / 50.0, 0.20) / expansion;
 }
 
@@ -111,10 +117,13 @@ void fragment() {
 	float mask = clamp(head + shaft, 0.0, 1.0);
 	float surface = smoothstep(0.0, surface_fade_distance, depth_gap(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX));
 	float alpha_variation = mix(0.648649, 1.351351, particle_random.a);
-	ALBEDO = tint.rgb;
+	// Select glints once per drop so the highlight stays attached as the camera moves.
+	float glint_seed = fract(dot(particle_random.rg, vec2(3.479, 11.027)));
+	float lit_gain = 1.0 + light_sparkle * smoothstep(0.90, 1.0, glint_seed) * head;
+	ALBEDO = tint.rgb * lit_gain;
 	ROUGHNESS = 0.18;
 	SPECULAR = 0.42;
-	EMISSION = vec3(0.0);
+	EMISSION = tint.rgb * extra_ambient_light;
 	if (transmission_weight > 0.0) {
 		float amplitude = particle_random.b * particle_random.b;
 		vec3 backdrop = texture(scene_color, SCREEN_UV).rgb;
@@ -129,7 +138,7 @@ void fragment() {
 			if (depth_gap(half_uv, VERTEX.z, INV_PROJECTION_MATRIX) < 0.0) { half_uv = SCREEN_UV; }
 			backdrop = mix(texture(scene_color, full_uv).rgb, texture(scene_color, half_uv).rgb, 0.8);
 		}
-		EMISSION += backdrop * tint.rgb * (mix(10.0, 4.0, amplitude) * transmission_weight);
+		EMISSION += backdrop * tint.rgb * (mix(10.0, 4.0, amplitude) * transmission_weight * lit_gain);
 	}
 	// Straight-alpha blending: Godot applies this alpha once to lit + emissive radiance.
 	ALPHA = clamp(tint.a * alpha_variation * mask * opacity * surface * (1.0 + storm * storm_opacity_boost), 0.0, 1.0);

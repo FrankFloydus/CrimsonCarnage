@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Builds a short-lived ribbon mesh with irregular leaders and tapered forks.
 

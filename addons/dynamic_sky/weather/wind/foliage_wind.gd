@@ -25,6 +25,7 @@ const SETTINGS_PARAMETER := &"dynamic_sky_foliage_settings"
 var _sky: DynamicSky
 var _applied_velocity: Vector3 = Vector3.ZERO
 var _applied_settings: Vector4 = Vector4.ZERO
+var _wind_sample_remaining: float = 0.0
 
 
 func _ready() -> void:
@@ -48,12 +49,22 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return []
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var geometry := get_parent() as GeometryInstance3D
 	if geometry == null:
 		return
+	var previous_sky := _sky
 	_sky = WindSource.resolve(self, sky_rig, _sky)
-	var velocity := Vector3.ZERO if _sky == null else _sky.get_wind_at(global_position)
+	var source_settings := _sky.wind_settings if _sky != null else null
+	var sample_period := source_settings.directional_source_update_period if source_settings != null else 0.0
+	var velocity := _applied_velocity
+	_wind_sample_remaining -= delta
+	if _sky == null or (source_settings != null and not source_settings.directional_source_enabled):
+		_wind_sample_remaining = 0.0
+		velocity = Vector3.ZERO
+	elif previous_sky != _sky or _wind_sample_remaining <= 0.0 or sample_period == 0.0:
+		_wind_sample_remaining = sample_period
+		velocity = _sky.get_directional_wind_at(global_position)
 	var settings := Vector4(root_height, flexible_height, bend_per_wind_speed, flutter)
 	if not settings.is_equal_approx(_applied_settings):
 		geometry.set_instance_shader_parameter(SETTINGS_PARAMETER, settings)

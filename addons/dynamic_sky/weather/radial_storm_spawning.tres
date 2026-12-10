@@ -3,23 +3,54 @@
 [ext_resource type="Script" uid="uid://dcipgq8ksph12" path="res://addons/dynamic_sky/weather/radial_storm_spawning.gd" id="1_spawning"]
 [ext_resource type="Script" uid="uid://bfi3pgtnw2qc0" path="res://addons/dynamic_sky/weather/weather_probability.gd" id="2_probability"]
 [ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_weather"]
+[ext_resource type="Script" uid="uid://bispqjiw8rkqv" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="ws_clouds"]
+[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
+[ext_resource type="Script" uid="uid://ble0k72nubga" path="res://addons/dynamic_sky/weather/modules/weather_lightning.gd" id="ws_lightning"]
+[ext_resource type="Script" uid="uid://ca8nbbrovaabt" path="res://addons/dynamic_sky/weather/modules/weather_rain.gd" id="ws_rain"]
+[ext_resource type="Script" uid="uid://si0yctjc26nf" path="res://addons/dynamic_sky/weather/modules/weather_snow.gd" id="ws_snow"]
+[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="ws_wind"]
+
+[sub_resource type="Resource" id="Resource_storm_weather_clouds"]
+resource_local_to_scene = true
+script = ExtResource("ws_clouds")
+cloud_coverage = 0.8
+
+[sub_resource type="Resource" id="Resource_storm_weather_fog"]
+resource_local_to_scene = true
+script = ExtResource("ws_fog")
+fog_density = 0.0012179784
+fog_height_falloff = 0.001888826067
+fog_start_distance = 3.319276139
+fog_amount = 0.65
+
+[sub_resource type="Resource" id="Resource_storm_weather_lightning"]
+resource_local_to_scene = true
+script = ExtResource("ws_lightning")
+lightning_rate = 11.0
+sheet_lightning_rate = 3.5
+
+[sub_resource type="Resource" id="Resource_storm_weather_rain"]
+resource_local_to_scene = true
+script = ExtResource("ws_rain")
+rain = 1.0
+
+[sub_resource type="Resource" id="Resource_storm_weather_wind"]
+resource_local_to_scene = true
+script = ExtResource("ws_wind")
+wind = Vector2(0, 15)
+gustiness = 1.0
 
 [sub_resource type="Resource" id="Resource_storm_weather"]
 resource_local_to_scene = true
 resource_name = "Radial Thunderstorm"
 script = ExtResource("3_weather")
-cloud_coverage = 0.8
-fog_density = 0.0012179784
-fog_height_falloff = 0.001888826067
-fog_start_distance = 3.319276139
-fog_amount = 0.65
-rain = 1.0
-snow_coverage_limit = 0.0
-wind = Vector2(0, 15)
-gustiness = 1.0
-lightning_rate = 11.0
-sheet_lightning_rate = 3.5
 temperature_offset = -7.0
+clouds = SubResource("Resource_storm_weather_clouds")
+fog = SubResource("Resource_storm_weather_fog")
+rain_module = SubResource("Resource_storm_weather_rain")
+wind_module = SubResource("Resource_storm_weather_wind")
+lightning = SubResource("Resource_storm_weather_lightning")
+snow_coverage_without_module = 0.0
 metadata/source_preset = "Rain_Thunderstorm"
 metadata/source_wind_intensity = 10.0
 metadata/source_thunder_lightning = 10.0
@@ -31,18 +62,38 @@ script = ExtResource("2_probability")
 weather = SubResource("Resource_storm_weather")
 seasonal_weights = Vector4(1, 1, 1, 0)
 
+[sub_resource type="Resource" id="Resource_blizzard_weather_clouds"]
+resource_local_to_scene = true
+script = ExtResource("ws_clouds")
+cloud_coverage = 1.0
+
+[sub_resource type="Resource" id="Resource_blizzard_weather_fog"]
+resource_local_to_scene = true
+script = ExtResource("ws_fog")
+fog_density = 0.0051648699
+fog_height_falloff = 0.001039720771
+fog_amount = 1.0
+
+[sub_resource type="Resource" id="Resource_blizzard_weather_snow"]
+resource_local_to_scene = true
+script = ExtResource("ws_snow")
+snow = 1.0
+
+[sub_resource type="Resource" id="Resource_blizzard_weather_wind"]
+resource_local_to_scene = true
+script = ExtResource("ws_wind")
+wind = Vector2(0, 15)
+gustiness = 1.0
+
 [sub_resource type="Resource" id="Resource_blizzard_weather"]
 resource_local_to_scene = true
 resource_name = "Radial Blizzard"
 script = ExtResource("3_weather")
-cloud_coverage = 1.0
-fog_density = 0.0051648699
-fog_height_falloff = 0.001039720771
-fog_amount = 1.0
-snow = 1.0
-wind = Vector2(0, 15)
-gustiness = 1.0
 temperature_offset = -34.0
+clouds = SubResource("Resource_blizzard_weather_clouds")
+fog = SubResource("Resource_blizzard_weather_fog")
+snow_module = SubResource("Resource_blizzard_weather_snow")
+wind_module = SubResource("Resource_blizzard_weather_wind")
 metadata/source_preset = "Snow_Blizzard"
 metadata/source_wind_intensity = 10.0
 metadata/source_thunder_lightning = 0.0

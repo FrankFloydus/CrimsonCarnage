@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform float droplet_index : hint_range(0.0, 2.0, 1.0) = 0.0;
 uniform vec4 tint : source_color = vec4(0.77, 0.82, 0.86, 0.57);
@@ -50,5 +52,5 @@ void fragment() {
 	NORMAL = normalize(vec3(point * 0.55, 0.85));
 	ROUGHNESS = 0.18;
 	SPECULAR = 0.64;
-	ALPHA = tint.a * profile * opacity * surface_fade;
+	ALPHA = tint.a * profile * opacity * surface_fade * weather_particle_distance_alpha(length(VERTEX));
 }

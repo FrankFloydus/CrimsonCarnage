@@ -34,6 +34,9 @@ const PREVIEW_SECONDS := 30
 ## Real seconds for a saturated surface to dry in clear conditions.
 @export_range(0.1, 1200.0, 0.1, "or_greater", "suffix:s") var drying_seconds: float = 65.0
 
+## How much temperature changes the drying rate. Zero uses Drying Seconds at every temperature.
+@export_range(0.0, 1.0, 0.01) var drying_temperature_influence: float = 1.0
+
 ## Real seconds for full-strength snowfall to cover the surface.
 @export_range(0.1, 600.0, 0.1, "or_greater", "suffix:s") var snow_seconds: float = 22.0
 
@@ -45,6 +48,16 @@ const PREVIEW_SECONDS := 30
 
 ## Real seconds for full-strength rain to remove a heavy dust coating.
 @export_range(0.1, 1200.0, 0.1, "or_greater", "suffix:s") var wash_seconds: float = 16.0
+
+## Seconds to clear a full dust coating after rain and airborne dust stop. Zero disables dry clearing.
+@export_range(0.0, 1200.0, 0.1, "or_greater", "suffix:s") var clear_dust_seconds: float = 0.0
+
+@export_group("Editor Preview")
+## Simulated seconds of the selected weather shown in the 3D editor. Zero shows the initial coatings.
+@export_range(0, 300, 1, "suffix:s") var preview_seconds: int = PREVIEW_SECONDS
+
+## Starting coverage for the editor preview. X is wetness, Y is snow, and Z is dust, each from zero to one.
+@export var preview_starting_coating: Vector3 = Vector3.ZERO
 
 var _wetness: float = 0.0
 var _snow_cover: float = 0.0:
@@ -77,9 +90,11 @@ func _get_configuration_warnings() -> PackedStringArray:
 func apply_weather(
 	rain: float, snow: float, dust: float, delta: float, temperature: float = 0.0,
 	snow_coverage_limit: float = 1.0, surface_precipitation: Vector2 = USE_AIRBORNE_PRECIPITATION,
+	rain_dust_wash: float = 1.0,
 ) -> void:
 	var state := calculate_weather_state(
 		get_accumulation(), rain, snow, dust, delta, temperature, self, snow_coverage_limit, surface_precipitation,
+		rain_dust_wash,
 	)
 	_wetness = state.x
 	_snow_cover = state.y
@@ -91,10 +106,12 @@ func apply_weather(
 ## Shared accumulation for explicit surface components and root-managed custom shaders.
 ## Response supplies the exposure and response-time properties documented on this component.
 ## Surface precipitation can supply separate wetting and settling rates for local weather overrides.
+## The optional rate multipliers adjust evaporation (X) and dry dust clearing (Y).
 static func calculate_weather_state(
 	accumulation: Vector3, rain: float, snow: float, dust: float, delta: float,
 	temperature: float, response: Object, snow_coverage_limit: float = 1.0,
 	surface_precipitation: Vector2 = USE_AIRBORNE_PRECIPITATION,
+	rain_dust_wash: float = 1.0, rate_multipliers: Vector2 = Vector2.ONE,
 ) -> Vector4:
 	var exposure_value := float(response.get(&"exposure"))
 	var rain_here := clampf(rain * exposure_value, 0.0, 1.0)
@@ -117,28 +134,40 @@ static func calculate_weather_state(
 	if wetting_rain > 0.0:
 		wetness = move_toward(wetness, 1.0, wetting_rain * delta / maxf(float(response.get(&"wetting_seconds")), 0.1))
 	else:
-		var evaporation := lerpf(0.36, 1.82, smoothstep(-8.0, 38.0, temperature))
-		wetness = move_toward(wetness, 0.0, delta * evaporation / maxf(float(response.get(&"drying_seconds")), 0.1))
+		var temperature_evaporation := lerpf(0.36, 1.82, smoothstep(-8.0, 38.0, temperature))
+		var influence: Variant = response.get(&"drying_temperature_influence")
+		var influence_weight := 1.0 if influence == null else clampf(float(influence), 0.0, 1.0)
+		var evaporation := lerpf(1.0, temperature_evaporation, influence_weight)
+		var drying_rate := evaporation * rate_multipliers.x / maxf(float(response.get(&"drying_seconds")), 0.1)
+		wetness = move_toward(wetness, 0.0, delta * drying_rate)
 	wetness = minf(wetness + melted_snow, 1.0)
 
-	dust_cover = clampf(
-		dust_cover + delta * (
-			dust_here / maxf(float(response.get(&"dust_seconds")), 0.1)
-			- wetting_rain / maxf(float(response.get(&"wash_seconds")), 0.1)
-		),
-		0.0, 1.0
-	)
+	var dust_gain := dust_here / maxf(float(response.get(&"dust_seconds")), 0.1)
+	var dust_loss := wetting_rain * rain_dust_wash / maxf(float(response.get(&"wash_seconds")), 0.1)
+	if dust_here <= 0.0 and wetting_rain <= 0.0:
+		var clear_seconds: Variant = response.get(&"clear_dust_seconds")
+		if clear_seconds != null and float(clear_seconds) > 0.0:
+			dust_loss = rate_multipliers.y / maxf(float(clear_seconds), 0.1)
+	dust_cover = clampf(dust_cover + delta * (dust_gain - dust_loss), 0.0, 1.0)
 	return Vector4(wetness, snow_cover, dust_cover, rain_here)
 
 
-## Samples thirty seconds of weather on an initially dry surface without changing its accumulation.
-static func preview_weather_state(profile: DynamicSkyWeather, base_temperature: float, response: Object) -> Vector4:
-	var state := Vector4.ZERO
+## Samples an authored period and starting coating without changing runtime accumulation.
+static func preview_weather_state(
+	profile: DynamicSkyWeather, base_temperature: float, response: Object, rate_multipliers: Vector2 = Vector2.ONE,
+) -> Vector4:
+	var coating: Variant = response.get(&"preview_starting_coating")
+	var initial := (coating as Vector3).clamp(Vector3.ZERO, Vector3.ONE) if coating is Vector3 else Vector3.ZERO
+	var rain_here := clampf(profile.rain * float(response.get(&"exposure")), 0.0, 1.0)
+	var state := Vector4(initial.x, initial.y, initial.z, rain_here)
 	var temperature := base_temperature + profile.temperature_offset
-	for _second in PREVIEW_SECONDS:
+	var duration: Variant = response.get(&"preview_seconds")
+	var seconds := PREVIEW_SECONDS if duration == null else clampi(int(duration), 0, 300)
+	for _second in seconds:
 		state = calculate_weather_state(
 			Vector3(state.x, state.y, state.z), profile.rain, profile.snow, profile.dust, 1.0,
-			temperature, response, profile.snow_coverage_limit,
+			temperature, response, profile.snow_coverage_limit, USE_AIRBORNE_PRECIPITATION, profile.rain_dust_wash,
+			rate_multipliers,
 		)
 	return state
 

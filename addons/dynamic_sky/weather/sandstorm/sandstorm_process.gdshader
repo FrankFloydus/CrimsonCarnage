@@ -7,6 +7,7 @@ uniform vec2 size_range = vec2(0.016, 0.054);
 uniform vec2 drift_range = vec2(0.65, 1.04);
 uniform vec2 wind;
 uniform bool surface_collision = false;
+uniform float velocity_randomization = 1.0;
 
 float random_unit(inout uint state) {
 	state = state * 747796405u + 2891336453u;
@@ -21,7 +22,7 @@ vec2 gust_velocity(vec2 position) {
 	vec2 advected = position - wind * (TIME * 0.67);
 	float band = sin(dot(advected, along) * 0.29 + sin(dot(advected, across) * 0.19) * 1.4);
 	float eddy = sin(dot(advected, across) * 0.36 + dot(advected, along) * 0.12);
-	return wind * (1.0 + 0.34 * band) + across * (0.20 * speed * eddy);
+	return wind * (1.0 + 0.34 * band * velocity_randomization) + across * (0.20 * speed * eddy * velocity_randomization);
 }
 
 void start() {
@@ -96,7 +97,7 @@ void process() {
 	} else if (particle_kind == 2) {
 		vertical = mix(0.08, 0.42, CUSTOM.z) + 0.18 * sin(phase + t * 1.0);
 	} else {
-		float flutter = mix(0.32, 1.42, smoothstep(0.0, 14.0, speed));
+		float flutter = mix(0.32, 1.42, smoothstep(0.0, 14.0, speed)) * velocity_randomization;
 		drift += vec2(sin(t * 2.9 + phase), cos(t * 2.1 + phase)) * flutter;
 		vertical = mix(-0.35, -0.09, CUSTOM.z) + sin(t * 3.5 + phase) * flutter * 0.57;
 	}

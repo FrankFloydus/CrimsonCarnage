@@ -9,6 +9,7 @@ uniform float flutter_frequency = 3.1;
 uniform float air_drag = 2.4;
 uniform vec2 wind = vec2(0.0);
 uniform float gustiness = 0.0;
+uniform float fragment_scale = 1.0;
 
 const float CONTACT_FADE_SECONDS = 0.34;
 
@@ -19,6 +20,7 @@ float random_unit(inout uint seed) {
 }
 
 void place_axes(inout mat4 transform, float size, vec3 x, vec3 y, vec3 z) {
+	size *= fragment_scale;
 	transform[0] = vec4(x * size, 0.0);
 	transform[1] = vec4(y * size, 0.0);
 	transform[2] = vec4(z * size, 0.0);

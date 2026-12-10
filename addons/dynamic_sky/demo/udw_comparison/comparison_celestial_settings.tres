@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="DynamicSkyCelestialSettings" format=3]
+
+[ext_resource type="Script" path="res://addons/dynamic_sky/astronomy/celestial_settings.gd" id="1_settings"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "UDW Comparison Celestial Appearance"
+script = ExtResource("1_settings")
+sun_disk_radius = 0.91
+sun_disk_softness = 0.23
+sun_glow_strength = 0.0
+sun_glow_scale = 0.1
+moon_path_pitch = 5.0
+moon_clock_vertical_bias = 0.04
+moon_disk_radius = 0.9457
+use_manual_moon_phase = true
+manual_moon_phase = 0.5
+moon_glow_strength = 0.0035
+moon_day_intensity = 1.25

@@ -46,6 +46,33 @@ const SourceDustParticles = preload("res://addons/dynamic_sky/weather/sandstorm/
 ## Warm mineral tint for airborne dust.
 @export var dust_color: Color = Color(0.67, 0.56, 0.43)
 
+@export_group("Dust Particles")
+## Enables airborne dust cards and grains. Fog, wind and settled dust keep their normal behavior.
+@export var dust_particles_enabled: bool = true
+
+## Tint multiplied into the light scattered by dust sprites. White keeps the resolved scene color.
+@export_color_no_alpha var dust_particle_tint: Color = Color.WHITE
+
+## Scales the width and height of broad dust swirls. One keeps the original size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var dust_card_size: float = 1.0
+
+## Scales suspended grains and fine spots. One keeps the original size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var dust_grain_size: float = 1.0
+
+## Nominal dust travel speed at the strongest wind, before gusts. Other dust rendering modes scale relative to 14 m/s.
+@export_range(0.0, 28.0, 0.1, "suffix:m/s") var dust_wind_velocity: float = 14.0
+
+## Controls variation around the mean dust path. Zero makes drift more uniform without changing the shared wind gusts.
+@export_range(0.0, 2.0, 0.01, "suffix:×") var dust_velocity_randomization: float = 1.0
+
+## Scales the lifetime clock and motion of dust particles. One runs at normal speed and leaves fog motion independent.
+@export_range(0.1, 2.0, 0.01, "suffix:×") var dust_particle_time_scale: float = 1.0
+
+## Opacity of airborne dust particles, with the source preset strength at 0.60.
+@export_range(0.0, 1.0, 0.01) var dust_particle_alpha: float = 0.60
+## Additional opacity for broad dust swirls after dusk.
+@export_range(0.0, 1.0, 0.01) var night_billow_opacity: float = 0.35
+
 var dust_particle_density_scale: float:
 	get:
 		var particles := get_node_or_null(^"SandstormParticles") as DynamicSkySandstormParticles
@@ -60,6 +87,9 @@ var dust_particle_density_scale: float:
 
 ## Runs camera-relative visuals on an editor-owned transient instance.
 var editor_preview := false
+
+## Allows the rig to hide dust sprites independently of local wind fog.
+var particles_visible: bool = true
 
 var _environment: Environment
 var _authored_fog_enabled: bool = false
@@ -212,14 +242,22 @@ func apply_weather(
 	_ground_height = lerpf(_ground_height, _ground_target, tracking)
 	_shelter = lerpf(_shelter, _shelter_target, tracking)
 	var wind_speed := nominal_wind_speed if nominal_wind_speed >= 0.0 else gust_wind_speed
-	var legacy_dust := 0.0 if dust_field else dust * local_exposure
+	var emit_dust := dust_particles_enabled and particles_visible
+	var legacy_dust := 0.0 if dust_field or not emit_dust else dust * local_exposure
 	var surface_collision := use_surface_collision and not editor_preview
-	_sandstorm.apply_dust(legacy_dust, wind, camera, _ground_height, _shelter, sun_elevation, surface_collision)
-	if dust_field:
-		var radiance := _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy if _environment != null else Color(0.3413, 0.2471, 0.1626)
+	var radiance := _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy if _environment != null else dust_color.srgb_to_linear()
+	var sprite_sizes := Vector2(dust_card_size, dust_grain_size)
+	var legacy_wind := wind * (dust_wind_velocity / SourceDustParticles.DEFAULT_WIND_VELOCITY)
+	_sandstorm.apply_dust(
+		legacy_dust, legacy_wind, camera, _ground_height, _shelter, sun_elevation, surface_collision,
+		radiance, dust_particle_alpha, night_billow_opacity, dust_particle_tint, sprite_sizes,
+		dust_velocity_randomization, dust_particle_time_scale,
+	)
+	if dust_field and emit_dust:
 		_source_dust.apply_dust(
 			dust * local_exposure, wind, camera, _shelter, sun_elevation, radiance, wind_speed,
-			shelter_mask if surface_collision else 0,
+			shelter_mask if surface_collision else 0, dust_particle_alpha, night_billow_opacity,
+			dust_particle_tint, sprite_sizes, dust_wind_velocity, dust_velocity_randomization, dust_particle_time_scale,
 		)
 	elif _source_dust != null:
 		_source_dust.stop()

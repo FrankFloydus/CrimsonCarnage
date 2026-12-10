@@ -71,13 +71,13 @@ const DEFAULT_MOON_TEXTURE_REGION := Vector3(0.498, 0.495, 0.950)
 		emit_changed()
 
 ## Soft transition on either side of the Sun's radius, as a fraction of that radius.
-@export_range(0.0, 0.75, 0.01) var sun_disk_softness: float = 0.10:
+@export_range(0.0, 0.75, 0.01) var sun_disk_softness: float = 0.23:
 	set(value):
 		sun_disk_softness = clampf(value, 0.0, 0.75)
 		emit_changed()
 
 ## Multiplies the Sun's visible halo. Zero hides the halo, and one uses its stock brightness.
-@export_range(0.0, 4.0, 0.01, "or_greater") var sun_glow_strength: float = 1.0:
+@export_range(0.0, 4.0, 0.01, "or_greater") var sun_glow_strength: float = 0.0:
 	set(value):
 		sun_glow_strength = maxf(value, 0.0)
 		emit_changed()
@@ -150,6 +150,9 @@ const DEFAULT_MOON_TEXTURE_REGION := Vector3(0.498, 0.495, 0.950)
 		moon_vertical_offset = value
 		emit_changed()
 
+## Vertical offset in direction-vector space for the simple clock orbit.
+@export_storage var moon_clock_vertical_bias: float = 0.0
+
 @export_group("Moon Appearance")
 ## Shows the visible Moon disk independently of the Moon directional light.
 @export var moon_disk_enabled: bool = true:
@@ -188,7 +191,7 @@ const DEFAULT_MOON_TEXTURE_REGION := Vector3(0.498, 0.495, 0.950)
 		manual_moon_phase = clampf(value, 0.0, 1.0)
 		emit_changed()
 
-## Shades the visible disk according to its phase. Disabling it lights the entire disk as at full moon.
+## Applies the lunar phase to the visible disk and directional moonlight. Disabling it uses full-moon brightness.
 @export var render_moon_phases: bool = true:
 	set(value):
 		render_moon_phases = value
@@ -255,7 +258,7 @@ const DEFAULT_MOON_TEXTURE_REGION := Vector3(0.498, 0.495, 0.950)
 		emit_changed()
 
 ## Strength of the visible lunar halo, scaled by the Moon's day or night intensity and illuminated phase.
-@export_range(0.0, 1.0, 0.005, "or_greater") var moon_glow_strength: float = 0.05:
+@export_range(0.0, 1.0, 0.001, "or_greater") var moon_glow_strength: float = 0.009:
 	set(value):
 		moon_glow_strength = maxf(value, 0.0)
 		emit_changed()
@@ -273,6 +276,37 @@ const DEFAULT_MOON_TEXTURE_REGION := Vector3(0.498, 0.495, 0.950)
 		star_brightness_override = maxf(value, -1.0)
 		emit_changed()
 
+## Multiplies the color of the procedural stars or the assigned star texture.
+@export_color_no_alpha var star_tint: Color = Color.WHITE:
+	set(value):
+		star_tint = value
+		emit_changed()
+
+## Angular size multiplier for individual procedural stars. A value of 1 uses the default size.
+@export_range(0.1, 2.0, 0.01) var star_size: float = 1.0:
+	set(value):
+		star_size = clampf(value, 0.1, 2.0)
+		emit_changed()
+
+## Number of procedural stars relative to the default field. Zero hides them.
+@export_range(0.0, 6.0, 0.05) var star_density: float = 1.0:
+	set(value):
+		star_density = clampf(value, 0.0, 6.0)
+		emit_changed()
+
+## The bundled atlas uses two hemisphere maps. Assign a custom 2:1 equirectangular image, or clear this to use procedural stars.
+@export var star_texture: Texture2D:
+	set(value):
+		star_texture = value
+		notify_property_list_changed()
+		emit_changed()
+
+## Longitude repeats for a custom equirectangular star image. One spans the full sky.
+@export_range(1, 8, 1) var star_texture_tiling: int = 1:
+	set(value):
+		star_texture_tiling = clampi(value, 1, 8)
+		emit_changed()
+
 
 ## Returns the Sun direction used by the sky, directional light, and horizon events.
 func resolve_sun_direction(base_sun: Vector3) -> Vector3:
@@ -284,7 +318,7 @@ func resolve_sun_direction(base_sun: Vector3) -> Vector3:
 
 ## Returns the Moon direction using the selected alignment and local celestial pole.
 func resolve_moon_direction(
-	base_moon: Vector3, sun_direction: Vector3, latitude: float, north_rotation: float,
+	base_moon: Vector3, sun_direction: Vector3, latitude: float, north_rotation: float, simple_orbit: bool = true,
 ) -> Vector3:
 	var direction := base_moon
 	match moon_path:
@@ -299,7 +333,10 @@ func resolve_moon_direction(
 		var pole := Vector3(0.0, sin(latitude_radians), -cos(latitude_radians))
 		pole = pole.rotated(Vector3.UP, deg_to_rad(north_rotation))
 		direction = direction.rotated(pole.normalized(), deg_to_rad(-moon_orbit_offset))
-	return _adjust_path(direction, moon_path_yaw, moon_path_pitch, moon_vertical_offset)
+	direction = _adjust_path(direction, moon_path_yaw, moon_path_pitch, moon_vertical_offset)
+	if simple_orbit and moon_path == MoonPath.CLOCK and not is_zero_approx(moon_clock_vertical_bias):
+		direction = (direction + Vector3.UP * moon_clock_vertical_bias).normalized()
+	return direction
 
 
 ## Returns the selected phase without affecting the Sun or Moon paths.
@@ -309,6 +346,8 @@ func resolve_moon_phase(base_phase: float) -> float:
 
 ## Maps the illuminated fraction to directional moonlight energy.
 func get_moon_light_fraction(illuminated_fraction: float) -> float:
+	if not render_moon_phases:
+		return 1.0
 	return lerpf(new_moon_light_brightness, 1.0, pow(clampf(illuminated_fraction, 0.0, 1.0), moon_light_phase_power))
 
 
@@ -344,6 +383,13 @@ func get_shader_parameters(sun_direction: Vector3) -> Dictionary[StringName, Var
 		&"celestial_moon_night_intensity": moon_night_intensity,
 		&"celestial_moon_glow_strength": moon_glow_strength,
 		&"celestial_moon_glow_scale": moon_glow_scale,
+		&"star_size": star_size,
+		&"star_density": star_density,
+		&"star_has_texture": star_texture != null,
+		&"star_texture": star_texture,
+		&"star_texture_uses_hemispheres": _uses_star_hemispheres(),
+		&"star_texture_tiling": star_texture_tiling,
+		&"star_tint": star_tint,
 	}
 	if star_brightness_override >= 0.0:
 		parameters[&"star_brightness"] = star_brightness_override
@@ -352,6 +398,13 @@ func get_shader_parameters(sun_direction: Vector3) -> Dictionary[StringName, Var
 
 func _sun_disk_curve_changed() -> void:
 	emit_changed()
+
+
+func _uses_star_hemispheres() -> bool:
+	return (
+		star_texture != null
+		and star_texture.get_meta(&"dynamic_sky_star_projection", &"") == &"hemispheres_equal_area"
+	)
 
 
 func _validate_property(property: Dictionary) -> void:
@@ -364,6 +417,12 @@ func _validate_property(property: Dictionary) -> void:
 				property.usage &= ~PROPERTY_USAGE_EDITOR
 		&"manual_moon_phase":
 			if not use_manual_moon_phase:
+				property.usage &= ~PROPERTY_USAGE_EDITOR
+		&"star_size", &"star_density":
+			if star_texture != null:
+				property.usage &= ~PROPERTY_USAGE_EDITOR
+		&"star_texture_tiling":
+			if star_texture == null or _uses_star_hemispheres():
 				property.usage &= ~PROPERTY_USAGE_EDITOR
 
 

@@ -8,11 +8,14 @@ uniform float spawn_half_height : hint_range(0.1, 12.0) = 3.6;
 uniform vec2 fall_speed_range = vec2(5.8, 9.3);
 uniform vec2 drop_scale_range = vec2(0.57, 1.25);
 uniform float contact_chance : hint_range(0.0, 1.0) = 0.0;
+uniform float splash_frequency = 1.0;
 uniform float contact_surface_offset : hint_range(-0.05, 0.05) = 0.004;
 uniform float collision_radius = 0.015;
 uniform float spawn_exponent = 1.7;
 uniform bool storm_spray_contact = false;
 uniform vec2 wind;
+uniform float wind_velocity_scale = 1.0;
+uniform float velocity_randomization = 1.0;
 uniform float storm;
 uniform bool camera_biased_volume = false;
 uniform vec3 fall_camera_position;
@@ -31,13 +34,14 @@ vec3 rain_velocity(float fall_speed, inout uint seed) {
 	float wind_strength = clamp((length(wind) - 4.0) / 7.7047, 0.0, 1.0);
 	float strong_wind = pow(clamp((wind_strength - 0.2) / 0.8, 0.0, 1.0), 2.5);
 	vec2 direction = length(wind) > 0.001 ? normalize(wind) : vec2(0.0);
-	vec2 horizontal = direction * (9.0 * strong_wind * fall_speed / 7.5);
+	vec2 horizontal = direction * (9.0 * strong_wind * fall_speed / 7.5) * wind_velocity_scale;
 	vec3 velocity = vec3(horizontal.x, -fall_speed, horizontal.y);
 	float vertical = random_unit(seed) * 2.0 - 1.0;
 	float azimuth = random_unit(seed) * TAU;
 	float radius = sqrt(max(1.0 - vertical * vertical, 0.0));
 	vec3 jitter = vec3(radius * cos(azimuth), vertical, radius * sin(azimuth));
-	velocity = mix(velocity, jitter * length(velocity), mix(0.01, 0.228, wind_strength));
+	float wind_jitter = mix(0.01, 0.228, wind_strength);
+	velocity = mix(velocity, jitter * length(velocity), mix(0.01, wind_jitter, velocity_randomization));
 	velocity.y = min(velocity.y, -0.1);
 	return velocity;
 }
@@ -110,7 +114,7 @@ void process() {
 		float center_to_surface = penetration - collision_radius * normal.y;
 		float limit = length(VELOCITY) * DELTA * 1.4 + 0.025;
 		uint seed = (RANDOM_SEED ^ NUMBER) + 73u;
-		float chance = contact_chance * (storm_spray_contact ? storm : 1.0);
+		float chance = contact_chance * splash_frequency * (storm_spray_contact ? storm : 1.0);
 		if (normal.y > 0.35 && center_to_surface >= -0.03 && center_to_surface < limit && random_unit(seed) < chance) {
 			vec3 tangent = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
 			vec3 bitangent = cross(tangent, normal);

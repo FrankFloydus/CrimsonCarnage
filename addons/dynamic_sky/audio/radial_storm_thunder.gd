@@ -30,6 +30,13 @@ func _process(_delta: float) -> void:
 	if listener == null or not listener.get_viewport().is_audio_listener_3d():
 		_stop()
 		return
+	var output: StringName = &"Master"
+	var weather_audio := _sky.get_node_or_null(^"WeatherAudio")
+	if weather_audio != null and weather_audio.has_method(&"get_thunder_bus"):
+		if not weather_audio.get(&"enabled"):
+			_stop()
+			return
+		output = weather_audio.get_thunder_bus()
 	var center := _storm.global_position
 	center.y = _sky.global_position.y + 1000.0 * _sky._get_cloud_layer_value(&"cloud_base_km", 0.60)
 	var eye := listener.global_position
@@ -41,6 +48,8 @@ func _process(_delta: float) -> void:
 		var angle := -PAN_ANGLE if index == 0 else PAN_ANGLE
 		voice.global_position = eye + offset.rotated(Vector3.UP, angle)
 		voice.volume_linear = gain * _voice_gains[index]
+		if voice.bus != output:
+			voice.bus = output
 	_start_voices()
 
 

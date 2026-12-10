@@ -13,7 +13,8 @@ vec4 dynamic_sky_radial_weather_at(vec3 position_world, vec4 baseline) {
 	vec3 coverage = baseline.xyz;
 	int count = clamp(int(header.z), 0, 8);
 	for (int index = 0; index < count; index++) {
-		vec4 cell = texelFetch(dynamic_sky_radial_material_field, ivec2(1 + index * 2, 0), 0);
+		int cell_index = 1 + index * 3;
+		vec4 cell = texelFetch(dynamic_sky_radial_material_field, ivec2(cell_index, 0), 0);
 		vec2 offset = local - cell.xy;
 		float distance_squared = dot(offset, offset);
 		if (distance_squared >= cell.z * cell.z) {
@@ -24,8 +25,13 @@ vec4 dynamic_sky_radial_weather_at(vec3 position_world, vec4 baseline) {
 			// Source WOV uses the authored inner radius, rather than the broader gameplay plateau.
 			weight = pow(clamp((cell.z - sqrt(distance_squared)) / (cell.z - cell.w), 0.0, 1.0), 1.4);
 		}
-		vec4 target = texelFetch(dynamic_sky_radial_material_field, ivec2(2 + index * 2, 0), 0);
-		coverage = mix(coverage, target.xyz, weight * target.w);
+		vec4 target = texelFetch(dynamic_sky_radial_material_field, ivec2(cell_index + 1, 0), 0);
+		vec3 material_weight = vec3(weight * target.w);
+		if (target.z < coverage.z) {
+			// Only dust removal responds to the rain wash setting.
+			material_weight.z *= texelFetch(dynamic_sky_radial_material_field, ivec2(cell_index + 2, 0), 0).x;
+		}
+		coverage = mix(coverage, target.xyz, material_weight);
 	}
 	return vec4(coverage, baseline.w);
 }

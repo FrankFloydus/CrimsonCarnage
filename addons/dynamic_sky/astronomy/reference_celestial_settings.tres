@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DynamicSkyCelestialSettings" format=3 uid="uid://qo1nr4p2n8s"]
+
+[ext_resource type="Texture2D" uid="uid://3qv8b7k5p4k1" path="res://addons/dynamic_sky/rendering/moon_albedo.png" id="1_x3o3n"]
+[ext_resource type="Script" uid="uid://pd1nebadafyc" path="res://addons/dynamic_sky/astronomy/celestial_settings.gd" id="settings"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/astronomy/star_atlas.res" id="star_atlas"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Sun and Moon"
+script = ExtResource("settings")
+sun_disk_radius = 0.91
+sun_disk_softness = 0.23
+sun_glow_strength = 0.0
+moon_path_pitch = 5.0
+moon_clock_vertical_bias = 0.04
+moon_disk_radius = 0.9457
+use_manual_moon_phase = true
+moon_night_intensity = 0.8
+star_brightness_override = 0.75
+star_tint = Color(0.725, 0.82, 1, 1)
+star_texture = ExtResource("star_atlas")

@@ -1,11 +1,9 @@
-[gd_resource type="Resource" script_class="DynamicSkyLightningSettings" format=3]
+[gd_resource type="Resource" script_class="DynamicSkyLightningSettings" format=3 uid="uid://cbtjeqg30prot"]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/configuration/effects/lightning_settings.gd" id="1_settings"]
-
+[ext_resource type="Script" uid="uid://d322nk3lom2fr" path="res://addons/dynamic_sky/configuration/effects/lightning_settings.gd" id="1_settings"]
 [ext_resource type="Curve" path="res://addons/dynamic_sky/lightning/cloud_ray_envelope.tres" id="2_cloud_ray_envelope"]
 
 [resource]
 resource_local_to_scene = true
 script = ExtResource("1_settings")
-cloud_ray_intensity = 1.0
 cloud_ray_envelope = ExtResource("2_cloud_ray_envelope")

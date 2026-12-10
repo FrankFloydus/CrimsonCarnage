@@ -4,6 +4,11 @@ extends Node
 ## Bakes local sunlight transmission for volumetric and layered clouds.
 
 const BLIT_MATERIAL_PATH := "res://addons/dynamic_sky/rendering/cloud_shadows/cloud_shadow_material.tres"
+const STOCK_2D_FORMATION_PATHS := [
+	"res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_density.png",
+	"res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_fields.png",
+]
+const STATIC_SHADOW_FIELD = preload("res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_map.png")
 const DRAWABLE_TEXTURE := &"DrawableTexture2D"
 const PROJECTOR_SIZE := &"directional_projector_size"
 const METERS_TO_KILOMETERS := 0.001
@@ -24,7 +29,7 @@ const STATIC_PARAMETERS: Array[StringName] = [
 ]
 const DYNAMIC_2D_PARAMETERS: Array[StringName] = [
 	&"cloud_offset", &"dynamic_2d_base_km", &"dynamic_2d_scale", &"dynamic_2d_pattern_phase",
-	&"dynamic_2d_opacity", &"dynamic_2d_lower_edge_softness",
+	&"dynamic_2d_opacity", &"dynamic_2d_lower_edge_softness", &"dynamic_2d_density_gain", &"dynamic_2d_packed_density",
 ]
 
 ## Projects cloud shadows in Forward+ on Godot builds with directional projectors.
@@ -52,6 +57,7 @@ const DYNAMIC_2D_PARAMETERS: Array[StringName] = [
 @export_range(0.0, 1.0, 0.01) var shadow_strength: float = 1.0
 
 var _native_support: bool = false
+var _editor_projection: bool = false
 var _blit_material: ShaderMaterial
 var _texture: Texture2D
 var _sun: DirectionalLight3D
@@ -85,16 +91,21 @@ func _get_configuration_warnings() -> PackedStringArray:
 	return []
 
 
-## Updates the projector after the sky uniforms and Sun orientation have been applied.
-## Returns true when the Sun receives per-pixel cloud transmission.
+## Updates the projector after the sky uniforms and the selected light orientation have been applied.
+## Returns true when the selected light receives per-pixel cloud transmission.
 func apply_sky(
 		sun: DirectionalLight3D, sky_material: ShaderMaterial, rig_origin: Vector3,
 		camera: Camera3D, delta: float,
 ) -> bool:
-	if not enabled or not _native_support or Engine.is_editor_hint():
+	var editor_preview := Engine.is_editor_hint()
+	if not enabled or not _native_support:
 		_release_projector()
 		return false
 	if not is_instance_valid(sun) or not sun.is_inside_tree() or sky_material == null or sky_material.shader == null:
+		_release_projector()
+		return false
+	# Some builds expose directional projectors without a usable editor light RID.
+	if editor_preview and (not sun.get_base().is_valid() or not sun.get_instance().is_valid()):
 		_release_projector()
 		return false
 
@@ -105,6 +116,7 @@ func apply_sky(
 	if (
 		basis.z.y <= MIN_SUN_ELEVATION or shadow_strength <= 0.0 or celestial_mode == 1
 		or (mode != VOLUMETRIC and mode != STATIC and mode != DYNAMIC_2D)
+		or (editor_preview and mode != DYNAMIC_2D)
 	):
 		_release_projector()
 		return false
@@ -151,7 +163,7 @@ func apply_sky(
 	var needs_texture := _texture == null or _texture.get_width() != pixel_count
 	var changing_sun := _sun != sun
 	var refresh_now := (
-		needs_texture or changing_sun or sun.light_projector != old_texture
+		needs_texture or changing_sun or (not editor_preview and sun.light_projector != old_texture)
 		or mode != _drawn_mode or _drawn_size != map_size or radial_count != _drawn_radial_cell_count
 		or basis.z.dot(_drawn_basis.z) < IMMEDIATE_ROTATION_COSINE
 		or basis.x.dot(_drawn_basis.x) < IMMEDIATE_ROTATION_COSINE
@@ -160,6 +172,8 @@ func apply_sky(
 	_elapsed += maxf(delta, 0.0)
 	var interval := 1.0 / clampf(updates_per_second, 1.0, 30.0)
 	if not refresh_now and _elapsed < interval:
+		if editor_preview:
+			_apply_editor_projection(sun, basis, _drawn_center, _drawn_size)
 		return true
 	_elapsed = 0.0 if refresh_now else fposmod(_elapsed, interval)
 
@@ -169,9 +183,11 @@ func apply_sky(
 	if changing_sun:
 		_release_projector()
 		_sun = sun
-		_previous_texture = sun.light_projector
-		_previous_size = sun.get(PROJECTOR_SIZE)
-		_previous_position = sun.position
+		_editor_projection = editor_preview
+		if not editor_preview:
+			_previous_texture = sun.light_projector
+			_previous_size = sun.get(PROJECTOR_SIZE)
+			_previous_position = sun.position
 	if needs_texture:
 		_texture = ClassDB.instantiate(DRAWABLE_TEXTURE) as Texture2D
 		var format := ClassDB.class_get_integer_constant(DRAWABLE_TEXTURE, &"DRAWABLE_FORMAT_RGBA8")
@@ -202,7 +218,8 @@ func apply_sky(
 			parameters[&"cloud_profile"] = profile
 			mode_parameters = VOLUME_PARAMETERS
 		STATIC:
-			parameters[&"dynamic_2d_cloud_map"] = sheet
+			parameters[&"dynamic_2d_cloud_map"] = STATIC_SHADOW_FIELD if sheet.resource_path in STOCK_2D_FORMATION_PATHS else sheet
+			parameters[&"dynamic_2d_packed_density"] = false
 			mode_parameters = STATIC_PARAMETERS
 		DYNAMIC_2D:
 			parameters[&"dynamic_2d_cloud_map"] = sheet
@@ -223,11 +240,30 @@ func apply_sky(
 		_drawn_size = map_size
 		_drawn_mode = mode
 		_drawn_radial_cell_count = radial_count
-		sun.global_position = center
-		sun.set(PROJECTOR_SIZE, map_size)
-		if sun.light_projector != _texture:
-			sun.light_projector = _texture
+		if not editor_preview:
+			sun.global_position = center
+			sun.set(PROJECTOR_SIZE, map_size)
+			if sun.light_projector != _texture:
+				sun.light_projector = _texture
+	if editor_preview:
+		_apply_editor_projection(sun, basis, _drawn_center, _drawn_size)
 	return true
+
+
+## Restores the authored renderer state when Weather Preview is closed.
+func clear_editor_projection() -> void:
+	if _editor_projection:
+		_release_projector()
+
+
+func _apply_editor_projection(sun: DirectionalLight3D, basis: Basis, center: Vector3, size: float) -> void:
+	# Override renderer RIDs to keep the preview texture and camera-relative origin out of scene saves.
+	var size_parameter := ClassDB.class_get_integer_constant(
+		&"RenderingServer", &"LIGHT_PARAM_DIRECTIONAL_PROJECTOR_SIZE",
+	) as RenderingServer.LightParam
+	RenderingServer.light_set_projector(sun.get_base(), _texture.get_rid())
+	RenderingServer.light_set_param(sun.get_base(), size_parameter, size)
+	RenderingServer.instance_set_transform(sun.get_instance(), Transform3D(basis, center))
 
 
 func _supports_projector() -> bool:
@@ -268,9 +304,23 @@ func _prepare_blit_material() -> bool:
 
 
 func _release_projector() -> void:
-	if is_instance_valid(_sun) and _texture != null and _sun.light_projector == _texture:
-		_sun.light_projector = _previous_texture
-		_sun.set(PROJECTOR_SIZE, _previous_size)
-		_sun.position = _previous_position
+	if is_instance_valid(_sun):
+		if _editor_projection:
+			var projector := _sun.light_projector
+			var size_parameter := ClassDB.class_get_integer_constant(
+				&"RenderingServer", &"LIGHT_PARAM_DIRECTIONAL_PROJECTOR_SIZE",
+			) as RenderingServer.LightParam
+			var light_rid := _sun.get_base()
+			if light_rid.is_valid():
+				RenderingServer.light_set_projector(light_rid, projector.get_rid() if projector != null else RID())
+				RenderingServer.light_set_param(light_rid, size_parameter, _sun.get(PROJECTOR_SIZE))
+			var instance_rid := _sun.get_instance()
+			if instance_rid.is_valid():
+				RenderingServer.instance_set_transform(instance_rid, _sun.global_transform)
+		elif _texture != null and _sun.light_projector == _texture:
+			_sun.light_projector = _previous_texture
+			_sun.set(PROJECTOR_SIZE, _previous_size)
+			_sun.position = _previous_position
+	_editor_projection = false
 	_sun = null
 	_previous_texture = null

@@ -1,13 +1,30 @@
-[gd_resource type="Resource" script_class="DynamicSkyWeather" format=3]
+[gd_resource type="Resource" script_class="DynamicSkyWeather" format=3 uid="uid://cbaqhtigfquvy"]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="1_weather"]
+[ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="1_weather"]
+[ext_resource type="Script" uid="uid://bispqjiw8rkqv" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="ws_clouds"]
+[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
+[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="ws_wind"]
+
+[sub_resource type="Resource" id="Weather_clouds"]
+script = ExtResource("ws_clouds")
+cloud_coverage = 0.5
+
+[sub_resource type="Resource" id="Weather_fog"]
+script = ExtResource("ws_fog")
+fog_density = 0.0002967598
+fog_height_falloff = 0.003846966852
+fog_start_distance = 67.162661589
+fog_amount = 0.1
+
+[sub_resource type="Resource" id="Weather_wind"]
+script = ExtResource("ws_wind")
+wind = Vector2(3.8, 1.2)
+gustiness = 0.19
 
 [resource]
 resource_name = "Cloudy"
 script = ExtResource("1_weather")
-cloud_coverage = 0.72
-fog_density = 0.0023
-fog_amount = 0.1
-wind = Vector2(3.8, 1.2)
-gustiness = 0.19
 temperature_offset = -1.5
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+wind_module = SubResource("Weather_wind")

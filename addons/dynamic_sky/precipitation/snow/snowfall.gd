@@ -67,15 +67,28 @@ func refresh_settings() -> void:
 		_cache.initialize(settings)
 		_cached_settings = settings
 		_cached_path_count = settings.cached_path_count
+	_particles.visible = settings.enabled
+	_contact.visible = settings.enabled
 	_particles.lifetime = settings.maximum_lifetime_seconds
 	_particles.amount = ceili(settings.spawn_rate * settings.maximum_lifetime_seconds * MAXIMUM_CAMERA_SPAWN_MULTIPLIER)
+	if not is_equal_approx(_particles.speed_scale, settings.simulation_speed):
+		_drain_seconds *= _particles.speed_scale / settings.simulation_speed
+		_particles.speed_scale = settings.simulation_speed
+		_contact.speed_scale = settings.simulation_speed
+	_contact.lifetime = settings.surface_stick_duration
 	_process_material.set_shader_parameter(&"path_cache", _cache.texture)
 	_process_material.set_shader_parameter(&"path_count", settings.cached_path_count)
 	_process_material.set_shader_parameter(&"sprite_size_meters", settings.sprite_size_meters)
 	_process_material.set_shader_parameter(&"maximum_spawn_distance", settings.spawn_radius_meters)
 	var draw_material := _particles.material_override as ShaderMaterial
 	if draw_material != null:
+		var tint := settings.flake_tint.srgb_to_linear()
+		draw_material.set_shader_parameter(&"snow_color", Vector3(tint.r, tint.g, tint.b))
+		draw_material.set_shader_parameter(&"snow_sprite_alpha", settings.flake_opacity)
+		draw_material.set_shader_parameter(&"snow_ambient_intensity", settings.extra_ambient_light)
 		draw_material.set_shader_parameter(&"maximum_visual_stretch", settings.maximum_visual_stretch)
+		draw_material.set_shader_parameter(&"circle_dof_parameters", Vector3(settings.dof_blur_pixels * 0.5, 0.0, 0.0))
+		draw_material.set_shader_parameter(&"focus_distance_meters", settings.dof_focus_distance_meters)
 		var near_cutoff: Variant = _process_material.get_shader_parameter(&"minimum_view_distance")
 		_minimum_view_distance = 0.45 if near_cutoff == null else float(near_cutoff)
 		draw_material.set_shader_parameter(
@@ -146,15 +159,16 @@ func _apply_daytime_blizzard_visibility() -> void:
 
 
 func _update_emission() -> void:
-	if settings == null:
+	if settings == null or not settings.enabled:
 		_particles.emitting = false
 		_was_emitting = false
 		_drain_seconds = 0.0
+		_camera_initialized = false
 		set_physics_process(false)
 		return
 	var emitting := _active and _intensity > 0.001
 	if _was_emitting and not emitting:
-		_drain_seconds = settings.maximum_lifetime_seconds + _contact.lifetime
+		_drain_seconds = (settings.maximum_lifetime_seconds + _contact.lifetime) / _particles.speed_scale
 	_was_emitting = emitting
 	_particles.emitting = emitting
 	_particles.amount_ratio = pow(_intensity, 1.5) * _camera_spawn_multiplier / MAXIMUM_CAMERA_SPAWN_MULTIPLIER
@@ -168,6 +182,8 @@ func _physics_process(delta: float) -> void:
 		camera = get_viewport().get_camera_3d()
 	if camera == null:
 		return
+	if settings.extra_ambient_light > 0.0:
+		_update_flake_ambient(camera)
 	var camera_transform := camera.get_camera_transform()
 	var camera_position := camera_transform.origin
 	var camera_forward := -camera_transform.basis.z.normalized()
@@ -189,11 +205,13 @@ func _physics_process(delta: float) -> void:
 	_particles.amount_ratio = pow(_intensity, 1.5) * _camera_spawn_multiplier / MAXIMUM_CAMERA_SPAWN_MULTIPLIER
 
 	# Public m/s wind corresponds to source normalized W squared times its wind scale.
-	var wind_squared := clampf(_wind.length() / maxf(settings.wind_velocity_scale, 0.0001), 0.0, 1.0)
+	var wind_squared := 0.0
+	if settings.wind_velocity_scale > 0.0:
+		wind_squared = clampf(_wind.length() / settings.wind_velocity_scale, 0.0, 1.0)
 	var wind_direction := _wind.normalized()
 	var general_velocity := Vector3(wind_direction.x, -0.4, wind_direction.y) * wind_squared * settings.wind_velocity_scale
 	general_velocity = (general_velocity + Vector3.DOWN * 2.0) * lerpf(0.4, 0.64, _intensity)
-	var randomness := lerpf(0.4, 0.23, wind_squared)
+	var randomness := lerpf(0.4, 0.23, wind_squared) * settings.velocity_randomization
 	var camera_lead := (camera_velocity * Vector3(0.2, 0.4, 0.2)).clamp(Vector3.ONE * -50.0, Vector3.ONE * 50.0)
 	var spawn_origin := camera_position + camera_forward * settings.camera_forward_offset_meters
 	spawn_origin += camera_lead - general_velocity * Vector3(0.3, 0.0, 0.3)
@@ -213,3 +231,19 @@ func _physics_process(delta: float) -> void:
 	_process_material.set_shader_parameter(&"emit_contact", _contact_enabled and _collision_enabled)
 
 	set_physics_process(_was_emitting or _drain_seconds > 0.0)
+
+
+func _update_flake_ambient(camera: Camera3D) -> void:
+	var material := _particles.material_override as ShaderMaterial
+	if material == null:
+		return
+	var world := camera.get_world_3d()
+	var environment := camera.environment if camera.environment != null else world.environment
+	if environment == null:
+		environment = world.fallback_environment
+	var radiance := Vector3.ONE
+	if environment != null:
+		var color := environment.fog_light_color.srgb_to_linear() * environment.fog_light_energy
+		radiance = Vector3(color.r, color.g, color.b)
+	if material.get_shader_parameter(&"ambient_fog_color") != radiance:
+		material.set_shader_parameter(&"ambient_fog_color", radiance)

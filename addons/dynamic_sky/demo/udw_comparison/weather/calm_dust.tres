@@ -1,23 +1,34 @@
 [gd_resource type="Resource" script_class="DynamicSkyWeather" format=3 uid="uid://dekuk7updmq8n"]
 
 [ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="1_weather"]
+[ext_resource type="Script" uid="uid://2e3giel13lit" path="res://addons/dynamic_sky/weather/modules/weather_dust.gd" id="ws_dust"]
+[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
+[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="ws_wind"]
+
+[sub_resource type="Resource" id="Weather_dust"]
+script = ExtResource("ws_dust")
+dust = 1.0
+
+[sub_resource type="Resource" id="Weather_fog"]
+script = ExtResource("ws_fog")
+fog_density = 0.0242869
+fog_height_falloff = 0.002079441542
+fog_amount = 0.1
+
+[sub_resource type="Resource" id="Weather_wind"]
+script = ExtResource("ws_wind")
+wind = Vector2(2.1, 0.65)
+gustiness = 0.16
 
 [resource]
 resource_name = "Calm Dust"
 script = ExtResource("1_weather")
-cloud_coverage = 0.0
-fog_density = 0.0242869
-fog_height_falloff = 0.002079441542
-fog_amount = 0.1
-rain = 0.0
-snow = 0.0
-snow_coverage_limit = 0.0
-dust = 0.97
-wind = Vector2(2.1, 0.65)
-gustiness = 0.16
-temperature_offset = 7.0
+fog = SubResource("Weather_fog")
+dust_module = SubResource("Weather_dust")
+wind_module = SubResource("Weather_wind")
+snow_coverage_without_module = 0.0
 metadata/source_preset = "Sand_Dust_Calm"
 metadata/source_wind_intensity = 1.0
 metadata/source_thunder_lightning = 0.0
-metadata/source_material_state = Vector3(0.0, 0.0, 1.0)
+metadata/source_material_state = Vector3(0, 0, 1)
 metadata/source_airborne_dust = 1.0

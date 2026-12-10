@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, specular_disabled, fog_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 #include "res://addons/dynamic_sky/precipitation/rain/rain_splash_light.gdshaderinc"
 
 uniform sampler2D splash_atlas : source_color, repeat_disable, filter_linear_mipmap;
@@ -51,7 +53,7 @@ void fragment() {
 	EMISSION = ALBEDO * splash_receiver_radiance(receiver_view, PROJECTION_MATRIX, INV_PROJECTION_MATRIX, VIEWPORT_SIZE);
 	// Keep colored atlas pixels on or above the local contact plane.
 	float contact_clip = smoothstep(-0.008, 0.016, ATLAS_BASE_UV - UV.y);
-	ALPHA = tint.a * splash.a * opacity * contact_clip;
+	ALPHA = tint.a * splash.a * opacity * contact_clip * weather_particle_distance_alpha(length(VERTEX));
 }
 
 void light() {

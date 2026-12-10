@@ -69,7 +69,7 @@ func advance(delta: float) -> DynamicSkyWeather:
 func capture_into(snapshot: DynamicSkySnapshot) -> void:
 	if snapshot == null:
 		return
-	snapshot.current_weather = null if current.is_empty() else _make_profile(current)
+	snapshot.current_weather = null if current.is_empty() else make_profile(current)
 	snapshot.current_modifier_weights = _current_modifier_weights.duplicate()
 	snapshot.transition_from_modifier_weights = _transition_from_modifier_weights.duplicate()
 	if _transition_profile == null:
@@ -78,8 +78,8 @@ func capture_into(snapshot: DynamicSkySnapshot) -> void:
 		snapshot.transition_elapsed = 0.0
 		snapshot.transition_seconds = 0.0
 		return
-	snapshot.transition_from = _make_profile(_transition_from)
-	snapshot.transition_to = _make_profile(_transition_to, _transition_profile.resource_name, _transition_to_modifier)
+	snapshot.transition_from = make_profile(_transition_from)
+	snapshot.transition_to = make_profile(_transition_to, _transition_profile.resource_name, _transition_to_modifier)
 	snapshot.transition_elapsed = _transition_elapsed
 	snapshot.transition_seconds = _transition_seconds
 
@@ -110,7 +110,7 @@ func restore_from(snapshot: DynamicSkySnapshot) -> bool:
 		restored_to = snapshot.transition_to.sample()
 		if not _has_finite_channels(restored_from) or not _has_finite_channels(restored_to):
 			return false
-		restored_profile = _make_profile(restored_to, snapshot.transition_to.resource_name, snapshot.transition_to.sky_modifier)
+		restored_profile = make_profile(restored_to, snapshot.transition_to.resource_name, snapshot.transition_to.sky_modifier)
 	elif elapsed != 0.0 or snapshot.transition_from != null or snapshot.transition_to != null:
 		return false
 
@@ -217,7 +217,7 @@ func _zone_has_lower_priority(first: DynamicSkyWeatherZone, second: DynamicSkyWe
 	return first.priority < second.priority
 
 
-func _make_profile(
+static func make_profile(
 	channels: Dictionary[StringName, Variant], profile_name: String = "", sky_modifier: DynamicSkyModifier = null,
 ) -> DynamicSkyWeather:
 	var profile := DynamicSkyWeather.new()

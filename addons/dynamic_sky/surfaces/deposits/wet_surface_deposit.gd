@@ -1,7 +1,7 @@
 @tool
 class_name DynamicSkyWetSurfaceDeposit
 extends Resource
-## PBR controls for the film of rainwater on a rough substrate.
+## PBR controls for rainwater films and damp dust.
 
 @export_group("Surface Maps")
 ## Optional color multiplier texture for variation in the thin wet film.
@@ -72,7 +72,7 @@ extends Resource
 		clearcoat = clampf(value, 0.0, 1.0)
 		emit_changed()
 
-## Strength of small animated rain ripples on the film.
+## Strength of small animated rain ripples on the film. Zero also removes live rain impact normals from the film.
 @export_range(0.0, 2.0, 0.01) var ripple_strength: float = 0.10:
 	set(value):
 		ripple_strength = clampf(value, 0.0, 2.0)
@@ -92,6 +92,12 @@ extends Resource
 		wall_coverage = clampf(value, 0.0, 1.0)
 		emit_changed()
 
+## How much a thick, exposed dust coating absorbs surface water. Absorbed water darkens the coat without adding gloss, ripples, or pools. Zero leaves the wet-film and puddle controls in effect.
+@export_range(0.0, 1.0, 0.01) var dust_water_absorption: float = 1.0:
+	set(value):
+		dust_water_absorption = clampf(value, 0.0, 1.0)
+		emit_changed()
+
 
 ## Returns the shader properties for the wet surface slot.
 func get_shader_parameters() -> Dictionary[StringName, Variant]:
@@ -104,4 +110,5 @@ func get_shader_parameters() -> Dictionary[StringName, Variant]:
 		&"deposit_wet_optics": Vector4(roughness, metallic_scale, specular_scale, occlusion_strength),
 		&"deposit_wet_geometry": Vector4(texture_scale, normal_strength, coverage_scale, wall_coverage),
 		&"deposit_wet_finish": Vector2(clearcoat, ripple_strength),
+		&"deposit_dust_water_absorption": dust_water_absorption,
 	}

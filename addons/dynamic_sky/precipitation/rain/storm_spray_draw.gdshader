@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_never, diffuse_lambert_wrap, specular_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform vec4 tint : source_color = vec4(0.68, 0.72, 0.75, 0.10);
 instance uniform float impact_lifetime = 0.26;
@@ -56,5 +58,5 @@ void fragment() {
 	}
 	ALBEDO = tint.rgb;
 	ROUGHNESS = 1.0;
-	ALPHA = tint.a * profile * opacity * surface_fade;
+	ALPHA = tint.a * profile * opacity * surface_fade * weather_particle_distance_alpha(length(VERTEX));
 }

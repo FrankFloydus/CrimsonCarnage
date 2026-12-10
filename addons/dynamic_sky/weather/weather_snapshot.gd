@@ -15,11 +15,14 @@ extends Resource
 ## Whether runtime resumes following the computer clock after restore.
 @export var use_system_time: bool = false
 
-## Shader-space offset accumulated by cloud movement.
+## Signed horizontal pattern displacement accumulated by wind travel.
 @export var cloud_offset: Vector2 = Vector2.ZERO
 
 ## Elapsed seconds of authored cloud formation and static dome motion.
 @export var cloud_motion_seconds: float = 0.0
+
+## Upstream UV direction and the repeating Dynamic 2D wisp phase.
+@export_storage var wisp_motion: Vector3 = Vector3.ZERO
 
 ## Elapsed civil hours accumulated for clock-driven cloud motion.
 @export var cloud_clock_hours: float = 0.0
@@ -27,8 +30,11 @@ extends Resource
 ## Generated starting offsets for volumetric phase, 2D motion, and the static dome.
 @export var cloud_startup_offsets: Vector3 = Vector3.ZERO
 
-## Phase of the local wind gust pattern, in radians.
+## Elapsed segments of the local wind gust field.
 @export var wind_phase: float = 0.0
+
+## Seconds elapsed on the independent wind-direction clock. Negative restores from a legacy gust phase.
+@export_storage var wind_direction_elapsed_seconds: float = -1.0
 
 ## Lingering rainbow moisture before sunlight, clouds, and observer visibility masks.
 @export_range(0.0, 2.0, 0.01) var rainbow_moisture: float = 0.0

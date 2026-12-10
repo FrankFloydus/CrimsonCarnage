@@ -15,14 +15,15 @@ var _standard_slots := StandardWeatherSlots.new()
 
 func apply(
 	scene_root: Node, world: World3D, profile: DynamicSkyWeather, base_temperature: float,
-	settings: DynamicSkyMaterialWeatherSettings, hour: float = 12.0,
+	settings: DynamicSkyMaterialWeatherSettings, hour: float = 12.0, sun_elevation: float = 0.0,
 ) -> void:
 	if scene_root == null:
 		clear()
 		return
 	var state := Vector4.ZERO
 	if profile != null and settings != null and settings.enabled:
-		state = DynamicSkySurface.preview_weather_state(profile, base_temperature, settings)
+		var rate_multipliers := settings.sample_rate_multipliers(sun_elevation, profile.cloud_coverage, profile.wind.length())
+		state = DynamicSkySurface.preview_weather_state(profile, base_temperature, settings, rate_multipliers)
 	var preview_weather := state != Vector4.ZERO
 	var geometries := scene_root.find_children("*", "GeometryInstance3D", true, false)
 	if scene_root is GeometryInstance3D:

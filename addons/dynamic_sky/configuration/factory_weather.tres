@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="DynamicSkyWeather" format=3 uid="uid://cnccmayxlb6pk"]
+
+[ext_resource type="Script" uid="uid://bispqjiw8rkqv" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="clouds"]
+[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="fog"]
+[ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="weather"]
+[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="wind"]
+
+[sub_resource type="Resource" id="Clouds"]
+script = ExtResource("clouds")
+cloud_coverage = 0.38
+
+[sub_resource type="Resource" id="Fog"]
+script = ExtResource("fog")
+fog_density = 0.0002647296
+fog_height_falloff = 0.004158883083
+fog_start_distance = 73.480335723
+fog_amount = 0.1
+
+[sub_resource type="Resource" id="Wind"]
+script = ExtResource("wind")
+wind = Vector2(0, 4)
+
+[resource]
+resource_local_to_scene = true
+script = ExtResource("weather")
+clouds = SubResource("Clouds")
+fog = SubResource("Fog")
+wind_module = SubResource("Wind")

@@ -1,3 +1,4 @@
+@tool
 class_name DynamicSkyWindDebris
 extends Node3D
 ## Spawns optional world-space leaf, needle, and twig fragments in strong wind.
@@ -10,7 +11,7 @@ const PROBE_OFFSETS: Array[float] = [0.0, -0.42, 0.42]
 @export var enabled: bool = false:
 	set(value):
 		enabled = value
-		if is_node_ready():
+		if is_node_ready() and (not Engine.is_editor_hint() or editor_preview):
 			if enabled and _strength > MIN_EMISSION:
 				set_physics_process(true)
 			elif not enabled:
@@ -37,8 +38,45 @@ const PROBE_OFFSETS: Array[float] = [0.0, -0.42, 0.42]
 ## Real seconds between sets of shelter probes.
 @export_range(0.05, 1.0, 0.01, "suffix:s") var shelter_sample_interval: float = 0.13
 
+@export_group("Appearance")
+## Scales the number of fragments. Zero stops emission and one uses the saved particle counts.
+@export_range(0.0, 3.0, 0.01, "suffix:×") var emission_scale: float = 1.0:
+	set(value):
+		emission_scale = clampf(value, 0.0, 3.0)
+		_update_emission_capacity()
+
+## Scales the speed at which fragments travel horizontally. One keeps the original wind coupling.
+@export_range(0.0, 2.0, 0.01, "suffix:×") var wind_velocity_scale: float = 1.0
+
+## Scales all debris fragment dimensions. One keeps the original mesh size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var fragment_scale: float = 1.0
+
+## Opacity multiplier for leaves, needles and twigs, before distance and lifetime fades.
+@export_range(0.0, 1.0, 0.01) var fragment_opacity: float = 1.0
+
+## Optional replacement mesh for leaves. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var leaf_mesh_override: Mesh:
+	set(value):
+		leaf_mesh_override = value
+		_update_draw_meshes()
+
+## Optional replacement mesh for needles. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var needle_mesh_override: Mesh:
+	set(value):
+		needle_mesh_override = value
+		_update_draw_meshes()
+
+## Optional replacement mesh for twigs. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var twig_mesh_override: Mesh:
+	set(value):
+		twig_mesh_override = value
+		_update_draw_meshes()
+
 ## Uses the saved GPU heightfield to reject sheltered spawns and settle debris on surfaces.
 @export var surface_collision_enabled: bool = true
+
+## Uses the editor viewport camera without running runtime collision or shelter probes.
+var editor_preview := false
 
 var _wind: Vector2 = Vector2.ZERO
 var _gustiness: float = 0.0
@@ -52,11 +90,18 @@ var _max_lifetime: float = 0.0
 
 @onready var _field: GPUParticlesCollisionHeightField3D = $CollisionField
 @onready var _layers: Array[GPUParticles3D] = [$Leaves, $Needles, $Twigs]
+@onready var _authored_meshes: Array[Mesh] = [$Leaves.draw_pass_1, $Needles.draw_pass_1, $Twigs.draw_pass_1]
+@onready var _authored_amounts: Array[int] = [$Leaves.amount, $Needles.amount, $Twigs.amount]
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		set_physics_process(false)
+		return
 	for layer in _layers:
 		_max_lifetime = maxf(_max_lifetime, layer.lifetime)
+	_update_emission_capacity()
+	_update_draw_meshes()
 	set_physics_process(enabled and _strength > MIN_EMISSION)
 
 
@@ -82,13 +127,16 @@ func _physics_process(delta: float) -> void:
 	var spawning := amount > MIN_EMISSION
 	_linger = _max_lifetime if spawning else maxf(_linger - delta, 0.0)
 	var visible_debris := spawning or _linger > 0.0
-	_update_collision_field(visible_debris and surface_collision_enabled)
+	_update_collision_field(visible_debris and surface_collision_enabled and not editor_preview)
+	var fragment_wind := _wind * wind_velocity_scale
 	for layer in _layers:
 		var process_material := layer.process_material as ShaderMaterial
 		var draw_material := layer.material_override as ShaderMaterial
-		_write_parameter(process_material, &"wind", _wind)
+		_write_parameter(process_material, &"wind", fragment_wind)
 		_write_parameter(process_material, &"gustiness", _gustiness)
+		_write_parameter(process_material, &"fragment_scale", fragment_scale)
 		_write_parameter(draw_material, &"openness", _openness)
+		_write_parameter(draw_material, &"fragment_opacity", fragment_opacity)
 		layer.visible = visible_debris
 		layer.amount_ratio = amount
 		if layer.emitting != spawning:
@@ -99,10 +147,12 @@ func _physics_process(delta: float) -> void:
 
 ## Applies horizontal wind in m/s and local gustiness. Exposure hides local effects without changing wind.
 func apply_weather(wind: Vector2, gustiness: float, _delta: float, exposure: float = 1.0) -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		return
 	_wind = wind
 	_gustiness = clampf(gustiness, 0.0, 1.0)
 	var ramp := clampf((wind.length() - start_wind_speed) / maxf(full_wind_speed - start_wind_speed, 0.01), 0.0, 1.0)
-	_strength = ramp * ramp * clampf(exposure, 0.0, 1.0)
+	_strength = ramp * ramp * minf(emission_scale, 1.0) * clampf(exposure, 0.0, 1.0)
 	if is_node_ready() and exposure <= 0.0:
 		_hide_debris()
 		return
@@ -110,15 +160,49 @@ func apply_weather(wind: Vector2, gustiness: float, _delta: float, exposure: flo
 		set_physics_process(true)
 
 
+## Copies the live visual controls and the authored mesh of each layer to the editor instance.
+func copy_visual_settings_from(source: DynamicSkyWindDebris) -> void:
+	enabled = source.enabled
+	start_wind_speed = source.start_wind_speed
+	full_wind_speed = source.full_wind_speed
+	emission_scale = source.emission_scale
+	wind_velocity_scale = source.wind_velocity_scale
+	fragment_scale = source.fragment_scale
+	fragment_opacity = source.fragment_opacity
+	leaf_mesh_override = source.leaf_mesh_override if source.leaf_mesh_override != null else source._authored_meshes[0]
+	needle_mesh_override = source.needle_mesh_override if source.needle_mesh_override != null else source._authored_meshes[1]
+	twig_mesh_override = source.twig_mesh_override if source.twig_mesh_override != null else source._authored_meshes[2]
+
+
+func _update_emission_capacity() -> void:
+	if not is_node_ready() or (Engine.is_editor_hint() and not editor_preview):
+		return
+	var capacity_scale := maxf(emission_scale, 1.0)
+	for index in _layers.size():
+		var capacity := roundi(_authored_amounts[index] * capacity_scale)
+		if _layers[index].amount != capacity:
+			_layers[index].amount = capacity
+
+
+func _update_draw_meshes() -> void:
+	if not is_node_ready() or (Engine.is_editor_hint() and not editor_preview):
+		return
+	var overrides: Array[Mesh] = [leaf_mesh_override, needle_mesh_override, twig_mesh_override]
+	for index in _layers.size():
+		var mesh := overrides[index] if overrides[index] != null else _authored_meshes[index]
+		if _layers[index].draw_pass_1 != mesh:
+			_layers[index].draw_pass_1 = mesh
+
+
 func _get_camera() -> Camera3D:
 	if is_instance_valid(camera_override) and camera_override.is_inside_tree():
-		if camera_override.get_world_3d() == get_world_3d():
+		if editor_preview or camera_override.get_world_3d() == get_world_3d():
 			return camera_override
-	return get_viewport().get_camera_3d()
+	return null if editor_preview else get_viewport().get_camera_3d()
 
 
 func _sample_exposure(camera: Camera3D) -> float:
-	if shelter_mask == 0:
+	if editor_preview or shelter_mask == 0:
 		return 1.0
 	var excluded: Array[RID] = []
 	var ancestor: Node = camera

@@ -1,3 +1,4 @@
+@tool
 class_name DynamicSkyLightning
 extends Node3D
 ## Generates distant cloud-to-cloud and cloud-to-ground lightning channels.
@@ -12,6 +13,13 @@ const NOMINAL_FLASH_DURATION: float = 1.975
 const FLASH_DURATION_VARIATION: float = 0.225 / NOMINAL_FLASH_DURATION
 const FULL_LIGHT_NEAR_DISTANCE: float = 1550.0
 const FULL_LIGHT_FAR_DISTANCE: float = 6500.0
+const PREVIEW_FIELDS: Array[StringName] = [
+	&"near_distance", &"far_distance", &"strike_angle", &"cloud_base_height", &"channel_depth",
+	&"bolt_radius", &"branch_count", &"intensity", &"impact_light_energy", &"flash_glow_intensity",
+	&"leader_duration", &"return_duration", &"cloud_ray_intensity", &"cloud_ray_envelope",
+	&"effect_tint", &"light_source_enabled", &"light_source_tint", &"cast_shadows", &"sheet_cast_shadows",
+	&"preview_flashes", &"daytime_flash_intensity", &"nighttime_flash_intensity", &"ambient_light_scale",
+]
 
 @export_group("Placement")
 ## Optional origin and forward direction for automatic strikes. Empty uses the active camera.
@@ -68,13 +76,36 @@ var cloud_ray_intensity: float = 1.0:
 	set(value):
 		cloud_ray_intensity = value
 		if is_instance_valid(_rays):
-			_rays.intensity = value
+			_rays.intensity = value * _visual_intensity_scale
 
 var cloud_ray_envelope: Curve:
 	set(value):
 		cloud_ray_envelope = value
 		if is_instance_valid(_rays):
 			_rays.envelope = value
+
+var effect_tint: Color = Color.WHITE:
+	set(value):
+		effect_tint = value
+		_apply_effect_tint()
+var light_source_enabled: bool = true
+var light_source_tint: Color = Color.WHITE:
+	set(value):
+		light_source_tint = value
+		_apply_light_appearance()
+var cast_shadows: bool = true:
+	set(value):
+		cast_shadows = value
+		_apply_light_appearance()
+var sheet_cast_shadows: bool = false
+var preview_flashes: bool = false:
+	set(value):
+		preview_flashes = value
+		if not value and _editor_preview and is_node_ready():
+			clear_flash()
+var daytime_flash_intensity: float = 1.0
+var nighttime_flash_intensity: float = 1.0
+var ambient_light_scale: float = 0.0
 
 var _random := RandomNumberGenerator.new()
 var _envelope_random := RandomNumberGenerator.new()
@@ -89,6 +120,9 @@ var _light_distance_scale: float = 1.0
 var _noise_phase: float = 0.0
 var _reported_position: Vector3 = Vector3.ZERO
 var _flash_position: Vector3 = Vector3.ZERO
+var _impact_light_base_color: Color
+var _visual_intensity_scale: float = 1.0
+var _editor_preview: bool = false
 
 @onready var _bolt: MeshInstance3D = $Bolt
 @onready var _impact_light: DirectionalLight3D = $ImpactLight
@@ -101,6 +135,12 @@ var _flash_position: Vector3 = Vector3.ZERO
 func _ready() -> void:
 	set_process(false)
 	set_physics_process(false)
+	if not _editor_preview:
+		_impact_light_base_color = _impact_light.light_color
+		if Engine.is_editor_hint():
+			return
+	_apply_light_appearance()
+	_apply_effect_tint()
 	if _glow_material != null:
 		_glow.hide()
 		_glow_material.set_shader_parameter(&"cloud_base_m", global_position.y + cloud_base_height)
@@ -108,13 +148,23 @@ func _ready() -> void:
 
 ## Supplies world-space cloud bounds, sun elevation, and wind to the optical effects.
 func set_glow_environment(
-	sun_elevation: float, cloud_base_m: float, cloud_top_m: float = 1000000.0, wind: Vector2 = Vector2.ZERO
+	sun_elevation: float, cloud_base_m: float, cloud_top_m: float = 1000000.0, wind: Vector2 = Vector2.ZERO,
+	intensity_scale: float = 1.0,
 ) -> void:
+	_visual_intensity_scale = intensity_scale
 	if _glow_material != null:
 		_glow_material.set_shader_parameter(&"sun_elevation", sun_elevation)
 		_glow_material.set_shader_parameter(&"cloud_base_m", cloud_base_m)
 	if _rays != null:
+		_rays.intensity = cloud_ray_intensity * _visual_intensity_scale
 		_rays.set_environment(cloud_top_m, wind)
+
+
+## Resolves the authored brightness at this sun elevation and estimated ambient scene brightness.
+func get_intensity_scale(sun_elevation: float, ambient_brightness: float = 0.0) -> float:
+	var daylight := smoothstep(-0.10, 0.18, sun_elevation)
+	var intensity_scale := lerpf(nighttime_flash_intensity, daytime_flash_intensity, daylight)
+	return intensity_scale * (1.0 + ambient_light_scale * maxf(ambient_brightness, 0.0))
 
 
 func _process(delta: float) -> void:
@@ -142,16 +192,10 @@ func _physics_process(_delta: float) -> void:
 	if view == null:
 		return
 
-	var forward := -view.global_basis.z
-	forward.y = 0.0
-	if forward.length_squared() < 0.001:
-		forward = Vector3.FORWARD
-	forward = forward.normalized()
+	var forward := _horizontal_heading(view)
 	var candidate := _distant_candidate(view.global_position, forward)
 	if _sheet_requested:
-		candidate.y = global_position.y + cloud_base_height + channel_depth * 0.68
-		_flash_position = candidate
-		struck.emit(candidate, intensity * _random.randf_range(0.45, 0.64))
+		_emit_sheet_flash(candidate)
 		return
 	if ground_mask == 0 or _random.randf() < cloud_to_cloud_fraction:
 		_strike_in_clouds(candidate, forward, view)
@@ -177,16 +221,45 @@ func _physics_process(_delta: float) -> void:
 ## Queues a distant strike in the observer's forward sector for the next physics tick.
 ## Sheet-only events illuminate the cloud deck and emit thunder without a visible channel.
 func strike_near_observer(sheet_only: bool = false) -> void:
-	if not is_node_ready() or is_processing():
+	if Engine.is_editor_hint() or not is_node_ready() or is_processing():
 		return
 	_sheet_requested = sheet_only if not _auto_requested else _sheet_requested and sheet_only
 	_auto_requested = true
 	set_physics_process(true)
 
 
+## Copies the live component settings into a transient editor instance before adding it to the scene tree.
+func copy_preview_settings_from(source: DynamicSkyLightning) -> void:
+	if not Engine.is_editor_hint() or owner != null:
+		return
+	_editor_preview = true
+	var rays := get_node_or_null(^"CloudRays") as CloudRays
+	if rays != null:
+		rays.editor_preview = true
+	var authored_light := source.get_node_or_null(^"ImpactLight") as DirectionalLight3D
+	if authored_light != null:
+		_impact_light_base_color = authored_light.light_color
+	for field in PREVIEW_FIELDS:
+		set(field, source.get(field))
+
+
+## Shows a cloud flash ahead of the editor camera without querying the editor's physics world.
+func preview_near_observer(view: Camera3D, sheet_only: bool = false) -> void:
+	if not _editor_preview or not preview_flashes or not is_node_ready() or is_processing():
+		return
+	if not is_instance_valid(view):
+		return
+	var forward := _horizontal_heading(view)
+	var candidate := _distant_candidate(view.global_position, forward)
+	if sheet_only:
+		_emit_sheet_flash(candidate)
+	else:
+		_strike_in_clouds(candidate, forward, view)
+
+
 ## Starts a ground bolt terminating at an explicit world-space point.
 func strike_at(world_position: Vector3) -> void:
-	if not is_node_ready() or not world_position.is_finite():
+	if Engine.is_editor_hint() or not is_node_ready() or not world_position.is_finite():
 		return
 	_auto_requested = false
 	set_physics_process(false)
@@ -230,6 +303,18 @@ func _distant_candidate(view_position: Vector3, forward: Vector3) -> Vector3:
 	return view_position + direction * distance
 
 
+func _emit_sheet_flash(candidate: Vector3) -> void:
+	candidate.y = global_position.y + cloud_base_height + channel_depth * 0.68
+	_flash_position = candidate
+	struck.emit(candidate, intensity * _random.randf_range(0.45, 0.64))
+
+
+static func _horizontal_heading(view: Node3D) -> Vector3:
+	var forward := -view.global_basis.z
+	forward.y = 0.0
+	return Vector3.FORWARD if forward.length_squared() < 0.001 else forward.normalized()
+
+
 func _strike_in_clouds(candidate: Vector3, forward: Vector3, view: Node3D) -> void:
 	var deck_y := global_position.y + cloud_base_height
 	var span := forward.cross(Vector3.UP) * _random.randf_range(160.0, 340.0)
@@ -250,7 +335,7 @@ func _begin_channel(start: Vector3, end: Vector3, view: Node3D, cloud_arc: float
 	_flash_position = _reported_position if cloud_channel else start
 
 	var view_offset := Vector3.BACK * far_distance
-	var camera := get_viewport().get_camera_3d()
+	var camera := view if Engine.is_editor_hint() else get_viewport().get_camera_3d()
 	if camera != null:
 		view_offset = camera.global_position - end
 	elif view != null:
@@ -284,7 +369,7 @@ func _begin_channel(start: Vector3, end: Vector3, view: Node3D, cloud_arc: float
 	)
 	_noise_phase = _envelope_random.randf_range(0.0, 25.6)
 	if _rays != null:
-		_rays.intensity = cloud_ray_intensity
+		_rays.intensity = cloud_ray_intensity * _visual_intensity_scale
 		_rays.envelope = cloud_ray_envelope
 		_rays.begin(_flash_position, _active_return_duration, _noise_phase)
 	_full_flash_intensity = 0.0
@@ -319,11 +404,12 @@ func _apply_return_stroke() -> void:
 	var light_pulse := 1.0 - 2.0 * absf(pow(progress, 0.4) - 0.5)
 	var modulation := 1.0 + 0.25 * _flash_noise((_noise_phase + _elapsed) * 10.0)
 	var light_curve := pow(light_pulse * light_pulse * modulation, 3.0)
-	_full_flash_intensity = light_curve * _return_intensity * _light_distance_scale
-	_impact_light.light_energy = impact_light_energy * _full_flash_intensity
+	_full_flash_intensity = light_curve * _return_intensity * _light_distance_scale * _visual_intensity_scale
+	var light_energy := impact_light_energy * _full_flash_intensity
+	_impact_light.light_energy = light_energy if light_source_enabled else 0.0
 	_impact_light.visible = _impact_light.light_energy > 0.01
 	if _glow_material != null:
-		var glow_energy := _impact_light.light_energy * flash_glow_intensity / 170.0
+		var glow_energy := light_energy * flash_glow_intensity / 170.0
 		_glow.visible = glow_energy > 0.0001 and RenderingServer.get_current_rendering_method() == "forward_plus"
 		if _glow.visible:
 			_glow_material.set_shader_parameter(&"energy", glow_energy)
@@ -379,4 +465,23 @@ static func _flash_gradient(cell: int) -> float:
 
 func _show_bolt(progress: float, brightness: float) -> void:
 	_material.set_shader_parameter(&"leader_progress", progress)
-	_material.set_shader_parameter(&"brightness", brightness)
+	_material.set_shader_parameter(&"brightness", brightness * _visual_intensity_scale)
+
+
+func _apply_light_appearance() -> void:
+	if is_instance_valid(_impact_light) and (_editor_preview or not Engine.is_editor_hint()):
+		_impact_light.light_color = _impact_light_base_color * light_source_tint
+		_impact_light.shadow_enabled = cast_shadows
+
+
+func _apply_effect_tint() -> void:
+	if Engine.is_editor_hint() and not _editor_preview:
+		return
+	var linear := effect_tint.srgb_to_linear()
+	var rgb := Vector3(linear.r, linear.g, linear.b)
+	if _material != null:
+		_material.set_shader_parameter(&"effect_tint", rgb)
+	if _glow_material != null:
+		_glow_material.set_shader_parameter(&"effect_tint", rgb)
+	if is_instance_valid(_rays):
+		_rays.set_effect_tint(rgb)

@@ -1,60 +1,88 @@
-[gd_scene format=3 uid="uid://2fbk60pr8twj"]
+[gd_scene format=4 uid="uid://2fbk60pr8twj"]
 
 [ext_resource type="Script" uid="uid://c886o107xnalo" path="res://addons/dynamic_sky/dynamic_sky.gd" id="1_sky"]
 [ext_resource type="Shader" uid="uid://di76ut38qwnkc" path="res://addons/dynamic_sky/rendering/dynamic_sky.gdshader" id="2_shader"]
 [ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_otm1v"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/precipitation.tscn" id="3_precipitation"]
 [ext_resource type="Resource" uid="uid://bmt7ebvnv2sd1" path="res://addons/dynamic_sky/presets/clear.tres" id="4_clear"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="4_laj2a"]
+[ext_resource type="Script" uid="uid://bispqjiw8rkqv" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="4_jrfec"]
+[ext_resource type="Resource" uid="uid://bg3hhq48ces10" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="4_laj2a"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/lightning/lightning.tscn" id="5_lightning"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/cloudy.tres" id="5_pnr7m"]
+[ext_resource type="Resource" uid="uid://cbaqhtigfquvy" path="res://addons/dynamic_sky/presets/cloudy.tres" id="5_pnr7m"]
+[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="5_sah0b"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/audio/weather_audio.tscn" id="6_audio"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/overcast.tres" id="6_qm54g"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/foggy.tres" id="7_qnkwh"]
+[ext_resource type="Resource" uid="uid://bb37wkkc1215i" path="res://addons/dynamic_sky/presets/overcast.tres" id="6_qm54g"]
+[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="7_c5mok"]
+[ext_resource type="Resource" uid="uid://cpq6pxqkhq8bu" path="res://addons/dynamic_sky/presets/foggy.tres" id="7_qnkwh"]
 [ext_resource type="CompressedTexture3D" uid="uid://dfdfkdivt7cfo" path="res://addons/dynamic_sky/rendering/atmosphere_view.png" id="7_view"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/light_rain.tres" id="8_spfla"]
+[ext_resource type="Resource" uid="uid://cahaumnqbp3ex" path="res://addons/dynamic_sky/presets/light_rain.tres" id="8_spfla"]
 [ext_resource type="Texture2D" uid="uid://d016jgp22smmq" path="res://addons/dynamic_sky/rendering/atmosphere_transmittance.png" id="8_transmittance"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/rain.tres" id="9_af33j"]
+[ext_resource type="Resource" uid="uid://bthxxcgm0foa5" path="res://addons/dynamic_sky/presets/rain.tres" id="9_af33j"]
 [ext_resource type="CompressedTexture3D" uid="uid://dtc75rrue2tif" path="res://addons/dynamic_sky/rendering/cloud_noise.png" id="9_cloud_noise"]
 [ext_resource type="Texture2D" uid="uid://ouigrcst8ni5" path="res://addons/dynamic_sky/rendering/cloud_weather.png" id="10_cloud_weather"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/rendering/cloud_modes/clear_cirrus.png" id="clear_cirrus"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/storm.tres" id="10_ec45c"]
+[ext_resource type="Resource" uid="uid://chkoxsjxpy0di" path="res://addons/dynamic_sky/presets/storm.tres" id="10_ec45c"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/rendering/cloud_shadows/cloud_shadows.tscn" id="11_cloud_shadows"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/light_snow.tres" id="11_djdwj"]
+[ext_resource type="Resource" uid="uid://cxe8natomb2mc" path="res://addons/dynamic_sky/presets/light_snow.tres" id="11_djdwj"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/airborne/airborne_weather.tscn" id="12_airborne"]
 [ext_resource type="Resource" uid="uid://ccw5jf84bp1ku" path="res://addons/dynamic_sky/presets/snow.tres" id="12_pin6p"]
 [ext_resource type="CompressedTexture3D" uid="uid://c0ycajjqsal2o" path="res://addons/dynamic_sky/rendering/cloud_formation.png" id="13_cloud_formation"]
-[ext_resource type="CompressedTexture3D" uid="uid://w6s6sjk5xsqe" path="res://addons/dynamic_sky/rendering/cloud_erosion_volume.png" id="cloud_erosion"]
-[ext_resource type="Texture2D" uid="uid://bigdef16g0obs" path="res://addons/dynamic_sky/rendering/cloud_profile.png" id="cloud_profile"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/blizzard.tres" id="13_ug4vc"]
+[ext_resource type="Resource" uid="uid://d3w08jrx6iuro" path="res://addons/dynamic_sky/presets/blizzard.tres" id="13_ug4vc"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind_debris/wind_debris.tscn" id="13_wind_debris"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/calm_dust.tres" id="14_qwul5"]
+[ext_resource type="Resource" uid="uid://8w6bighimng8" path="res://addons/dynamic_sky/presets/calm_dust.tres" id="14_qwul5"]
 [ext_resource type="CompressedTexture3D" uid="uid://bgelm4xvgsb4g" path="res://addons/dynamic_sky/rendering/color_modes/simple_sun_color.png" id="14_simple_sun"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/sandstorm.tres" id="15_psm5t"]
+[ext_resource type="Resource" uid="uid://ovkowvnw0n3f" path="res://addons/dynamic_sky/presets/sandstorm.tres" id="15_psm5t"]
 [ext_resource type="CompressedTexture3D" uid="uid://rhaxo3d81ve3" path="res://addons/dynamic_sky/rendering/color_modes/simple_moon_color.png" id="15_simple_moon"]
-[ext_resource type="Texture2D" uid="uid://xcdhi2gls3ig" path="res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_map.png" id="16_dynamic_2d"]
+[ext_resource type="Texture2D" uid="uid://btqlkmra36cec" path="res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_fields.png" id="16_dynamic_2d"]
 [ext_resource type="Texture2D" uid="uid://cy287dfv7p53w" path="res://addons/dynamic_sky/rendering/cloud_modes/static_cloud_dome_lighting.png" id="17_static_dome"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/modifiers/modifier_stack.tscn" id="18_modifiers"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/screen/screen_weather.tscn" id="19_screen"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/wind_camera_shake.tscn" id="20_shake"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/exposure/weather_exposure.tscn" id="21_exposure"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/atmospheric_optics/rainbow_defaults.tres" id="rainbow_defaults"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/snow/snow_settings.tres" id="authoring_snow_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/airborne_settings.tres" id="authoring_airborne_settings"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/wind_debris_settings.tres" id="authoring_wind_debris_settings"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/weather_audio_settings.tres" id="authoring_weather_audio_settings"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/particle_settings.tres" id="authoring_particles"]
+[ext_resource type="Resource" uid="uid://qo1nr4p2n8s" path="res://addons/dynamic_sky/astronomy/reference_celestial_settings.tres" id="authoring_celestial"]
+[ext_resource type="Resource" uid="uid://d4g7nalvulmnv" path="res://addons/dynamic_sky/weather/clock/clock_settings.tres" id="authoring_clock"]
+[ext_resource type="Resource" uid="uid://dokrfuktlypoe" path="res://addons/dynamic_sky/rendering/cloud_modes/cloud_settings.tres" id="authoring_cloud"]
+[ext_resource type="Resource" uid="uid://cra8kyktjnr3l" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.tres" id="authoring_cloud_shadow"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/lightning_settings.tres" id="authoring_lightning_settings"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/airborne/wind_fog_settings.tres" id="authoring_wind_fog_settings"]
+[ext_resource type="Resource" uid="uid://c11lbusbuocp0" path="res://addons/dynamic_sky/rendering/sky_look_settings.tres" id="authoring_look"]
+[ext_resource type="Resource" uid="uid://ccl7pf87u6u46" path="res://addons/dynamic_sky/precipitation/rain/rain_settings.tres" id="authoring_rain"]
+[ext_resource type="Resource" uid="uid://bkf8bqv0sdrg4" path="res://addons/dynamic_sky/weather/screen/screen_settings.tres" id="authoring_screen_settings"]
+[ext_resource type="Resource" uid="uid://cl1gksnsfumpx" path="res://addons/dynamic_sky/precipitation/snow/snow_settings.tres" id="authoring_snow_settings"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/weather_audio_settings.tres" id="authoring_weather_audio_settings"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/wind_debris_settings.tres" id="authoring_wind_debris_settings"]
+[ext_resource type="Resource" uid="uid://dy5jve0ham0fy" path="res://addons/dynamic_sky/weather/airborne/wind_fog_settings.tres" id="authoring_wind_fog_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/wind/wind_shake_settings.tres" id="authoring_wind_shake_settings"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/screen/screen_settings.tres" id="authoring_screen_settings"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/material_weather_settings.tres" id="authoring_material_weather"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_settings.tres" id="authoring_rain"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.tres" id="authoring_cloud_shadow"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/radial_storm_spawning.tres" id="radial_storm_spawning"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/clock/clock_settings.tres" id="authoring_clock"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/astronomy/celestial_settings.tres" id="authoring_celestial"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/cloud_modes/cloud_settings.tres" id="authoring_cloud"]
-[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/sky_look_settings.tres" id="authoring_look"]
+[ext_resource type="Texture2D" uid="uid://bhc54xocvm664" path="res://addons/dynamic_sky/rendering/cloud_modes/clear_cirrus.png" id="clear_cirrus"]
+[ext_resource type="Texture2D" uid="uid://cobtell4hqueh" path="res://addons/dynamic_sky/rendering/cloud_modes/clear_cirrus_dome.png" id="clear_cirrus_dome"]
+[ext_resource type="CompressedTexture3D" uid="uid://w6s6sjk5xsqe" path="res://addons/dynamic_sky/rendering/cloud_erosion_volume.png" id="cloud_erosion"]
+[ext_resource type="Texture2D" uid="uid://bigdef16g0obs" path="res://addons/dynamic_sky/rendering/cloud_profile.png" id="cloud_profile"]
+[ext_resource type="Resource" uid="uid://ds14htg5g2bm7" path="res://addons/dynamic_sky/weather/radial_storm_spawning.tres" id="radial_storm_spawning"]
+[ext_resource type="Resource" uid="uid://digk7tsvqks31" path="res://addons/dynamic_sky/rendering/atmospheric_optics/rainbow_defaults.tres" id="rainbow_defaults"]
+[ext_resource type="CameraAttributesPractical" path="res://addons/dynamic_sky/weather/exposure/reference_histogram_exposure.tres" id="reference_exposure"]
+[ext_resource type="ImageTexture3D" path="res://addons/dynamic_sky/rendering/reference_sdr_filmic_remap.res" id="reference_filmic"]
+
+[sub_resource type="Resource" id="Resource_w60qv"]
+script = ExtResource("4_jrfec")
+cloud_coverage = 0.38
+
+[sub_resource type="Resource" id="Resource_c77ll"]
+script = ExtResource("5_sah0b")
+fog_density = 0.0002647296
+fog_height_falloff = 0.004158883083
+fog_start_distance = 73.480335723
+fog_amount = 0.1
+
+[sub_resource type="Resource" id="Resource_f086y"]
+script = ExtResource("7_c5mok")
+wind = Vector2(0, 4)
+
+[sub_resource type="Resource" id="Resource_aeeth"]
+resource_local_to_scene = true
+script = ExtResource("3_otm1v")
+clouds = SubResource("Resource_w60qv")
+fog = SubResource("Resource_c77ll")
+wind_module = SubResource("Resource_f086y")
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 resource_local_to_scene = true
@@ -62,35 +90,69 @@ shader = ExtResource("2_shader")
 shader_parameter/sun_direction = Vector3(-0.5, 0.7094065, 0.49673176)
 shader_parameter/moon_direction = Vector3(0.5, -0.7094065, -0.49673176)
 shader_parameter/moon_phase = 0.5
+shader_parameter/celestial_moon_light_enabled = true
 shader_parameter/star_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
 shader_parameter/cloud_observer_position_km = Vector3(-0.0045439554, 0.0025000002, 0.008022)
+shader_parameter/night_storm_irradiance = 1.0
+shader_parameter/daylight_cloud_transport = 0.0
+shader_parameter/daylight_cloud_distant_sky = Vector3(0, 0, 0)
 shader_parameter/lightning_flash = 0.0
 shader_parameter/lightning_direction = Vector3(0, 0, 0)
 shader_parameter/lightning_position_km = Vector3(0, 0, 0)
 shader_parameter/lightning_radius_km = 0.41
 shader_parameter/lightning_cloud_strength = 0.78
 shader_parameter/dust_density = 0.0
+shader_parameter/atmospheric_fog_amount = 0.0
+shader_parameter/daylight_dust_scattering_scale = 1.0
+shader_parameter/moonlit_dust_fog_radiance = Vector3(0, 0, 0)
+shader_parameter/moonlit_dust_fog_weight = 0.0
+shader_parameter/horizon_fog_radiance = Vector3(0, 0, 0)
+shader_parameter/horizon_fog_strength = 0.0
+shader_parameter/horizon_fog_direction_y_range = Vector2(0.13, 0.54)
+shader_parameter/daylight_visibility_haze_weight = 0.0
+shader_parameter/daylight_visibility_horizon_radiance = Vector3(0.3, 0.39, 0.57)
+shader_parameter/daylight_visibility_zenith_radiance = Vector3(0.28, 0.36, 0.54)
+shader_parameter/dynamic_2d_wisp_motion = Vector3(0, 0, 0)
 shader_parameter/atmosphere_view = ExtResource("7_view")
 shader_parameter/atmosphere_transmittance = ExtResource("8_transmittance")
 shader_parameter/atmosphere_exposure = 0.52
 shader_parameter/sky_zenith = Color(0.16, 0.39, 0.68, 1)
 shader_parameter/sky_horizon = Color(0.68, 0.79, 0.91, 1)
 shader_parameter/sky_ground = Color(0.29, 0.33, 0.39, 1)
-shader_parameter/sun_angular_radius = 0.27
-shader_parameter/moon_angular_radius = 0.95
-shader_parameter/star_brightness = 1.0
+shader_parameter/sun_angular_radius = 0.91
+shader_parameter/moon_angular_radius = 0.9457
 shader_parameter/volumetric_quality = 1
 shader_parameter/cloud_light = Color(0.93, 0.95, 0.98, 1)
 shader_parameter/cloud_shadow = Color(0.34, 0.4, 0.48, 1)
 shader_parameter/cloud_steps = 64
 shader_parameter/high_cloud_scale = 3.0
 shader_parameter/high_cloud_amount = 0.0
-shader_parameter/clear_wisp_texture = ExtResource("clear_cirrus")
-shader_parameter/clear_wisp_amount = 0.22
+shader_parameter/cloud_fill_day = Color(1, 1, 1, 1)
+shader_parameter/cloud_fill_twilight = Color(1, 1, 1, 1)
+shader_parameter/cloud_fill_night = Color(1, 1, 1, 1)
+shader_parameter/extra_cloud_layer_count = 0
+shader_parameter/extra_cloud_layer_shapes = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/extra_cloud_layer_styles = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/radial_cloud_cell_count = 0
+shader_parameter/radial_cloud_cells = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/radial_cloud_cell_values = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/sky_look_intensity = 1.0
+shader_parameter/sky_look_contrast = 1.0
+shader_parameter/sky_look_saturation = 1.0
+shader_parameter/sky_look_night_brightness = 1.0
+shader_parameter/sky_look_night_lighting_scale = 1.0
+shader_parameter/sky_look_night_horizon = Color(0.16, 0.24, 0.43, 1)
+shader_parameter/sky_look_night_zenith = Color(0.115, 0.18, 0.34, 1)
+shader_parameter/sky_look_night_glow = 1.0
+shader_parameter/sky_look_night_glow_lighting = 0.0
+shader_parameter/sky_look_skylight_energy = 1.0
+shader_parameter/sky_look_lower_hemisphere = Color(0, 0, 0, 0)
+shader_parameter/planet_weather_light_count = 0
+shader_parameter/planet_weather_light_directions = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/planet_weather_light_colors = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/cloud_formation = ExtResource("13_cloud_formation")
-shader_parameter/cloud_erosion_volume = ExtResource("cloud_erosion")
-shader_parameter/cloud_profile = ExtResource("cloud_profile")
 shader_parameter/cloud_noise = ExtResource("9_cloud_noise")
+shader_parameter/cloud_erosion_volume = ExtResource("cloud_erosion")
 shader_parameter/cloud_weather = ExtResource("10_cloud_weather")
 shader_parameter/cloud_coverage = 0.0
 shader_parameter/cloud_offset = Vector2(0, 0)
@@ -98,7 +160,17 @@ shader_parameter/cloud_base_km = 0.6
 shader_parameter/cloud_thickness_km = 0.7
 shader_parameter/cloud_extinction = 10.0
 shader_parameter/low_cloud_scale = 2.4
+shader_parameter/cloud_profile = ExtResource("cloud_profile")
 shader_parameter/cloud_formation_texture_scale = 0.75
+shader_parameter/cloud_formation_phase = 0.37
+shader_parameter/cloud_formation_z_shift = 0.0
+shader_parameter/cloud_erosion_scale = 0.9
+shader_parameter/cloud_erosion_intensity = 1.2
+shader_parameter/cloud_high_frequency_amount = 0.24
+shader_parameter/cloud_macro_variation = 0.16
+shader_parameter/cloud_macro_scale = 1.3
+shader_parameter/cloud_clear_base_variation = 0.1
+shader_parameter/cloud_overcast_base_variation = 0.8
 shader_parameter/aurora_intensity = 0.0
 shader_parameter/aurora_azimuth_degrees = 0.0
 shader_parameter/aurora_distance_km = 480.0
@@ -142,16 +214,64 @@ shader_parameter/rainbow_primary_width_degrees = 2.0
 shader_parameter/rainbow_secondary_strength = 0.28
 shader_parameter/rainbow_secondary_angle_degrees = 51.0
 shader_parameter/rainbow_secondary_width_degrees = 2.5
+shader_parameter/celestial_sun_disk_enabled = true
+shader_parameter/celestial_sun_radius_override = 0.0
+shader_parameter/celestial_sun_disk_softness = 0.23
+shader_parameter/celestial_sun_glow_strength = 0.0
+shader_parameter/celestial_sun_glow_scale = 1.0
+shader_parameter/celestial_sun_disk_tint = Color(1, 1, 1, 1)
+shader_parameter/celestial_sun_disk_curve_color = Color(1, 1, 1, 1)
+shader_parameter/celestial_sun_disk_intensity = 1.0
+shader_parameter/celestial_moon_disk_enabled = true
+shader_parameter/celestial_moon_radius_override = 0.0
+shader_parameter/celestial_moon_disk_softness = 0.04
+shader_parameter/celestial_render_moon_phases = true
+shader_parameter/celestial_moon_phase_contrast = 1.6
+shader_parameter/celestial_moon_phase_rotation = 0.2967
+shader_parameter/celestial_moon_dark_side_brightness = 0.005
+shader_parameter/celestial_has_moon_texture = false
+shader_parameter/celestial_moon_texture_region = Vector3(0.5, 0.5, 1)
+shader_parameter/celestial_moon_texture_rotation = 0.0
+shader_parameter/celestial_moon_disk_tint = Color(1, 1, 1, 1)
+shader_parameter/celestial_moon_day_intensity = 1.0
+shader_parameter/celestial_moon_night_intensity = 1.0
+shader_parameter/celestial_moon_glow_strength = 0.0
+shader_parameter/celestial_moon_glow_scale = 1.0
+shader_parameter/star_brightness = 1.0
+shader_parameter/star_tint = Color(1, 1, 1, 1)
+shader_parameter/star_size = 1.0
+shader_parameter/star_density = 1.0
+shader_parameter/star_has_texture = false
+shader_parameter/star_texture_uses_hemispheres = false
+shader_parameter/star_texture_tiling = 1
+shader_parameter/additional_planet_count = 0
+shader_parameter/additional_planet_shapes = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/additional_planet_appearances = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/additional_planet_optics = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/additional_planet_glow_colors = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 shader_parameter/dynamic_2d_cloud_map = ExtResource("16_dynamic_2d")
+shader_parameter/dynamic_2d_packed_density = true
+shader_parameter/dynamic_2d_density_gain = 1.0
+shader_parameter/dynamic_2d_overcast_map = ExtResource("16_dynamic_2d")
+shader_parameter/dynamic_2d_packed_overcast = true
 shader_parameter/dynamic_2d_base_km = 1.25
 shader_parameter/dynamic_2d_scale = 1.25
-shader_parameter/dynamic_2d_pattern_phase = Vector2(0.12, 0.756)
+shader_parameter/dynamic_2d_pattern_phase = Vector2(0.12, 0.88)
 shader_parameter/dynamic_2d_opacity = 1.0
 shader_parameter/dynamic_2d_upper_separation_km = 1.6
-shader_parameter/dynamic_2d_upper_opacity = 0.24
+shader_parameter/dynamic_2d_upper_opacity = 1.0
+shader_parameter/dynamic_2d_lower_edge_softness = 1.0
+shader_parameter/dynamic_2d_upper_edge_softness = 1.0
+shader_parameter/dynamic_2d_horizon_softness = 1.0
+shader_parameter/dynamic_2d_horizon_density = 1.0
+shader_parameter/dynamic_2d_zenith_density = 1.0
 shader_parameter/static_cloud_dome_map = ExtResource("17_static_dome")
 shader_parameter/static_cloud_yaw_degrees = 0.0
 shader_parameter/static_cloud_opacity = 1.0
+shader_parameter/static_overcast_strength = 0.0
+shader_parameter/clear_wisp_texture = ExtResource("clear_cirrus")
+shader_parameter/dynamic_2d_wisp_texture = ExtResource("clear_cirrus_dome")
+shader_parameter/clear_wisp_amount = 0.22
 
 [sub_resource type="Sky" id="Sky_sky"]
 resource_local_to_scene = true
@@ -164,66 +284,69 @@ resource_local_to_scene = true
 background_mode = 2
 sky = SubResource("Sky_sky")
 tonemap_mode = 3
+tonemap_white = 16.0
 ssr_enabled = true
 ssao_enabled = true
 ssil_enabled = true
 sdfgi_enabled = true
-sdfgi_contact_refinement_radius = 0.9
-sdfgi_world_space_irradiance = true
+sdfgi_min_cell_size = 1.07421875
 glow_enabled = true
 glow_intensity = 0.23
 fog_enabled = true
-fog_light_color = Color(0.59, 0.66999996, 0.76, 1)
-fog_density = 0.0009
+fog_light_color = Color(0.24285711, 0.3016035, 0.39160347, 1)
+fog_density = 0.0002967598
 fog_aerial_perspective = 0.58
-fog_sky_affect = 0.09895447
-volumetric_fog_enabled = true
+fog_sky_affect = 0.03386631
 volumetric_fog_density = 0.00035
 volumetric_fog_gi_inject = 0.0
 volumetric_fog_length = 1400.0
 volumetric_fog_ambient_inject = 0.7
 volumetric_fog_sky_affect = 0.15
 volumetric_fog_temporal_reprojection_amount = 0.72
+adjustment_enabled = true
+adjustment_color_correction = ExtResource("reference_filmic")
 
 [node name="DynamicSky" type="Node3D" unique_id=516336137]
 inspector_exposed_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
 _inspector_override_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
 script = ExtResource("1_sky")
 clock_settings = ExtResource("authoring_clock")
-start_weather = ExtResource("4_clear")
+celestial_settings = ExtResource("authoring_celestial")
+start_weather = SubResource("Resource_aeeth")
 weather_presets = Array[ExtResource("3_otm1v")]([ExtResource("4_clear"), ExtResource("4_laj2a"), ExtResource("5_pnr7m"), ExtResource("6_qm54g"), ExtResource("7_qnkwh"), ExtResource("8_spfla"), ExtResource("9_af33j"), ExtResource("10_ec45c"), ExtResource("11_djdwj"), ExtResource("12_pin6p"), ExtResource("13_ug4vc"), ExtResource("14_qwul5"), ExtResource("15_psm5t")])
-drive_height_fog_from_weather = true
+radial_storm_spawning = ExtResource("radial_storm_spawning")
+cloud_settings = ExtResource("authoring_cloud")
+look_settings = ExtResource("authoring_look")
+cloud_shadow_settings = ExtResource("authoring_cloud_shadow")
 rainbow_settings = ExtResource("rainbow_defaults")
 rain_settings = ExtResource("authoring_rain")
-cloud_shadow_settings = ExtResource("authoring_cloud_shadow")
-cloud_settings = ExtResource("authoring_cloud")
-celestial_settings = ExtResource("authoring_celestial")
-look_settings = ExtResource("authoring_look")
-radial_storm_spawning = ExtResource("radial_storm_spawning")
-material_weather_settings = ExtResource("authoring_material_weather")
+snow_settings = ExtResource("authoring_snow_settings")
+particle_settings = ExtResource("authoring_particles")
+airborne_settings = ExtResource("authoring_airborne_settings")
+wind_fog_settings = ExtResource("authoring_wind_fog_settings")
 screen_settings = ExtResource("authoring_screen_settings")
 wind_shake_settings = ExtResource("authoring_wind_shake_settings")
-wind_fog_settings = ExtResource("authoring_wind_fog_settings")
-lightning_settings = ExtResource("authoring_lightning_settings")
-weather_audio_settings = ExtResource("authoring_weather_audio_settings")
 wind_debris_settings = ExtResource("authoring_wind_debris_settings")
-airborne_settings = ExtResource("authoring_airborne_settings")
-snow_settings = ExtResource("authoring_snow_settings")
+weather_audio_settings = ExtResource("authoring_weather_audio_settings")
+lightning_settings = ExtResource("authoring_lightning_settings")
+moon_energy = 0.0485
+daylight_color = Color(1, 1, 1, 1)
+drive_height_fog_from_weather = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1677835470]
 environment = SubResource("Environment_sky")
+camera_attributes = ExtResource("reference_exposure")
 
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1146701177]
-transform = Transform3D(0.7047844, 0.50326824, -0.5, 0, 0.70479953, 0.7094065, 0.7094215, -0.49997863, 0.49673176, 0, 0, 0)
-light_color = Color(1, 0.94, 0.85, 1)
-light_energy = 1.25
+transform = Transform3D(0.5669153, -0.57716167, 0.58778524, 0, 0.71352553, 0.7006293, -0.8237761, -0.39719746, 0.4045085, 0, 0, 0)
+light_energy = 1.10921
 light_angular_distance = 0.54
 shadow_enabled = true
 sky_mode = 1
 
 [node name="Moon" type="DirectionalLight3D" parent="." unique_id=1070462989]
-transform = Transform3D(-0.7047844, 0.50326824, 0.5, 0, 0.70479953, -0.7094065, -0.7094215, -0.49997863, -0.49673176, 0, 0, 0)
-light_color = Color(0.69846177, 0.77201432, 0.93793751, 1)
+transform = Transform3D(-0.6196377, -0.50182724, -0.60350513, 0, 0.7689061, -0.63936174, 0.78488785, -0.39617264, -0.4764433, 0, 0, 0)
+light_color = Color(0.6984618, 0.7720143, 0.9379375, 1)
 light_energy = 0.0
 shadow_enabled = true
 sky_mode = 1
@@ -235,6 +358,7 @@ light_energy = 0.0
 sky_mode = 1
 
 [node name="Precipitation" parent="." unique_id=416301458 instance=ExtResource("3_precipitation")]
+enable_snow_contact = true
 
 [node name="LightningStrikes" parent="." unique_id=237864372 instance=ExtResource("5_lightning")]
 
@@ -246,12 +370,14 @@ enabled = true
 [node name="AirborneWeather" parent="." unique_id=1168225513 instance=ExtResource("12_airborne")]
 
 [node name="WindDebris" parent="." unique_id=647543286 instance=ExtResource("13_wind_debris")]
+enabled = false
 
 [node name="Modifiers" parent="." unique_id=137451656 instance=ExtResource("18_modifiers")]
 
 [node name="ScreenWeather" parent="." unique_id=1124563853 instance=ExtResource("19_screen")]
 
-[node name="WindCameraShake" parent="." unique_id=707719879 instance=ExtResource("20_shake")]
+[node name="WindCameraShake" parent="." unique_id=707719879 node_paths=PackedStringArray("sky_rig") instance=ExtResource("20_shake")]
 process_priority = 100
+sky_rig = NodePath("..")
 
 [node name="WeatherExposure" parent="." unique_id=218389024 instance=ExtResource("21_exposure")]

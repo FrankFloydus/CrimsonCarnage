@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D snowflake_atlas : source_color, repeat_disable, filter_linear_mipmap;
 uniform vec4 tint : source_color = vec4(0.82, 0.88, 0.94, 0.52);
 uniform vec2 distance_fade_meters = vec2(5.0, 11.0);
@@ -25,5 +27,5 @@ void fragment() {
 	ALBEDO = tint.rgb * mix(vec3(1.0), flake.rgb, 0.42);
 	ROUGHNESS = 0.91;
 	SPECULAR = 0.15;
-	ALPHA = tint.a * flake.a * opacity;
+	ALPHA = tint.a * flake.a * opacity * weather_particle_distance_alpha(length(VERTEX));
 }

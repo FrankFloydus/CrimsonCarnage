@@ -26,7 +26,7 @@ enum ValueType {
 const SKY_FLOATS := [
 	"atmosphere_exposure", "simple_sky_exposure", "simple_moon_strength", "star_brightness",
 	"sky_look_intensity", "sky_look_contrast", "sky_look_saturation", "sky_look_night_brightness",
-	"sky_look_night_lighting_scale", "celestial_sun_disk_intensity", "celestial_sun_disk_softness",
+	"sky_look_night_lighting_scale", "sky_look_skylight_energy", "celestial_sun_disk_intensity", "celestial_sun_disk_softness",
 	"celestial_sun_glow_strength", "celestial_sun_glow_scale", "celestial_moon_disk_softness",
 	"celestial_moon_day_intensity", "celestial_moon_night_intensity", "celestial_moon_glow_strength",
 	"celestial_moon_glow_scale", "celestial_moon_phase_contrast", "celestial_moon_dark_side_brightness",
@@ -50,7 +50,8 @@ const SKY_COLORS := [
 const ENVIRONMENT_FLOATS := [
 	"tonemap_exposure", "tonemap_white", "ambient_light_energy", "ambient_light_sky_contribution",
 	"background_energy_multiplier", "fog_density", "fog_light_energy", "fog_sky_affect",
-	"fog_aerial_perspective", "glow_intensity", "glow_strength", "glow_bloom",
+	"fog_aerial_perspective", "fog_aerial_perspective_energy", "fog_sun_scatter",
+	"fog_sun_scatter_exponent", "fog_sun_scatter_start_distance", "glow_intensity", "glow_strength", "glow_bloom",
 	"adjustment_brightness", "adjustment_contrast", "adjustment_saturation",
 ]
 const ENVIRONMENT_COLORS := ["fog_light_color", "ambient_light_color", "background_color"]

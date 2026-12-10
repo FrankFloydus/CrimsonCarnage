@@ -6,4 +6,3 @@
 resource_local_to_scene = true
 resource_name = "Clock Settings"
 script = ExtResource("1_settings")
-time_speed = 5.0

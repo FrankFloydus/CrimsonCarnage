@@ -74,7 +74,7 @@ func unbind() -> void:
 func apply(
 	weather: RefCounted, delta: float, base_temperature: float,
 	settings: DynamicSkyMaterialWeatherSettings, active: bool = true, preserve_radial_cloud_coverage: bool = false,
-	hour: float = 12.0,
+	hour: float = 12.0, sun_elevation: float = 0.0,
 ) -> void:
 	var should_enable := settings != null and settings.enabled
 	var allow_standard_weather := should_enable and active
@@ -123,11 +123,16 @@ func apply(
 			accumulation_precipitation = accumulation_conditions.get(
 				&"surface_precipitation", Vector2(accumulation_conditions[&"rain"], accumulation_conditions[&"snow"]),
 			)
+		var wind: Vector2 = accumulation_conditions.get(&"wind", Vector2.ZERO)
+		var rate_multipliers := settings.sample_rate_multipliers(
+			sun_elevation, float(accumulation_conditions.get(&"cloud_coverage", 0.0)), wind.length(),
+		)
 		entry.state = DynamicSkySurface.calculate_weather_state(
 			Vector3(entry.state.x, entry.state.y, entry.state.z),
 			conditions[&"rain"], accumulation_conditions[&"snow"], accumulation_conditions[&"dust"], delta,
 			base_temperature + float(accumulation_conditions[&"temperature_offset"]), settings,
 			float(accumulation_conditions.get(&"snow_coverage_limit", 1.0)), accumulation_precipitation,
+			float(accumulation_conditions.get(&"rain_dust_wash", 1.0)), rate_multipliers,
 		)
 		if geometry.get_instance_shader_parameter(PARAMETER) != entry.state:
 			geometry.set_instance_shader_parameter(PARAMETER, entry.state)

@@ -5,22 +5,52 @@
 [ext_resource type="Script" path="res://addons/dynamic_sky/audio/radial_storm_thunder.gd" id="3_thunder"]
 [ext_resource type="AudioStreamSynchronized" path="res://addons/dynamic_sky/audio/radial_thunder_recording.tres" id="4_bed"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/radial_visuals/radial_storm_ray_visual.tscn" id="5_visual"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="ws_clouds"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_rain.gd" id="ws_rain"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="ws_wind"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_lightning.gd" id="ws_lightning"]
+
+[sub_resource type="Resource" id="Resource_storm_weather_clouds"]
+resource_local_to_scene = true
+script = ExtResource("ws_clouds")
+cloud_coverage = 0.8
+
+[sub_resource type="Resource" id="Resource_storm_weather_fog"]
+resource_local_to_scene = true
+script = ExtResource("ws_fog")
+fog_density = 0.0012179784
+fog_height_falloff = 0.001888826067
+fog_start_distance = 3.319276139
+fog_amount = 0.65
+
+[sub_resource type="Resource" id="Resource_storm_weather_rain"]
+resource_local_to_scene = true
+script = ExtResource("ws_rain")
+rain = 1.0
+
+[sub_resource type="Resource" id="Resource_storm_weather_wind"]
+resource_local_to_scene = true
+script = ExtResource("ws_wind")
+wind = Vector2(0, 15)
+gustiness = 1.0
+
+[sub_resource type="Resource" id="Resource_storm_weather_lightning"]
+resource_local_to_scene = true
+script = ExtResource("ws_lightning")
+lightning_rate = 11.0
+sheet_lightning_rate = 3.5
 
 [sub_resource type="Resource" id="Resource_storm_weather"]
 resource_local_to_scene = true
 resource_name = "Radial Thunderstorm"
 script = ExtResource("2_profile")
-cloud_coverage = 0.8
-fog_density = 0.0012179784
-fog_height_falloff = 0.001888826067
-fog_start_distance = 3.319276139
-fog_amount = 0.65
-rain = 1.0
-snow_coverage_limit = 0.0
-wind = Vector2(0, 15)
-gustiness = 1.0
-lightning_rate = 11.0
-sheet_lightning_rate = 3.5
+clouds = SubResource("Resource_storm_weather_clouds")
+fog = SubResource("Resource_storm_weather_fog")
+rain_module = SubResource("Resource_storm_weather_rain")
+snow_coverage_without_module = 0.0
+wind_module = SubResource("Resource_storm_weather_wind")
+lightning = SubResource("Resource_storm_weather_lightning")
 temperature_offset = -7.0
 metadata/source_material_state = Vector3(1, 0, 0)
 

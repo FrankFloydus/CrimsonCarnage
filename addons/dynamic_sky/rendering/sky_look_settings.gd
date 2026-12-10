@@ -22,6 +22,26 @@ extends Resource
 		saturation = clampf(value, 0.0, 2.0)
 		emit_changed()
 
+@export_group("Skylight")
+## Brightness of the captured sky used for ambient illumination and reflections.
+@export_range(0.0, 4.0, 0.01, "or_greater") var skylight_energy: float = 1.0:
+	set(value):
+		skylight_energy = maxf(value, 0.0)
+		emit_changed()
+
+## Uses a fixed color for the direction below the horizon in the lighting capture.
+@export var override_lower_hemisphere: bool = false:
+	set(value):
+		override_lower_hemisphere = value
+		notify_property_list_changed()
+		emit_changed()
+
+## Color contributed from below the horizon. Black removes reflected light from below.
+@export_color_no_alpha var lower_hemisphere_color: Color = Color.BLACK:
+	set(value):
+		lower_hemisphere_color = value
+		emit_changed()
+
 @export_group("Night")
 ## Brightness multiplier for the visible sky and celestial lighting after sunset.
 @export_range(0.0, 4.0, 0.01, "or_greater") var night_brightness: float = 1.0:
@@ -39,6 +59,30 @@ extends Resource
 @export_range(-1.0, 4.0, 0.01) var extra_cloudy_night_brightness: float = 0.0:
 	set(value):
 		extra_cloudy_night_brightness = clampf(value, -1.0, 4.0)
+		emit_changed()
+
+## Color of the atmospheric glow near the horizon on a clear night.
+@export_color_no_alpha var night_sky_horizon: Color = Color(0.16, 0.24, 0.43):
+	set(value):
+		night_sky_horizon = value
+		emit_changed()
+
+## Color of the atmospheric glow overhead on a clear night.
+@export_color_no_alpha var night_sky_zenith: Color = Color(0.115, 0.18, 0.34):
+	set(value):
+		night_sky_zenith = value
+		emit_changed()
+
+## Strength of the clear-night background glow, independent of the stars and the Moon.
+@export_range(0.0, 4.0, 0.01, "or_greater") var night_sky_glow: float = 1.0:
+	set(value):
+		night_sky_glow = maxf(value, 0.0)
+		emit_changed()
+
+## Fraction of the background glow captured in ambient light and reflections.
+@export_range(0.0, 1.0, 0.01) var night_sky_glow_lighting: float = 0.0:
+	set(value):
+		night_sky_glow_lighting = clampf(value, 0.0, 1.0)
 		emit_changed()
 
 @export_group("Fog")
@@ -88,13 +132,26 @@ extends Resource
 
 ## Returns the look inputs for the visible sky and lighting cubemap.
 func get_shader_parameters(cloud_coverage: float) -> Dictionary[StringName, Variant]:
+	var lower_color := lower_hemisphere_color
+	lower_color.a = 1.0 if override_lower_hemisphere else 0.0
 	return {
 		&"sky_look_intensity": sky_intensity,
 		&"sky_look_contrast": sky_contrast,
 		&"sky_look_saturation": saturation,
 		&"sky_look_night_brightness": _get_night_brightness(cloud_coverage),
 		&"sky_look_night_lighting_scale": night_lighting_scale,
+		&"sky_look_night_horizon": night_sky_horizon,
+		&"sky_look_night_zenith": night_sky_zenith,
+		&"sky_look_night_glow": night_sky_glow,
+		&"sky_look_night_glow_lighting": night_sky_glow_lighting,
+		&"sky_look_skylight_energy": skylight_energy,
+		&"sky_look_lower_hemisphere": lower_color,
 	}
+
+
+func _validate_property(property: Dictionary) -> void:
+	if property.name == &"lower_hemisphere_color" and not override_lower_hemisphere:
+		property.usage &= ~PROPERTY_USAGE_EDITOR
 
 
 ## Returns the same night multiplier used for the lighting cubemap.

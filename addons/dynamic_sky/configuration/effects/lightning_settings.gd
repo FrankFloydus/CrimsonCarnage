@@ -1,7 +1,7 @@
 @tool
 class_name DynamicSkyLightningSettings
 extends Resource
-## Authored distant lightning placement, channel shape, and stroke timing.
+## Authored distant lightning placement, stroke appearance, and scene lighting.
 
 @export_group("Placement")
 ## Physics layers that can receive distant ground strikes. Zero uses cloud channels only.
@@ -71,10 +71,29 @@ extends Resource
 		intensity = value
 		emit_changed()
 
-## Nominal energy of the aimed, shadow-casting full-strike light. Zero disables its direct lighting.
-@export_range(0.0, 32.0, 0.1, "or_greater") var impact_light_energy: float = 5.0:
+@export_group("Appearance")
+## Multiplies the existing colors of the visible bolt, sky flash, optical glow, and cloud rays.
+@export var effect_tint: Color = Color.WHITE:
 	set(value):
-		impact_light_energy = value
+		effect_tint = value
+		emit_changed()
+
+## Brightness multiplier applied to both lightning effects and their scene lights during the day.
+@export_range(0.0, 5.0, 0.05, "or_greater") var daytime_flash_intensity: float = 1.0:
+	set(value):
+		daytime_flash_intensity = maxf(value, 0.0)
+		emit_changed()
+
+## Brightness multiplier applied to both lightning effects and their scene lights at night.
+@export_range(0.0, 5.0, 0.05, "or_greater") var nighttime_flash_intensity: float = 1.0:
+	set(value):
+		nighttime_flash_intensity = maxf(value, 0.0)
+		emit_changed()
+
+## Adds intensity in brighter ambient conditions so the flash remains visible. Zero disables compensation.
+@export_range(0.0, 5.0, 0.05, "or_greater") var ambient_light_scale: float = 0.0:
+	set(value):
+		ambient_light_scale = maxf(value, 0.0)
 		emit_changed()
 
 ## Strength of the depth-masked optical glow during a full strike. Zero disables the Forward+ pass.
@@ -83,6 +102,39 @@ extends Resource
 		flash_glow_intensity = maxf(value, 0.0)
 		emit_changed()
 
+@export_group("Scene Lighting")
+## Enables the directional scene lights for both visible strikes and sheet lightning.
+@export var light_source_enabled: bool = true:
+	set(value):
+		light_source_enabled = value
+		notify_property_list_changed()
+		emit_changed()
+
+## Multiplies the existing directional light colors for visible strikes and sheet flashes.
+@export var light_source_tint: Color = Color.WHITE:
+	set(value):
+		light_source_tint = value
+		emit_changed()
+
+## Nominal energy of the aimed full-strike light. Zero removes its direct lighting and optical glow.
+@export_range(0.0, 32.0, 0.1, "or_greater") var impact_light_energy: float = 5.0:
+	set(value):
+		impact_light_energy = value
+		emit_changed()
+
+## Lets the aimed directional light cast shadows during visible strikes.
+@export var cast_shadows: bool = true:
+	set(value):
+		cast_shadows = value
+		emit_changed()
+
+## Lets cloud-only sheet flashes cast shadows from their directional fill light.
+@export var sheet_cast_shadows: bool = false:
+	set(value):
+		sheet_cast_shadows = value
+		emit_changed()
+
+@export_group("Cloud Rays")
 ## Strength of the world-space cloud ray card during a full strike on Forward+. Zero disables it.
 ## This multiplier is independent of Flash Glow Intensity and the direct strike light.
 @export_range(0.0, 4.0, 0.05, "or_greater") var cloud_ray_intensity: float = 1.0:
@@ -109,6 +161,18 @@ extends Resource
 		return_duration = value
 		emit_changed()
 
+@export_group("Editor Preview")
+## Shows transient flashes from the active weather in the 3D editor's Weather Preview.
+@export var preview_flashes: bool = false:
+	set(value):
+		preview_flashes = value
+		emit_changed()
+
 
 func _init() -> void:
 	resource_local_to_scene = true
+
+
+func _validate_property(property: Dictionary) -> void:
+	if not light_source_enabled and property.name in [&"light_source_tint", &"cast_shadows", &"sheet_cast_shadows"]:
+		property.usage &= ~PROPERTY_USAGE_EDITOR

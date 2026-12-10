@@ -83,7 +83,10 @@ func refresh_settings() -> void:
 		visibility_aabb = _near_fall_defaults.bounds
 		_near_mesh.size.x = _near_fall_defaults.width
 		(_near_mesh.material as ShaderMaterial).set_shader_parameter(&"view_depth_range", _near_fall_defaults.depth_range)
-	_apply_layer_settings(self, _near_mesh, settings.near_layer, _splashes == null and settings.splashes_enabled, not camera_biased)
+	_apply_layer_settings(
+		self, _near_mesh, settings.near_layer, _splashes == null and settings.splashes_enabled,
+		not camera_biased, settings.splash_frequency,
+	)
 	_apply_layer_settings(_middle, _middle_mesh, settings.middle_layer, settings.spray_enabled)
 	_apply_layer_settings(_distant, _distant_mesh, settings.distant_layer, true)
 	if distribution_changed:
@@ -95,11 +98,13 @@ func refresh_settings() -> void:
 		_apply_fall_volume_settings()
 	if _splashes != null:
 		_splashes.amount = settings.splash_amount
+		_splashes.speed_scale = settings.simulation_speed
 		_splashes.set_instance_shader_parameter(&"impact_lifetime", settings.splash_lifetime)
 		var contacts := _splashes.process_material as ShaderMaterial
 		if not Engine.is_editor_hint():
 			_configure_contact_search(contacts)
 		contacts.set_shader_parameter(&"impact_lifetime", settings.splash_lifetime)
+		contacts.set_shader_parameter(&"splash_frequency", settings.splash_frequency)
 		contacts.set_shader_parameter(&"collision_radius", _splashes.collision_base_size)
 		if settings.near_layer != null:
 			contacts.set_shader_parameter(&"contact_chance", settings.near_layer.contact_chance)
@@ -115,8 +120,9 @@ func refresh_settings() -> void:
 		bounce.set_shader_parameter(&"visible_fraction", settings.bounce_visible_fraction)
 		bounce.set_shader_parameter(&"launch_speed_range", settings.bounce_launch_speed_range)
 		bounce.set_shader_parameter(&"outward_speed_range", settings.bounce_outward_speed_range)
-		_splashes.visible = settings.enabled and settings.splashes_enabled and _surface_collision_enabled
+		_splashes.visible = _surface_contacts_visible()
 	_spray.amount = settings.spray_amount
+	_spray.speed_scale = settings.simulation_speed
 	_spray.lifetime = settings.spray_lifetime
 	_spray.set_instance_shader_parameter(&"impact_lifetime", _spray.lifetime)
 	_set_impact_pass(_spray, 0, settings.spray_size, settings.spray_tint)
@@ -137,16 +143,24 @@ func _apply_layer_settings(
 	authored: DynamicSkyRainLayerSettings,
 	contacts_enabled: bool,
 	apply_fall_shape: bool = true,
+	splash_frequency: float = 1.0,
 ) -> void:
+	layer.speed_scale = settings.simulation_speed
 	var process := layer.process_material as ShaderMaterial
 	process.set_shader_parameter(&"collision_radius", layer.collision_base_size)
+	process.set_shader_parameter(&"wind_velocity_scale", settings.wind_velocity_scale)
+	process.set_shader_parameter(&"velocity_randomization", settings.velocity_randomization)
+	process.set_shader_parameter(&"splash_frequency", splash_frequency)
+	var draw := mesh.material as ShaderMaterial
+	draw.set_shader_parameter(&"simulation_speed", settings.simulation_speed)
+	draw.set_shader_parameter(&"extra_ambient_light", settings.extra_ambient_light)
+	draw.set_shader_parameter(&"light_sparkle", settings.light_sparkle)
 	if authored == null:
 		return
 	layer.position.y = authored.vertical_offset
 	for field in [&"spawn_radii", &"spawn_half_height", &"fall_speed_range", &"drop_scale_range", &"contact_surface_offset", &"storm_spray_contact"]:
 		process.set_shader_parameter(field, authored.get(field))
 	process.set_shader_parameter(&"contact_chance", authored.contact_chance if contacts_enabled else 0.0)
-	var draw := mesh.material as ShaderMaterial
 	if apply_fall_shape:
 		layer.amount = authored.amount
 		layer.lifetime = authored.lifetime
@@ -416,10 +430,12 @@ func _update_layers() -> void:
 	_apply_layer(_middle, storm, not _camera_biased_fall or spray_active)
 	_apply_layer(_distant, storm, not _camera_biased_fall)
 	if _splashes != null:
-		var visible_contacts := (settings == null or (settings.enabled and settings.splashes_enabled)) and _surface_collision_enabled
+		var visible_contacts := _surface_contacts_visible()
 		_splashes.visible = visible_contacts
 		_splashes.amount_ratio = _intensity
-		_splashes.process_material.set_shader_parameter(&"wind", _wind)
+		_splashes.process_material.set_shader_parameter(&"wind", _wind * (settings.wind_velocity_scale if settings != null else 1.0))
+		if not visible_contacts and _contact_normal_field != null:
+			_contact_normal_field.deactivate()
 		var should_emit := visible_contacts and _active and _intensity > 0.0
 		if _falling_drop_contacts:
 			_update_falling_drop_contact_source(should_emit, visible_contacts)
@@ -428,6 +444,12 @@ func _update_layers() -> void:
 				_contact_cache.clear()
 			_splashes.emitting = should_emit
 		set_physics_process(should_emit and _contact_cache != null)
+
+
+func _surface_contacts_visible() -> bool:
+	return _surface_collision_enabled and (
+		settings == null or (settings.enabled and settings.splashes_enabled and settings.splash_frequency > 0.0)
+	)
 
 
 func _update_falling_drop_contact_source(active: bool, visible_contacts: bool) -> void:

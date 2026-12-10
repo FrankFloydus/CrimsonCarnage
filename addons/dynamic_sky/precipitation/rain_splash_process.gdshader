@@ -12,6 +12,7 @@ uniform float duplicate_radius = 0.22;
 uniform float trajectory_radius = 20.0;
 uniform float collision_radius = 0.015;
 uniform float contact_chance = 0.92;
+uniform float splash_frequency = 1.0;
 uniform float contact_surface_offset = 0.004;
 uniform vec2 camera_forward = vec2(0.0, -1.0);
 uniform vec2 wind = vec2(0.0);
@@ -39,7 +40,7 @@ void start() {
 		int row = min(int(random_unit(seed) * float(impact_path_count)), max(impact_path_count - 1, 0));
 		vec4 hit = texelFetch(impact_cache, ivec2(row, 0), 0);
 		vec3 normal = texelFetch(impact_cache, ivec2(row, 1), 0).xyz;
-		ACTIVE = impact_path_count > 0 && hit.a > 0.5 && rate_sample < pow(AMOUNT_RATIO, 1.7) * contact_chance;
+		ACTIVE = impact_path_count > 0 && hit.a > 0.5 && rate_sample < pow(AMOUNT_RATIO, 1.7) * contact_chance * splash_frequency;
 		if (ACTIVE) {
 			vec3 reference_axis = abs(normal.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
 			vec3 tangent = normalize(cross(normal, reference_axis));
@@ -84,7 +85,7 @@ void process() {
 		uint seed = (RANDOM_SEED ^ NUMBER) + 73u;
 		float crossing_limit = length(VELOCITY) * DELTA * 1.4 + 0.06;
 		if (normal.y < 0.35 || signed_distance < -0.03 || signed_distance > crossing_limit ||
-				random_unit(seed) >= contact_chance) {
+				random_unit(seed) >= contact_chance * splash_frequency) {
 			ACTIVE = false;
 		} else {
 			vec3 tangent = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));

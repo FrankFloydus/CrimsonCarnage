@@ -7,17 +7,20 @@ const COMPARISON_SCENE_PATH := "res://addons/dynamic_sky/demo/udw_comparison/udw
 const ADD_SKY_MENU := "Add Dynamic Sky"
 const OPEN_DEMO_MENU := "Open Dynamic Sky Demo"
 const OPEN_COMPARISON_MENU := "Open UDW Comparison"
-const StartWeatherInspector = preload("res://addons/dynamic_sky/editor/start_weather_inspector.gd")
+const WeatherModulesInspector = preload("res://addons/dynamic_sky/editor/weather_modules_inspector.gd")
+const LiveWeatherDebugger = preload("res://addons/dynamic_sky/editor/live_weather_debugger.gd")
 
 var _weather_preview: Button
-var _start_weather_inspector: EditorInspectorPlugin
+var _weather_modules_inspector: EditorInspectorPlugin
+var _live_weather_debugger := LiveWeatherDebugger.new()
 var _preview_rig: DynamicSky
 var _refresh_queued := false
 
 
 func _enter_tree() -> void:
-	_start_weather_inspector = StartWeatherInspector.new()
-	add_inspector_plugin(_start_weather_inspector)
+	_weather_modules_inspector = WeatherModulesInspector.new()
+	add_inspector_plugin(_weather_modules_inspector)
+	add_debugger_plugin(_live_weather_debugger)
 	add_tool_menu_item(ADD_SKY_MENU, _add_dynamic_sky)
 	add_tool_menu_item(OPEN_DEMO_MENU, _open_demo)
 	add_tool_menu_item(OPEN_COMPARISON_MENU, _open_comparison)
@@ -37,7 +40,9 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	remove_inspector_plugin(_start_weather_inspector)
+	remove_inspector_plugin(_weather_modules_inspector)
+	_live_weather_debugger.watch(null, null)
+	remove_debugger_plugin(_live_weather_debugger)
 	remove_tool_menu_item(ADD_SKY_MENU)
 	remove_tool_menu_item(OPEN_DEMO_MENU)
 	remove_tool_menu_item(OPEN_COMPARISON_MENU)
@@ -86,9 +91,12 @@ func _refresh_preview_rig() -> void:
 			if node is DynamicSky:
 				next_rig = node
 				break
-	if is_instance_valid(_preview_rig) and _preview_rig != next_rig:
-		_preview_rig.end_editor_weather_preview()
-	_preview_rig = next_rig
+	if _preview_rig != next_rig:
+		if is_instance_valid(_preview_rig):
+			_preview_rig.end_editor_weather_preview()
+		_preview_rig = next_rig
+		_refresh_edited_sky()
+	_live_weather_debugger.watch(scene_root, _preview_rig)
 	_weather_preview.visible = _preview_rig != null
 	set_process(_preview_rig != null and _weather_preview.button_pressed)
 

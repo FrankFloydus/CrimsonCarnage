@@ -28,6 +28,65 @@ extends Resource
 		full_wind_speed = value
 		emit_changed()
 
+## Scales the number of fragments. Zero stops emission and one uses the saved particle counts.
+@export_range(0.0, 3.0, 0.01, "suffix:×") var emission_scale: float = 1.0:
+	set(value):
+		value = clampf(value, 0.0, 3.0)
+		if emission_scale == value:
+			return
+		emission_scale = value
+		emit_changed()
+
+## Scales the speed at which fragments travel horizontally. One keeps the original wind coupling.
+@export_range(0.0, 2.0, 0.01, "suffix:×") var wind_velocity_scale: float = 1.0:
+	set(value):
+		if wind_velocity_scale == value:
+			return
+		wind_velocity_scale = value
+		emit_changed()
+
+@export_group("Appearance")
+## Scales all debris fragment dimensions. One keeps the original mesh size.
+@export_range(0.1, 3.0, 0.01, "suffix:×") var fragment_scale: float = 1.0:
+	set(value):
+		if fragment_scale == value:
+			return
+		fragment_scale = value
+		emit_changed()
+
+## Opacity multiplier for leaves, needles and twigs, before distance and lifetime fades.
+@export_range(0.0, 1.0, 0.01) var fragment_opacity: float = 1.0:
+	set(value):
+		if fragment_opacity == value:
+			return
+		fragment_opacity = value
+		emit_changed()
+
+## Optional replacement mesh for leaves. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var leaf_mesh_override: Mesh:
+	set(value):
+		if leaf_mesh_override == value:
+			return
+		leaf_mesh_override = value
+		emit_changed()
+
+## Optional replacement mesh for needles. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var needle_mesh_override: Mesh:
+	set(value):
+		if needle_mesh_override == value:
+			return
+		needle_mesh_override = value
+		emit_changed()
+
+## Optional replacement mesh for twigs. Empty uses the saved emitter mesh. Uses the debris shader and the mesh UVs.
+@export var twig_mesh_override: Mesh:
+	set(value):
+		if twig_mesh_override == value:
+			return
+		twig_mesh_override = value
+		emit_changed()
+
+@export_group("Collision")
 ## Uses the saved GPU heightfield to reject sheltered spawns and settle debris on surfaces.
 @export var surface_collision_enabled: bool = true:
 	set(value):

@@ -5,7 +5,7 @@ const MaterialSlot = preload("res://addons/dynamic_sky/surfaces/weather_material
 const FIELD := &"dynamic_sky_radial_material_field"
 const ENABLED := &"dynamic_sky_radial_material_enabled"
 const MAX_CELLS := 8
-const WIDTH := 1 + MAX_CELLS * 2
+const WIDTH := 1 + MAX_CELLS * 3
 const RECONCILE_SECONDS := 0.25
 
 var _world: World3D
@@ -30,13 +30,14 @@ func update(host: Node3D, weather: RefCounted, candidates: Dictionary, delta: fl
 	var rows := PackedVector4Array([Vector4(origin.x, origin.y, 0.0, 0.0)])
 	var remaining := MAX_CELLS
 	for index in range(storms.size() - 1, -1, -1):
-		var storm: Node3D = storms[index]
+		var storm: DynamicSkyRadialStorm = storms[index]
 		if not storm.apply_material_state or not storm.global_position.is_finite():
 			continue
 		var position := Vector2(storm.global_position.x, storm.global_position.z) - origin
 		var radius: float = storm.outer_radius
 		var target: Vector3 = storm.get_material_state()
 		# Keep the highest-priority valid storms, then apply them in ascending order.
+		rows.insert(1, Vector4(_dust_wash(storm), 0.0, 0.0, 0.0))
 		rows.insert(1, Vector4(target.x, target.y, target.z, storm.get_effective_alpha()))
 		rows.insert(1, Vector4(position.x, position.y, radius, radius * storm.inner_radius_fraction))
 		remaining -= 1
@@ -53,6 +54,17 @@ func update(host: Node3D, weather: RefCounted, candidates: Dictionary, delta: fl
 	if changed_presence or _elapsed >= RECONCILE_SECONDS:
 		_elapsed = 0.0
 		_reconcile(candidates, count > 0)
+
+
+static func _dust_wash(storm: DynamicSkyRadialStorm) -> float:
+	var profile := storm.weather
+	if profile == null or profile.rain <= 0.0 or storm.use_custom_material_state:
+		return 1.0
+	var source: Variant = profile.get_meta(&"source_material_state", Vector3.INF)
+	if source is Vector3 and source.is_finite():
+		return 1.0
+	# The radial target is absolute and has no accumulation time to accelerate.
+	return clampf(profile.rain_dust_wash, 0.0, 1.0)
 
 
 func manages_accumulation(geometry: GeometryInstance3D) -> bool:

@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, skip_vertex_transform;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler3D density_noise : repeat_enable, filter_linear_mipmap;
 uniform int particle_kind : hint_enum("Suspended grains", "Saltation", "Gust billows") = 0;
@@ -10,6 +12,11 @@ uniform vec2 near_fade = vec2(0.7, 1.6);
 uniform vec2 far_fade = vec2(16.0, 32.0);
 uniform float surface_fade_distance : hint_range(0.01, 5.0) = 0.28;
 uniform float exposure : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 dust_radiance = vec3(0.3413, 0.2471, 0.1626);
+uniform float dust_particle_alpha : hint_range(0.0, 1.0) = 0.60;
+uniform float night_billow_opacity : hint_range(0.0, 1.0) = 0.35;
+uniform vec3 particle_tint : source_color = vec3(1.0);
+uniform float draw_size_scale = 1.0;
 uniform float weather_weight : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 wind;
 
@@ -18,7 +25,7 @@ varying flat float opacity;
 
 void vertex() {
 	vec3 center = (VIEW_MATRIX * MODEL_MATRIX[3]).xyz;
-	float size = length(MODEL_MATRIX[0].xyz);
+	float size = length(MODEL_MATRIX[0].xyz) * draw_size_scale;
 	float age = INSTANCE_CUSTOM.y;
 	float variant = INSTANCE_CUSTOM.z;
 	float heading = INSTANCE_CUSTOM.x;
@@ -101,9 +108,11 @@ void fragment() {
 		alpha = grain_tint.a * max(core, tail * mix(0.24, 0.54, variant));
 		color = grain_tint.rgb * mix(0.32, 1.05, fract(phase * 5.61));
 	}
-	// Keep a faint scattered component after sunset without self-lit grains or billows.
 	float night_opacity = particle_kind == 2 ? 0.58 : 0.30;
-	ALBEDO = color * mix(vec3(0.013, 0.021, 0.038), vec3(1.0), exposure);
-	ALPHA = alpha * opacity * weather_weight * mix(night_opacity, 1.0, exposure)
-		* soft_intersection(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX);
+	vec3 lit_dust = color * mix(vec3(0.013, 0.021, 0.038), vec3(1.0), exposure);
+	float night_billow = particle_kind == 2 ? 1.0 - smoothstep(0.0, 0.75, exposure) : 0.0;
+	ALBEDO = mix(lit_dust, dust_radiance, night_billow) * particle_tint;
+	float alpha_scale = (dust_particle_alpha / 0.60) * mix(1.0, night_billow_opacity, night_billow);
+	ALPHA = alpha * opacity * weather_weight * mix(night_opacity, 1.0, exposure) * alpha_scale
+		* soft_intersection(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX) * weather_particle_distance_alpha(length(VERTEX));
 }

@@ -5,11 +5,16 @@
 [ext_resource type="Script" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_weather"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_receiver.tscn" id="4_receiver"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_stamp.tscn" id="5_stamp"]
+[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
+
+[sub_resource type="Resource" id="Resource_cold_clear_fog"]
+script = ExtResource("ws_fog")
+fog_density = 0.000264249
 
 [sub_resource type="Resource" id="Resource_cold_clear"]
 resource_name = "Cold Clear"
 script = ExtResource("3_weather")
-fog_density = 0.000264249
+fog = SubResource("Resource_cold_clear_fog")
 temperature_offset = -34.0
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sphere"]

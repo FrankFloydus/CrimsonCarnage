@@ -3,6 +3,16 @@ class_name DynamicSkySnowSettings
 extends Resource
 ## Authored settings for snowfall emission, cached trajectories, and flake appearance.
 
+@export_group("Visibility")
+## Shows falling flakes and their impact particles independently of snow accumulation, fog, and audio.
+@export var enabled: bool = true:
+	set(value):
+		if enabled == value:
+			return
+		enabled = value
+		emit_changed()
+
+@export_group("Emission")
 ## Falling particles emitted per second at full snow intensity before camera-motion compensation.
 @export_range(1.0, 100000.0, 1.0, "or_greater", "suffix:particles/s") var spawn_rate: float = 20000.0:
 	set(value):
@@ -91,20 +101,67 @@ extends Resource
 		collision_mask = value
 		emit_changed()
 
-## Horizontal wind speed corresponding to full normalized source wind intensity.
-@export_range(0.1, 100.0, 0.1, "suffix:m/s") var wind_velocity_scale: float = 15.0:
+@export_group("Motion")
+## Maximum horizontal wind speed used by snow trajectories. Zero makes the average trajectory vertical.
+@export_range(0.0, 100.0, 0.1, "suffix:m/s") var wind_velocity_scale: float = 15.0:
 	set(value):
+		value = maxf(value, 0.0)
 		if wind_velocity_scale == value:
 			return
 		wind_velocity_scale = value
 		emit_changed()
 
+## Scales directional variation of new flakes. Zero removes the random direction while keeping some speed variation.
+@export_range(0.0, 2.0, 0.01) var velocity_randomization: float = 1.0:
+	set(value):
+		value = clampf(value, 0.0, 2.0)
+		if velocity_randomization == value:
+			return
+		velocity_randomization = value
+		emit_changed()
+
+## Playback speed of falling and stuck particles. One preserves the authored timing.
+@export_range(0.1, 4.0, 0.01, "suffix:x") var simulation_speed: float = 1.0:
+	set(value):
+		value = clampf(value, 0.1, 4.0)
+		if simulation_speed == value:
+			return
+		simulation_speed = value
+		emit_changed()
+
+@export_group("Appearance")
 ## Unstretched sprite side length before the source random size multiplier from one to 2.4.
 @export_range(0.001, 0.2, 0.001, "suffix:m") var sprite_size_meters: float = 0.01:
 	set(value):
 		if sprite_size_meters == value:
 			return
 		sprite_size_meters = value
+		emit_changed()
+
+## Color multiplier for falling flakes. Use Flake Opacity to change transparency.
+@export_color_no_alpha var flake_tint: Color = Color.WHITE:
+	set(value):
+		if flake_tint == value:
+			return
+		flake_tint = value
+		emit_changed()
+
+## Opacity multiplier for falling flakes at all times and in every weather.
+@export_range(0.0, 1.0, 0.01) var flake_opacity: float = 1.0:
+	set(value):
+		value = clampf(value, 0.0, 1.0)
+		if flake_opacity == value:
+			return
+		flake_opacity = value
+		emit_changed()
+
+## Adds emissive fill to falling flakes using the active environment's fog light color and energy.
+@export_range(0.0, 4.0, 0.01) var extra_ambient_light: float = 0.0:
+	set(value):
+		value = clampf(value, 0.0, 4.0)
+		if extra_ambient_light == value:
+			return
+		extra_ambient_light = value
 		emit_changed()
 
 ## Maximum rendered flake height divided by its width. Zero uses the full velocity stretch.
@@ -125,6 +182,28 @@ extends Resource
 		near_feather_end_meters = value
 		emit_changed()
 
+@export_group("Particle Depth of Field")
+## Blur strength in pixels for flakes well beyond the focus distance. Zero disables material blur.
+@export_range(0.0, 24.0, 0.1, "suffix:px") var dof_blur_pixels: float = 0.0:
+	set(value):
+		value = clampf(value, 0.0, 24.0)
+		if dof_blur_pixels == value:
+			return
+		var was_enabled := dof_blur_pixels > 0.0
+		dof_blur_pixels = value
+		if was_enabled != (dof_blur_pixels > 0.0):
+			notify_property_list_changed()
+		emit_changed()
+
+## Distance at which airborne flakes stay sharp when particle depth of field is enabled.
+@export_range(0.1, 100.0, 0.1, "or_greater", "suffix:m") var dof_focus_distance_meters: float = 10.0:
+	set(value):
+		value = maxf(value, 0.1)
+		if dof_focus_distance_meters == value:
+			return
+		dof_focus_distance_meters = value
+		emit_changed()
+
 ## Draws airborne flakes after temporal antialiasing and camera depth of field on supported Forward+ builds.
 ## Defaults to ordinary transparency. The flake material keeps its own blur and opaque-depth rejection.
 @export var render_after_depth_of_field: bool = false:
@@ -132,6 +211,16 @@ extends Resource
 		if render_after_depth_of_field == value:
 			return
 		render_after_depth_of_field = value
+		emit_changed()
+
+@export_group("Surface Contacts")
+## Lifetime of a stuck flake at normal simulation speed. The rig's Snow Contact Enabled switch controls its emission.
+@export_range(0.01, 10.0, 0.01, "suffix:s") var surface_stick_duration: float = 1.5:
+	set(value):
+		value = clampf(value, 0.01, 10.0)
+		if surface_stick_duration == value:
+			return
+		surface_stick_duration = value
 		emit_changed()
 
 @export_group("Daytime Blizzard Visibility")
@@ -162,3 +251,8 @@ extends Resource
 			return
 		blizzard_near_feather_end_meters = value
 		emit_changed()
+
+
+func _validate_property(property: Dictionary) -> void:
+	if property.name == &"dof_focus_distance_meters" and dof_blur_pixels <= 0.0:
+		property.usage &= ~PROPERTY_USAGE_EDITOR

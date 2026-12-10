@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dppptq8qeiamp"]
 
 [ext_resource type="Material" uid="uid://cdxx6eqioi03l" path="res://materials/effects/post_processing.tres" id="1_material"]
+[ext_resource type="Script" path="res://scripts/effects/retro_post_process.gd" id="2_retro"]
 
 [node name="PostProcessing" type="Control" unique_id=1720471692]
 layout_mode = 3
@@ -23,3 +24,4 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+script = ExtResource("2_retro")

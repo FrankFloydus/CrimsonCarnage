@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
 
+#include "res://addons/dynamic_sky/precipitation/particle_draw_distance.gdshaderinc"
+
 #include "res://addons/dynamic_sky/precipitation/rain/rain_contact_water.gdshaderinc"
 
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -81,7 +83,7 @@ void fragment() {
 	}
 	float fleck_alpha = tint.a * scattered;
 	float mark_alpha = ring_alpha + contact_alpha * (1.0 - ring_alpha);
-	ALPHA = (fleck_alpha + mark_alpha * (1.0 - fleck_alpha)) * visibility;
+	ALPHA = (fleck_alpha + mark_alpha * (1.0 - fleck_alpha)) * visibility * weather_particle_distance_alpha(length(VERTEX));
 	vec2 screen_slope = vec2(dFdx(radius), dFdy(radius));
 	if (ALPHA < 0.002) { discard; }
 	vec3 receiver = receiver_position(SCREEN_UV, INV_PROJECTION_MATRIX);

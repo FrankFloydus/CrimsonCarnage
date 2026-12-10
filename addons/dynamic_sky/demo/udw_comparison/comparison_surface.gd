@@ -23,12 +23,13 @@ func clear_source_state() -> void:
 func apply_weather(
 	rain: float, snow: float, dust: float, delta: float, temperature: float = 0.0,
 	snow_coverage_limit: float = 1.0, surface_precipitation: Vector2 = USE_AIRBORNE_PRECIPITATION,
+	rain_dust_wash: float = 1.0,
 ) -> void:
 	_airborne_rain = clampf(rain * exposure, 0.0, 1.0)
 	if _use_source_state:
 		_update_source_uniform()
 	else:
-		super(rain, snow, dust, delta, temperature, snow_coverage_limit, surface_precipitation)
+		super(rain, snow, dust, delta, temperature, snow_coverage_limit, surface_precipitation, rain_dust_wash)
 
 
 func _update_source_uniform() -> void:

@@ -5,6 +5,7 @@ extends Node3D
 const DustPathCache = preload("res://addons/dynamic_sky/weather/sandstorm/dust_path_cache.gd")
 const CALM_PRESET_WIND := 2.20
 const STORM_PRESET_WIND := 19.31
+const DEFAULT_WIND_VELOCITY := 14.0
 
 ## Scales dust particle births independently of local and distance fog.
 @export_range(0.0, 1.0, 0.01) var density_scale: float = 1.0
@@ -32,6 +33,9 @@ func _ready() -> void:
 func apply_dust(
 	dust: float, wind: Vector2, camera: Camera3D, shelter: float, sun_elevation: float,
 	ambient_radiance: Color, nominal_wind_speed: float, collision_mask: int,
+	particle_alpha: float = 0.60, night_billow_opacity: float = 0.35,
+	particle_tint: Color = Color.WHITE, sprite_sizes: Vector2 = Vector2.ONE,
+	wind_velocity: float = DEFAULT_WIND_VELOCITY, velocity_randomization: float = 1.0, time_scale: float = 1.0,
 ) -> void:
 	var uncovered := 1.0 if _has_roof_mask else 1.0 - clampf(shelter, 0.0, 1.0)
 	var rate := clampf(inverse_lerp(0.30, 1.0, dust), 0.0, 1.0) * density_scale
@@ -57,16 +61,19 @@ func apply_dust(
 	var direction := Vector3(wind.x, 0.0, wind.y).normalized()
 	if direction == Vector3.ZERO:
 		direction = _velocity.normalized()
-	_velocity = direction * (14.0 * strength * strength)
-	_randomness = lerpf(0.95, 0.20, strength)
+	_velocity = direction * (wind_velocity * strength * strength)
+	_randomness = lerpf(0.95, 0.20, strength) * velocity_randomization
 	_origin = _camera_position + _forward * 0.5 - _velocity * 0.3
 	_collision_mask = next_mask
 	var daylight := smoothstep(-0.16, 0.32, sun_elevation)
 	var radiance := Vector3(ambient_radiance.r, ambient_radiance.g, ambient_radiance.b)
-	for particles in _layers:
+	for index in _layers.size():
+		var particles := _layers[index]
 		# Keep the culling bounds near the observer while trajectories remain in world coordinates.
 		particles.global_position = _camera_position
 		particles.amount_ratio = rate
+		if not is_equal_approx(particles.speed_scale, time_scale):
+			particles.speed_scale = time_scale
 		var motion := particles.process_material as ShaderMaterial
 		motion.set_shader_parameter(&"camera_position", _camera_position)
 		motion.set_shader_parameter(&"spawn_origin", _origin)
@@ -75,6 +82,10 @@ func apply_dust(
 		optics.set_shader_parameter(&"dust_radiance", radiance)
 		optics.set_shader_parameter(&"exposure", daylight)
 		optics.set_shader_parameter(&"shelter", 1.0 - uncovered)
+		optics.set_shader_parameter(&"dust_particle_alpha", particle_alpha)
+		optics.set_shader_parameter(&"night_billow_opacity", night_billow_opacity)
+		optics.set_shader_parameter(&"particle_tint", particle_tint)
+		optics.set_shader_parameter(&"draw_size_scale", sprite_sizes[index])
 	set_physics_process(true)
 
 

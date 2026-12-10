@@ -7,3 +7,4 @@
 resource_local_to_scene = true
 resource_name = "Cloud Settings"
 script = ExtResource("1_settings")
+randomize_starting_formation = true

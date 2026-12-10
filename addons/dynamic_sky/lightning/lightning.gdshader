@@ -3,6 +3,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform vec4 core_color : source_color = vec4(0.88, 0.94, 1.0, 1.0);
 uniform vec4 halo_color : source_color = vec4(0.42, 0.52, 1.0, 1.0);
+uniform vec3 effect_tint = vec3(1.0);
 uniform float leader_progress : hint_range(0.0, 1.06) = 0.0;
 uniform float brightness : hint_range(0.0, 5.0) = 0.0;
 uniform float cloud_base_local = 0.0;
@@ -36,6 +37,6 @@ void fragment() {
 	// The shader owns the small optical halo. Keep the HDR filament below wide bloom levels.
 	vec3 radiance = max(core_color.rgb, vec3(0.0)) * filament * 1.64
 		+ max(halo_color.rgb, vec3(0.0)) * aureole * 0.27;
-	ALBEDO = clamp(radiance, vec3(0.0), vec3(1.75));
+	ALBEDO = clamp(radiance * effect_tint, vec3(0.0), vec3(1.75));
 	ALPHA = clamp(exposure, 0.0, 1.0);
 }

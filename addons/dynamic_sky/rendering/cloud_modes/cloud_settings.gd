@@ -335,10 +335,16 @@ enum MotionSource {
 		override_wisps = value
 		emit_changed()
 
-## Texture mask for high wisps in clear weather. Empty uses the active Sky Material texture.
+## Volumetric or legacy rectangular wisp mask. A custom mask also applies to Dynamic 2D when the dome mask below is empty.
 @export var clear_wisp_texture: Texture2D = null:
 	set(value):
 		clear_wisp_texture = value
+		emit_changed()
+
+## Centered stereographic wisp opacity for Dynamic 2D. Place the zenith at the center and the horizon on the disk rim.
+@export var dynamic_2d_wisp_texture: Texture2D = null:
+	set(value):
+		dynamic_2d_wisp_texture = value
 		emit_changed()
 
 ## Opacity of faint high wisps in clear weather.
@@ -425,9 +431,10 @@ func startup_offsets(allow_random_seed: bool = true, run_seed: int = 0) -> Vecto
 	return offset
 
 
-## Combines wind travel and clock-driven advection into the repeating cloud offset.
-func cloud_offset_at(initial: Vector3, travel_offset: Vector2, clock_hours: float) -> Vector2:
-	return (Vector2(initial.x, initial.y) + travel_offset - clock_drift_per_hour * clock_hours).posmod(OFFSET_PERIOD)
+## Combines wind travel and clock-driven advection. Dynamic 2D can retain continuous signed travel.
+func cloud_offset_at(initial: Vector3, travel_offset: Vector2, clock_hours: float, wrap_offset: bool = true) -> Vector2:
+	var offset := Vector2(initial.x, initial.y) + travel_offset - clock_drift_per_hour * clock_hours
+	return offset.posmod(OFFSET_PERIOD) if wrap_offset else offset
 
 
 ## Resolves the current position through the looping three-dimensional formation texture.
@@ -485,6 +492,8 @@ func get_shader_parameters() -> Dictionary[StringName, Variant]:
 		})
 		if dynamic_2d_cloud_map != null:
 			values[&"dynamic_2d_cloud_map"] = dynamic_2d_cloud_map
+			values[&"dynamic_2d_density_gain"] = 1.0
+			values[&"dynamic_2d_packed_density"] = false
 	if override_static_shape:
 		values.merge({
 			&"static_cloud_yaw_degrees": static_cloud_yaw_degrees,
@@ -501,6 +510,8 @@ func get_shader_parameters() -> Dictionary[StringName, Variant]:
 		values[&"clear_wisp_amount"] = clear_wisp_amount
 		if clear_wisp_texture != null:
 			values[&"clear_wisp_texture"] = clear_wisp_texture
+		if dynamic_2d_wisp_texture != null or clear_wisp_texture != null:
+			values[&"dynamic_2d_wisp_texture"] = dynamic_2d_wisp_texture
 	if override_cloud_tints:
 		values[&"cloud_light"] = cloud_light
 		values[&"cloud_shadow"] = cloud_shadow
