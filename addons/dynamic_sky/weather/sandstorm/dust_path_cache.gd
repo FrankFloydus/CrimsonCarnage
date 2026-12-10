@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Samples finite dust paths for the two GPU emitters through a shared texture.
 
@@ -5,6 +6,7 @@ const PATH_COUNT := 512
 const PATHS_PER_SECOND := 1000.0
 const SPAWN_RADIUS := 20.0
 const MAX_LIFETIME := 2.0
+const MAX_SPEED_SCALE := 2.0
 const SPAWN_HEIGHT := 6.0
 const CEILING_DISTANCE := 80.0
 
@@ -46,8 +48,9 @@ func update(
 	for index in requests:
 		var start := _spawn_position(origin, forward)
 		var velocity := _specific_velocity(general_velocity, randomness)
-		var end := start + velocity * MAX_LIFETIME
-		var lifetime := MAX_LIFETIME
+		# Leave enough checked distance for a gust throughout the existing GPU lifetime.
+		var lifetime := MAX_LIFETIME * MAX_SPEED_SCALE
+		var end := start + velocity * lifetime
 		var valid := true
 		if collision_mask != 0 and space != null and velocity.length_squared() > 0.000001:
 			_query.from = start - velocity.normalized() * CEILING_DISTANCE

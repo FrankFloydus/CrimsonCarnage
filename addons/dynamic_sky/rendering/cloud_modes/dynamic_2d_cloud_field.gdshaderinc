@@ -8,6 +8,11 @@ uniform vec2 dynamic_2d_pattern_phase = vec2(0.12, 0.756);
 uniform float dynamic_2d_opacity : hint_range(0.0, 1.0, 0.01) = 1.0;
 uniform float dynamic_2d_upper_separation_km : hint_range(0.1, 6.0, 0.05) = 1.6;
 uniform float dynamic_2d_upper_opacity : hint_range(0.0, 1.0, 0.01) = 0.24;
+uniform float dynamic_2d_lower_edge_softness : hint_range(0.05, 4.0, 0.05) = 1.0;
+uniform float dynamic_2d_upper_edge_softness : hint_range(0.05, 4.0, 0.05) = 1.0;
+uniform float dynamic_2d_horizon_softness : hint_range(0.05, 3.0, 0.05) = 1.0;
+uniform float dynamic_2d_horizon_density : hint_range(0.0, 2.0, 0.01) = 1.0;
+uniform float dynamic_2d_zenith_density : hint_range(0.0, 2.0, 0.01) = 1.0;
 group_uniforms;
 
 const float DYNAMIC_CLOUD_TILE_KM = 32.0;
@@ -40,7 +45,8 @@ float dynamic_2d_cloud_density(vec2 coordinates) {
 
 float dynamic_2d_cloud_thickness(float mass, float coverage, bool upper_sheet) {
 	float threshold = mix(0.80, 0.18, pow(clamp(coverage, 0.0, 1.0), 0.81));
-	float density = smoothstep(threshold - 0.048, threshold + 0.135, mass);
+	float softness = max(upper_sheet ? dynamic_2d_upper_edge_softness : dynamic_2d_lower_edge_softness, 0.05);
+	float density = smoothstep(threshold - 0.048 * softness, threshold + 0.135 * softness, mass);
 	if (!upper_sheet) {
 		float overcast_fill = smoothstep(0.82, 1.0, coverage);
 		density = mix(density, 0.85 + 0.15 * density, overcast_fill);

@@ -13,13 +13,14 @@ const CLOUD_FIELD_PARAMETERS: Array[StringName] = [
 	&"cloud_extinction", &"low_cloud_scale", &"cloud_formation_texture_scale",
 	&"cloud_formation_phase", &"cloud_formation_z_shift", &"cloud_erosion_scale",
 	&"cloud_erosion_intensity", &"cloud_macro_variation", &"cloud_macro_scale",
+	&"cloud_clear_base_variation", &"cloud_overcast_base_variation",
 	&"radial_cloud_cell_count", &"radial_cloud_cells", &"radial_cloud_cell_values",
 ]
 const WEATHER_CHANNELS: Array[StringName] = [
 	&"rain", &"snow", &"dust", &"fog_density", &"fog_amount", &"lightning_rate", &"sheet_lightning_rate",
 ]
 
-## Sole authoring resource for cloud-height, water-surface, and nighttime weather exposure.
+## Sole authoring resource for cloud-height, water-surface, and camera exposure.
 @export var settings: DynamicSkyExposureSettings
 
 var _runtime_seconds: float = 0.0
@@ -29,6 +30,7 @@ var _exposure_camera_template: CameraAttributesPractical
 var _exposure_camera_attributes: CameraAttributesPractical
 var _night_storm_camera: bool = false
 var _flash_hold_remaining: float = 0.0
+var _bias_environment: Environment
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func _process(delta: float) -> void:
 
 func _exit_tree() -> void:
 	_clear_camera_exposure()
+	clear_exposure_bias()
 
 
 ## Nighttime weight in heavy rain. Daylight and regular rain retain their lighting.
@@ -53,8 +56,18 @@ func get_night_storm_weight(rain: float, sun_height: float) -> float:
 	return smoothstep(0.75, 0.95, rain) * (1.0 - smoothstep(-0.20, -0.05, sun_height))
 
 
-## Updates the optional local camera exposure. Authored camera and world attributes take precedence.
-func update_camera_exposure(camera: Camera3D, dust: float, sun_height: float, storm_weight: float, delta: float) -> void:
+## Applies fixed weather bias and the optional nighttime adaptation. Authored camera attributes retain their metering.
+func update_camera_exposure(
+	camera: Camera3D, dust: float, sun_height: float, storm_weight: float, delta: float,
+	cloud_coverage: float = 0.0, fog_amount: float = 0.0,
+) -> void:
+	var environment: Environment
+	if is_instance_valid(camera) and camera.is_inside_tree():
+		environment = camera.environment
+		if environment == null:
+			var world := camera.get_world_3d()
+			environment = world.environment if world.environment != null else world.fallback_environment
+	update_exposure_bias(environment, dust, sun_height, cloud_coverage, fog_amount)
 	var template := settings.dust_night_exposure if _enabled() else null
 	var weight := smoothstep(0.40, 0.92, dust) * (1.0 - smoothstep(-0.26, -0.06, sun_height))
 	var storm := false
@@ -103,6 +116,36 @@ func update_camera_exposure(camera: Camera3D, dust: float, sun_height: float, st
 			_exposure_camera_attributes.set(BRIGHT_SCENE_SPEED, speed)
 	if camera.attributes == null:
 		camera.attributes = _exposure_camera_attributes
+
+
+## Applies the fixed exposure offset in the tonemapper after any camera auto exposure.
+func update_exposure_bias(
+	environment: Environment, dust: float, sun_elevation: float, cloud_coverage: float, fog_amount: float,
+) -> void:
+	var bias := settings.get_exposure_bias(sun_elevation, cloud_coverage, fog_amount, dust) if _enabled() else 0.0
+	if environment == null or is_zero_approx(bias):
+		clear_exposure_bias()
+		return
+	if _bias_environment != environment:
+		clear_exposure_bias()
+		_bias_environment = environment
+	_set_tonemap_exposure(environment, environment.tonemap_exposure * pow(2.0, bias))
+
+
+## Restores the most recent authored tonemap values when the observer or preview goes away.
+func clear_exposure_bias() -> void:
+	if _bias_environment == null:
+		return
+	_set_tonemap_exposure(_bias_environment, _bias_environment.tonemap_exposure)
+	_bias_environment = null
+
+
+func _set_tonemap_exposure(environment: Environment, multiplier: float) -> void:
+	var white := environment.tonemap_agx_white if environment.tonemap_mode == Environment.TONE_MAPPER_AGX else environment.tonemap_white
+	# Override the renderer without modifying the authorable Environment or camera resource.
+	RenderingServer.environment_set_tonemap(
+		environment.get_rid(), environment.tonemap_mode as RenderingServer.EnvironmentToneMapper, multiplier, white,
+	)
 
 
 ## Updates the dust-only path for standalone exposure callers.

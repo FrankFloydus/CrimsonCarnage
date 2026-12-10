@@ -1,0 +1,419 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/weapon_animation_tweaker/fps_authoring/authoring_timeline.gd" id="1_panel"]
+[ext_resource type="Script" path="res://addons/weapon_animation_tweaker/fps_authoring/pose_key_ruler.gd" id="2_ruler"]
+[ext_resource type="Script" path="res://addons/weapon_animation_tweaker/track_timeline.gd" id="5_tracks"]
+[ext_resource type="Script" path="res://addons/weapon_animation_tweaker/track_timeline_canvas.gd" id="6_track_canvas"]
+
+[sub_resource type="ButtonGroup" id="ButtonGroup_TimelineView"]
+allow_unpress = false
+
+[node name="AuthoringTimeline" type="VBoxContainer"]
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+script = ExtResource("1_panel")
+
+[node name="PlaybackTools" type="HFlowContainer" parent="."]
+layout_mode = 2
+theme_override_constants/h_separation = 6
+
+[node name="PlaybackMode" type="OptionButton" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AuthoringOptionButton"
+tooltip_text = "Play once, loop the entire clip, or loop between In and Out."
+accessibility_name = "Playback mode"
+fit_to_longest_item = false
+
+[node name="Region" type="HBoxContainer" parent="PlaybackTools"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="In" type="Label" parent="PlaybackTools/Region"]
+layout_mode = 2
+text = "In"
+
+[node name="LoopStart" type="SpinBox" parent="PlaybackTools/Region"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 0)
+layout_mode = 2
+max_value = 1.0
+step = 1.0
+suffix = "f"
+accessibility_name = "Playback in frame"
+
+[node name="SetLoopStart" type="Button" parent="PlaybackTools/Region"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Set In"
+tooltip_text = "Set the start of the playback range to the playhead."
+
+[node name="Out" type="Label" parent="PlaybackTools/Region"]
+layout_mode = 2
+text = "Out"
+
+[node name="LoopEnd" type="SpinBox" parent="PlaybackTools/Region"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(78, 0)
+layout_mode = 2
+max_value = 1.0
+step = 1.0
+suffix = "f"
+accessibility_name = "Playback out frame"
+
+[node name="SetLoopEnd" type="Button" parent="PlaybackTools/Region"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Set Out"
+tooltip_text = "Set the end of the playback range to the playhead."
+
+[node name="ZoomOut" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Zoom −"
+tooltip_text = "Zoom out around the playhead. Use the mouse wheel over the timeline to zoom around the pointer."
+
+[node name="ZoomIn" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Zoom +"
+tooltip_text = "Zoom in around the playhead. Use Shift-wheel or middle-drag to pan."
+
+[node name="FitTimeline" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Fit"
+tooltip_text = "Fit the entire clip and reset curve value zoom."
+
+[node name="PreviousKey" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Previous Key"
+tooltip_text = "Go to the previous pose key (Left arrow)."
+
+[node name="NextKey" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Next Key"
+tooltip_text = "Go to the next pose key (Right arrow)."
+
+[node name="ShowTimeline" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AuthoringToolButton"
+toggle_mode = true
+button_pressed = true
+button_group = SubResource("ButtonGroup_TimelineView")
+text = "Timeline"
+tooltip_text = "Show clip markers, notify lanes, and float curves."
+
+[node name="ShowCurves" type="Button" parent="PlaybackTools"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"AuthoringToolButton"
+toggle_mode = true
+button_group = SubResource("ButtonGroup_TimelineView")
+text = "Curves"
+tooltip_text = "Show float curve graphs and tangents without event lanes."
+
+[node name="TrackToolbar" type="HFlowContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+
+[node name="AddTrack" type="MenuButton" parent="TrackToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Track"
+tooltip_text = "Add a notify track, a float curve, or a saved curve preset."
+accessibility_name = "Add animation track"
+
+[node name="AddClipMarker" type="Button" parent="TrackToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Marker"
+tooltip_text = "Add a named Tweaker marker at the current playhead (M)."
+accessibility_name = "Add clip marker at the playhead"
+
+[node name="AddCurve" type="Button" parent="TrackToolbar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"AuthoringToolButton"
+text = "+ Curve"
+tooltip_text = "Add a float curve to the selected animation."
+
+[node name="CurveKeyMode" type="MenuButton" parent="TrackToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Key Mode"
+tooltip_text = "Set interpolation for the selected curve keys."
+accessibility_name = "Selected curve key mode"
+
+[node name="CurveMoveAxis" type="OptionButton" parent="TrackToolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+tooltip_text = "Restrict movement of curve keys to time or value."
+accessibility_name = "Curve movement axis"
+
+[node name="BlendNeighbor" type="HBoxContainer" parent="TrackToolbar"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="TrackToolbar/BlendNeighbor"]
+layout_mode = 2
+text = "Blend Neighbor"
+theme_type_variation = &"TweakerMuted"
+
+[node name="CurveBlend" type="HSlider" parent="TrackToolbar/BlendNeighbor"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(124, 0)
+layout_mode = 2
+size_flags_vertical = 4
+min_value = -1.0
+max_value = 1.0
+step = 0.01
+value = 0.0
+editable = false
+scrollable = false
+tick_count = 9
+ticks_on_borders = true
+tooltip_text = "Blend selected key values toward their preceding neighbor on the left or following neighbor on the right."
+accessibility_name = "Blend Neighbor amount"
+
+[node name="CurveBlendValue" type="Label" parent="TrackToolbar/BlendNeighbor"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(34, 0)
+text = "0.00"
+horizontal_alignment = 2
+theme_type_variation = &"TweakerTimeReadout"
+
+[node name="Lanes" type="HSplitContainer" parent="."]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="RulerColumn" type="VBoxContainer" parent="Lanes"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 4.0
+theme_override_constants/separation = 0
+
+[node name="Ruler" type="Range" parent="Lanes/RulerColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 2
+clip_contents = true
+theme_type_variation = &"AuthoringTimeline"
+tooltip_text = "Scrub without clearing selection. Drag diamonds to retime. B box-selects, Shift+D duplicates, Ctrl+C copies, and Ctrl+V pastes at the playhead."
+accessibility_name = "Animation playback time and pose keys"
+step = 0.0
+script = ExtResource("2_ruler")
+
+[node name="TrackTimeline" type="VBoxContainer" parent="Lanes/RulerColumn"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+script = ExtResource("5_tracks")
+
+[node name="TrackScroll" type="ScrollContainer" parent="Lanes/RulerColumn/TrackTimeline"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="TrackCanvas" type="Control" parent="Lanes/RulerColumn/TrackTimeline/TrackScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"AuthoringTimeline"
+focus_mode = 2
+clip_contents = true
+accessibility_name = "Animation track timeline"
+script = ExtResource("6_track_canvas")
+
+[node name="TrackContextMenu" type="PopupMenu" parent="Lanes/RulerColumn/TrackTimeline"]
+unique_name_in_owner = true
+
+[node name="TrackDetails" type="FoldableContainer" parent="Lanes"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(250, 0)
+layout_mode = 2
+size_flags_vertical = 3
+title = "Track Details"
+
+[node name="Scroll" type="ScrollContainer" parent="Lanes/TrackDetails"]
+layout_mode = 2
+size_flags_vertical = 3
+follow_focus = true
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 1
+
+[node name="Inset" type="MarginContainer" parent="Lanes/TrackDetails/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 9
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 9
+
+[node name="TrackDetailsEmpty" type="Label" parent="Lanes/TrackDetails/Scroll/Inset"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Select a marker, notify, or curve to edit its properties."
+autowrap_mode = 3
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackEditFields" type="VBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TrackSelectionType" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"TweakerSubheading"
+
+[node name="TrackNameRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackNameRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Name"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackItemName" type="LineEdit" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackNameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "Track or notify name"
+
+[node name="TrackColorRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackColorRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Color"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackItemColor" type="ColorPickerButton" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackColorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+edit_alpha = false
+accessibility_name = "Track item color"
+
+[node name="TrackTimeRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="TrackTimeLabel" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackTimeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Time"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackItemTime" type="SpinBox" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackTimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+step = 1.0
+suffix = "f"
+accessibility_name = "Track item frame"
+
+[node name="TrackEndRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackEndRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "End"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackItemEnd" type="SpinBox" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackEndRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+step = 1.0
+suffix = "f"
+accessibility_name = "Notify state end frame"
+
+[node name="TrackValueRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackValueRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Value"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackItemValue" type="SpinBox" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackValueRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -1.0
+max_value = 1.0
+allow_greater = true
+allow_lesser = true
+step = 0.001
+accessibility_name = "Float curve key value"
+
+[node name="TrackInterpolationRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackInterpolationRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Interpolation"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackInterpolation" type="OptionButton" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackInterpolationRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+accessibility_name = "Float curve key interpolation"
+
+[node name="TrackWeightedRow" type="HBoxContainer" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Label" type="Label" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackWeightedRow"]
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+text = "Tangents"
+theme_type_variation = &"TweakerMuted"
+
+[node name="TrackWeighted" type="CheckBox" parent="Lanes/TrackDetails/Scroll/Inset/TrackEditFields/TrackWeightedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Weighted"
+tooltip_text = "Let tangent handle length control the influence on the curve."
+accessibility_name = "Weighted curve tangents"

@@ -69,16 +69,19 @@ func restore_base() -> void:
 
 
 ## Applies layers after the controller computes its final outputs. Resources must be rig-local.
+## Preset modifiers blend against the same base before the explicitly ordered layers run.
 ## The saved DynamicSky scene already gives its Environment and ShaderMaterial local ownership.
 func apply_outputs(
 	hour: float, sky_material: ShaderMaterial, environment: Environment,
-	sun: DirectionalLight3D, moon: DirectionalLight3D,
+	sun: DirectionalLight3D, moon: DirectionalLight3D, weather_weights: Dictionary[DynamicSkyModifier, float] = {},
 ) -> void:
 	restore_base()
 	_sync_layers()
 	if not enabled or (Engine.is_editor_hint() and not preview_in_editor):
 		return
 	var targets: Array[Object] = [sky_material, environment, sun, moon]
+	if not weather_weights.is_empty():
+		_apply_weather_modifiers(hour, targets, weather_weights)
 	for modifier in layers:
 		if modifier == null or not modifier.enabled:
 			continue
@@ -89,15 +92,13 @@ func apply_outputs(
 		if weight <= 0.0:
 			continue
 		for adjustment in modifier.properties:
-			if adjustment == null:
-				continue
-			if adjustment.target < 0 or adjustment.target >= targets.size():
-				_warn_adjustment(adjustment)
-				continue
-			var target := targets[adjustment.target]
-			if not is_instance_valid(target):
-				continue
-			_apply_property(adjustment, weight, target)
+			var field := _read_field(adjustment, targets)
+			if not field.is_empty():
+				var output: Variant = adjustment.blend(field.base, weight)
+				if _is_finite_value(output):
+					_write_field(field, output)
+				else:
+					_warn_adjustment(adjustment)
 
 
 ## Advances runtime manual fades at a constant alpha rate. The node calls this automatically.
@@ -224,23 +225,65 @@ func _can_control_manual(modifier: DynamicSkyModifier) -> bool:
 	return true
 
 
-func _apply_property(adjustment: DynamicSkyModifierProperty, weight: float, target: Object) -> void:
+func _apply_weather_modifiers(
+	hour: float, targets: Array[Object], weights: Dictionary[DynamicSkyModifier, float],
+) -> void:
+	var mixed: Dictionary[String, Dictionary]
+	for modifier in weights:
+		if modifier == null or not modifier.enabled:
+			continue
+		var raw := modifier.sample_clock(hour) if modifier.weight_mode == DynamicSkyModifier.WeightMode.CLOCK_WINDOW else modifier.weight
+		var weight := weights[modifier] * modifier.ease_weight(raw)
+		if weight <= 0.0 or not is_finite(weight):
+			continue
+		var preset_fields: Dictionary[String, Dictionary]
+		for adjustment in modifier.properties:
+			var field := _read_field(adjustment, targets)
+			if field.is_empty():
+				continue
+			var output: Variant = adjustment.blend(field.base, 1.0)
+			if not _is_finite_value(output):
+				_warn_adjustment(adjustment)
+				continue
+			# A preset's last adjustment to a field defines its target for the weather blend.
+			field.delta = (output - field.base) * weight
+			preset_fields[field.key] = field
+		for key in preset_fields:
+			if mixed.has(key):
+				mixed[key].delta += preset_fields[key].delta
+			else:
+				mixed[key] = preset_fields[key]
+	for field in mixed.values():
+		var output: Variant = field.base + field.delta
+		if _is_finite_value(output):
+			_write_field(field, output)
+
+
+func _read_field(adjustment: DynamicSkyModifierProperty, targets: Array[Object]) -> Dictionary:
+	if adjustment == null:
+		return {}
+	if adjustment.target < 0 or adjustment.target >= targets.size():
+		_warn_adjustment(adjustment)
+		return {}
+	var target := targets[adjustment.target]
+	if not is_instance_valid(target):
+		return {}
 	if not adjustment.get_supported_properties().has(String(adjustment.property_name)):
 		_warn_adjustment(adjustment)
-		return
+		return {}
 	var is_shader := adjustment.target == DynamicSkyModifierProperty.Target.SKY_SHADER
 	var current: Variant
 	var original: Variant
 	if is_shader:
 		var material := target as ShaderMaterial
 		if material.shader == null:
-			return
+			return {}
 		original = material.get_shader_parameter(adjustment.property_name)
 		current = original
 		var declared := material.shader.get_shader_uniform_list()
 		if not declared.is_empty() and not _has_compatible_property(declared, adjustment):
 			_warn_adjustment(adjustment)
-			return
+			return {}
 		if current == null:
 			current = RenderingServer.shader_get_parameter_default(material.shader.get_rid(), adjustment.property_name)
 		if current is Vector3 and adjustment.value_type == DynamicSkyModifierProperty.ValueType.COLOR:
@@ -248,28 +291,32 @@ func _apply_property(adjustment: DynamicSkyModifierProperty, weight: float, targ
 	else:
 		if not _has_compatible_property(target.get_property_list(), adjustment):
 			_warn_adjustment(adjustment)
-			return
+			return {}
 		current = target.get(adjustment.property_name)
 		original = current
 	var scalar := adjustment.value_type == DynamicSkyModifierProperty.ValueType.FLOAT
 	if (scalar and not (current is float or current is int)) or (not scalar and not current is Color):
 		_warn_adjustment(adjustment)
-		return
-	var result: Variant = adjustment.blend(current, weight)
-	if (scalar and not is_finite(float(result))) or (not scalar and not _is_finite_color(result)):
-		_warn_adjustment(adjustment)
-		return
-	var key := "%s/%s" % [target.get_instance_id(), adjustment.property_name]
+		return {}
+	return {
+		"key": "%s/%s" % [target.get_instance_id(), adjustment.property_name], "target": target,
+		"name": adjustment.property_name, "shader": is_shader, "base": current, "original": original,
+	}
+
+
+func _write_field(field: Dictionary, value: Variant) -> void:
+	var key: String = field.key
+	var target: Object = field.target
 	if not _captured_fields.has(key):
-		var field := {"target": weakref(target), "name": adjustment.property_name, "shader": is_shader, "value": original}
-		if is_shader:
-			field.shader_ref = weakref((target as ShaderMaterial).shader)
-		_base_fields.append(field)
+		var captured := {"target": weakref(target), "name": field.name, "shader": field.shader, "value": field.original}
+		if field.shader:
+			captured.shader_ref = weakref((target as ShaderMaterial).shader)
+		_base_fields.append(captured)
 		_captured_fields[key] = true
-	if is_shader:
-		(target as ShaderMaterial).set_shader_parameter(adjustment.property_name, result)
+	if field.shader:
+		(target as ShaderMaterial).set_shader_parameter(field.name, value)
 	else:
-		target.set(adjustment.property_name, result)
+		target.set(field.name, value)
 
 
 func _has_compatible_property(property_list: Array, adjustment: DynamicSkyModifierProperty) -> bool:
@@ -282,8 +329,10 @@ func _has_compatible_property(property_list: Array, adjustment: DynamicSkyModifi
 	return false
 
 
-func _is_finite_color(color: Color) -> bool:
-	return is_finite(color.r) and is_finite(color.g) and is_finite(color.b) and is_finite(color.a)
+func _is_finite_value(value: Variant) -> bool:
+	if value is Color:
+		return is_finite(value.r) and is_finite(value.g) and is_finite(value.b) and is_finite(value.a)
+	return is_finite(float(value))
 
 
 func _warn_adjustment(adjustment: DynamicSkyModifierProperty) -> void:

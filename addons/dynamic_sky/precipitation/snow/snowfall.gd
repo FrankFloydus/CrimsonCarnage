@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Coordinates source-style cached trajectories, sprite attributes, and impact effects.
 
@@ -16,6 +17,8 @@ const RENDER_AFTER_DOF_METHOD := &"instance_geometry_set_render_after_dof"
 			settings.changed.connect(refresh_settings)
 		if is_node_ready():
 			refresh_settings()
+
+var editor_preview: bool = false
 
 var _intensity := 0.0
 var _wind := Vector2.ZERO
@@ -42,6 +45,9 @@ var _render_after_dof_applied := false
 
 
 func _ready() -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		set_physics_process(false)
+		return
 	if settings != null and not settings.changed.is_connected(refresh_settings):
 		settings.changed.connect(refresh_settings)
 	refresh_settings()
@@ -49,7 +55,7 @@ func _ready() -> void:
 
 ## Applies authored emitter values and rebuilds the trajectory texture only when its layout changes.
 func refresh_settings() -> void:
-	if _particles == null:
+	if _particles == null or (Engine.is_editor_hint() and not editor_preview):
 		return
 	_apply_render_after_dof()
 	if settings == null:

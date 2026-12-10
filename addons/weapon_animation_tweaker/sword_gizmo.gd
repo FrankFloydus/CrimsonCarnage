@@ -1,6 +1,6 @@
 @tool
 extends Control
-## Shows move and rotate handles for a sword in the isolated preview viewport.
+## Projects move and rotate handles for the selected preview node.
 
 signal drag_started
 signal drag_ended
@@ -14,11 +14,27 @@ const RING_SEGMENTS := 64
 const AXIS_THEME_COLORS: Array[StringName] = [&"axis_x_color", &"axis_y_color", &"axis_z_color"]
 const AXIS_COLORS: Array[Color] = [Color(0.96, 0.30, 0.33), Color(0.54, 0.86, 0.32), Color(0.35, 0.64, 1.0)]
 
+## The axes used to draw the gizmo and interpret its drags.
+enum CoordinateSpace {
+	## Move in socket space and rotate in the selected object's space.
+	SOCKET,
+	## Follow the selected object's orientation for both tools.
+	LOCAL,
+	## Use the fixed world X, Y, and Z directions for both tools.
+	WORLD,
+}
+
+## Keep a sword grip reachable at the edge of its first-person preview. Disable in
+## the pose viewport so the gizmo stays on the control and disappears out of frame.
+@export var pin_offscreen_pivot := true
+
 var _camera: Camera3D
 var _socket: Node3D
 var _sword: Node3D
 var _mode := MOVE
+var _coordinate_space := CoordinateSpace.SOCKET
 var _handles: Array[PackedVector2Array] = []
+var _ring_front: Array[PackedByteArray] = []
 var _world_axes: Array[Vector3] = []
 var _pivot := Vector3.ZERO
 var _screen_shift := Vector2.ZERO
@@ -34,7 +50,7 @@ var _drag_size := Vector2.ZERO
 var _drag_camera := Transform3D.IDENTITY
 var _drag_clip_inverse := Projection()
 var _drag_pivot := Vector3.ZERO
-var _drag_axes: Array[Vector3] = []
+var _drag_basis := Basis.IDENTITY
 var _drag_reference := 0.0
 var _drag_last_angle := 0.0
 var _drag_angle := 0.0
@@ -63,6 +79,20 @@ func set_mode(index: int) -> void:
 	_hovered = -1
 	_update_processing()
 	queue_redraw()
+
+
+## Choose the coordinate axes for the gizmo.
+func set_coordinate_space(space: CoordinateSpace) -> void:
+	if _coordinate_space == space:
+		return
+	_finish_drag()
+	_coordinate_space = space
+	_clear_hover()
+
+
+## Return the axes captured at drag start so transforms match the visible handles.
+func get_drag_basis() -> Basis:
+	return _drag_basis
 
 
 func _ready() -> void:
@@ -100,33 +130,66 @@ func _clear_hover() -> void:
 
 func _draw() -> void:
 	_project_handles()
+	if _mode == ROTATE:
+		for front in [false, true]:
+			for axis in _handles.size():
+				_draw_ring(axis, front)
+		return
 	for axis in _handles.size():
 		var path := _handles[axis]
 		if path.size() < 2:
 			continue
-		var color := AXIS_COLORS[axis]
-		if has_theme_color(AXIS_THEME_COLORS[axis], &"Editor"):
-			color = get_theme_color(AXIS_THEME_COLORS[axis], &"Editor")
-		var selected := axis == _drag_axis or axis == _hovered
-		if selected:
-			color = color.lightened(0.30)
-		var width := (3.2 if selected else 2.3) * _ui_scale
-		draw_polyline(path, Color(0.0, 0.0, 0.0, 0.8), width + 2.0 * _ui_scale, true)
-		draw_polyline(path, color, width, true)
-		if _mode == MOVE:
-			var tip := path[1]
-			var direction := (tip - path[0]).normalized()
-			var base := tip - direction * (9.0 * _ui_scale)
-			var side := direction.orthogonal() * (4.5 * _ui_scale)
-			var arrow := PackedVector2Array([tip, base + side, base - side])
-			draw_colored_polygon(arrow, color)
-			arrow.append(tip)
-			draw_polyline(arrow, Color(0.0, 0.0, 0.0, 0.8), _ui_scale, true)
+		var color := _axis_color(axis)
+		_draw_stroke(path, color, _axis_width(axis))
+		var tip := path[1]
+		var direction := (tip - path[0]).normalized()
+		var base := tip - direction * (9.0 * _ui_scale)
+		var side := direction.orthogonal() * (4.5 * _ui_scale)
+		var arrow := PackedVector2Array([tip, base + side, base - side])
+		draw_colored_polygon(arrow, color)
+		arrow.append(tip)
+		draw_polyline(arrow, Color(0.0, 0.0, 0.0, 0.8), _ui_scale, true)
+
+
+func _draw_ring(axis: int, front: bool) -> void:
+	var path := _handles[axis]
+	var facing := _ring_front[axis]
+	var color := _axis_color(axis)
+	color.a *= 1.0 if front else 0.36
+	var width := _axis_width(axis) * (1.0 if front else 0.72)
+	var arc := PackedVector2Array()
+	for segment in facing.size():
+		if bool(facing[segment]) == front:
+			if arc.is_empty():
+				arc.append(path[segment])
+			arc.append(path[segment + 1])
+		elif not arc.is_empty():
+			_draw_stroke(arc, color, width)
+			arc.clear()
+	if not arc.is_empty():
+		_draw_stroke(arc, color, width)
+
+
+func _axis_color(axis: int) -> Color:
+	var color := get_theme_color(AXIS_THEME_COLORS[axis], &"Editor") \
+			if has_theme_color(AXIS_THEME_COLORS[axis], &"Editor") else AXIS_COLORS[axis]
+	return color.lightened(0.30) if axis == _drag_axis or axis == _hovered else color
+
+
+func _axis_width(axis: int) -> float:
+	return (3.2 if axis == _drag_axis or axis == _hovered else 2.3) * _ui_scale
+
+
+func _draw_stroke(path: PackedVector2Array, color: Color, width: float) -> void:
+	draw_polyline(path, Color(0.0, 0.0, 0.0, 0.8 * color.a), width + 2.0 * _ui_scale, true)
+	draw_polyline(path, color, width, true)
 
 
 func _project_handles() -> void:
 	_handles.clear()
+	_ring_front.clear()
 	_world_axes.clear()
+	_screen_shift = Vector2.ZERO
 	if _mode == HIDE or not is_instance_valid(_camera) or not is_instance_valid(_socket) \
 			or not is_instance_valid(_sword) or not _camera.is_inside_tree() or not _sword.is_visible_in_tree():
 		return
@@ -144,21 +207,22 @@ func _project_handles() -> void:
 		return
 	var overlay_scale := size / viewport_size
 	var offset := _camera.project_position(center + Vector2(pixels / overlay_scale.x, 0.0), depth)
-	var projected_radius := offset.distance_to(_pivot)
+	var projected_radius := offset.distance_to(_camera.project_position(center, depth))
 	# Keep the complete ring and all arrows in front of the near plane.
 	_radius = minf(projected_radius, 0.45 * minf(depth - _camera.near, _camera.far - depth))
 	if not is_finite(_radius) or _radius <= 0.0:
 		return
 	center *= overlay_scale
-	# The first-person grip can be outside the picture while its blade is visible.
-	# Shift the handles as a group, then remove that shift when solving the drag.
-	var margin := Vector2.ONE * minf(pixels * 1.35, minf(size.x, size.y) * 0.44)
-	_screen_shift = center.clamp(margin, size - margin) - center
+	if pin_offscreen_pivot:
+		var margin := Vector2.ONE * minf(pixels * 1.35, minf(size.x, size.y) * 0.44)
+		_screen_shift = center.clamp(margin, size - margin) - center
+	elif not Rect2(Vector2.ZERO, size).has_point(center):
+		return
 	var screen_center := center + _screen_shift
-	var basis := _socket.global_basis
-	if _mode == ROTATE:
-		# A local rotation uses the selected node's axes, including its current pose.
-		# Move still uses the socket basis, whose scale maps offsets to world units.
+	var basis := Basis.IDENTITY
+	if _coordinate_space == CoordinateSpace.SOCKET and _mode == MOVE:
+		basis = _socket.global_basis
+	elif _coordinate_space != CoordinateSpace.WORLD:
 		var world_pose := _sword.global_basis
 		if not world_pose.is_finite() or absf(world_pose.determinant()) < 1.0e-12:
 			return
@@ -166,6 +230,8 @@ func _project_handles() -> void:
 	_world_axes = [basis.x, basis.y, basis.z]
 	if _world_axes.any(func(axis: Vector3) -> bool: return not axis.is_finite() or axis.length_squared() < 1.0e-12):
 		return
+	var toward_camera := camera_transform.basis.z if _camera.projection == Camera3D.PROJECTION_ORTHOGONAL \
+			else (camera_transform.origin - _pivot).normalized()
 	for axis in 3:
 		var path := PackedVector2Array()
 		if _mode == MOVE:
@@ -177,10 +243,16 @@ func _project_handles() -> void:
 		else:
 			var first := _world_axes[(axis + 1) % 3].normalized()
 			var second := _world_axes[(axis + 2) % 3].normalized()
+			var facing := PackedByteArray()
 			for index in RING_SEGMENTS + 1:
 				var angle := TAU * index / RING_SEGMENTS
 				var world_point := _pivot + (first * cos(angle) + second * sin(angle)) * _radius
 				path.append(_camera.unproject_position(world_point) * overlay_scale + _screen_shift)
+				if index > 0:
+					var midpoint := angle - PI / RING_SEGMENTS
+					var direction := first * cos(midpoint) + second * sin(midpoint)
+					facing.append(int(toward_camera.dot(direction) >= -0.001))
+			_ring_front.append(facing)
 		_handles.append(path)
 
 
@@ -189,7 +261,7 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			if event.alt_pressed:
+			if event.alt_pressed or event.shift_pressed or event.is_command_or_control_pressed():
 				return
 			_project_handles()
 			var hit := _hit_handle(event.position)
@@ -207,6 +279,7 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				_finish_drag()
 		else:
+			_project_handles()
 			_hovered = _hit_handle(event.position).x
 			mouse_default_cursor_shape = CURSOR_POINTING_HAND if _hovered >= 0 else CURSOR_ARROW
 			queue_redraw()
@@ -215,6 +288,7 @@ func _gui_input(event: InputEvent) -> void:
 func _hit_handle(mouse: Vector2) -> Vector2i:
 	var hit := Vector2i(-1, -1)
 	var nearest := pow(8.0 * _ui_scale, 2.0)
+	var hit_front := false
 	for axis in _handles.size():
 		var path := _handles[axis]
 		for segment in path.size() - 1:
@@ -222,9 +296,11 @@ func _hit_handle(mouse: Vector2) -> Vector2i:
 				continue
 			var point := Geometry2D.get_closest_point_to_segment(mouse, path[segment], path[segment + 1])
 			var distance := point.distance_squared_to(mouse)
-			if distance < nearest:
+			var front := _mode == MOVE or bool(_ring_front[axis][segment])
+			if distance < nearest or (hit.x >= 0 and front and not hit_front and is_equal_approx(distance, nearest)):
 				nearest = distance
 				hit = Vector2i(axis, segment)
+				hit_front = front
 	return hit
 
 
@@ -234,7 +310,7 @@ func _begin_drag(hit: Vector2i, mouse: Vector2) -> bool:
 	_drag_camera = _camera.get_camera_transform()
 	_drag_clip_inverse = _camera.get_camera_projection().inverse()
 	_drag_pivot = _pivot
-	_drag_axes = _world_axes.duplicate()
+	_drag_basis = Basis(_world_axes[0], _world_axes[1], _world_axes[2])
 	_drag_position = mouse
 	_drag_angle = 0.0
 	_last_amount = 0.0
@@ -266,7 +342,7 @@ func _ray(mouse: Vector2) -> PackedVector3Array:
 
 func _axis_distance(mouse: Vector2, axis: int) -> float:
 	var ray := _ray(mouse)
-	var direction := _drag_axes[axis]
+	var direction := _drag_basis[axis]
 	var projected := direction.dot(ray[1])
 	var denominator := direction.length_squared() - projected * projected
 	if denominator < 1.0e-5 * direction.length_squared():
@@ -277,8 +353,8 @@ func _axis_distance(mouse: Vector2, axis: int) -> float:
 
 func _ring_angle(mouse: Vector2, axis: int) -> float:
 	var ray := _ray(mouse)
-	var first := _drag_axes[(axis + 1) % 3].normalized()
-	var second := _drag_axes[(axis + 2) % 3].normalized()
+	var first := _drag_basis[(axis + 1) % 3].normalized()
+	var second := _drag_basis[(axis + 2) % 3].normalized()
 	var normal := first.cross(second).normalized()
 	var denominator := normal.dot(ray[1])
 	# Use the screen tangent for rings seen edge-on. A ray-plane intersection

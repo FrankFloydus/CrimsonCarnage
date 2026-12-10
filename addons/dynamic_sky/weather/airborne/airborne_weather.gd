@@ -1,9 +1,11 @@
+@tool
 class_name DynamicSkyAirborneWeather
 extends Node3D
 ## Moves a world-space volume of rain mist, drifting snow, or airborne sand with the wind.
 
 const NOISE_PERIOD_M := 64.0
 const PROBE_INTERVAL := 0.15
+const NIGHT_DUST_FOG_SCATTERING := 0.12
 const SOURCE_WIND_FOG_MATERIAL := preload("res://addons/dynamic_sky/weather/airborne/wind_fog_source_material.tres")
 const SnowMistRoof = preload("res://addons/dynamic_sky/weather/airborne/snow_mist_roof.gd")
 const SourceDustParticles = preload("res://addons/dynamic_sky/weather/sandstorm/source_dust_particles.gd")
@@ -56,6 +58,9 @@ var dust_particle_density_scale: float:
 		if source_particles != null:
 			source_particles.density_scale = value
 
+## Runs camera-relative visuals on an editor-owned transient instance.
+var editor_preview := false
+
 var _environment: Environment
 var _authored_fog_enabled: bool = false
 var _offset: Vector2 = Vector2.ZERO
@@ -83,21 +88,23 @@ var _camera: Camera3D
 
 
 func _ready() -> void:
+	set_physics_process(false)
+	if Engine.is_editor_hint() and not editor_preview:
+		return
 	_ground_height = global_position.y
 	_ground_target = _ground_height
 	_source_fog_material = SOURCE_WIND_FOG_MATERIAL.duplicate() as ShaderMaterial
-	set_physics_process(false)
 
 
 func _exit_tree() -> void:
-	if _environment != null:
+	if _environment != null and not editor_preview:
 		_environment.volumetric_fog_enabled = _authored_fog_enabled
 
 
 func bind_environment(environment: Environment) -> void:
 	if _environment == environment:
 		return
-	if _environment != null:
+	if _environment != null and not editor_preview:
 		_environment.volumetric_fog_enabled = _authored_fog_enabled
 	_environment = environment
 	_authored_fog_enabled = environment != null and environment.volumetric_fog_enabled
@@ -123,16 +130,19 @@ func apply_weather(
 	nominal_wind_speed: float = -1.0,
 	dust_fog_radiance_scale: float = 1.0,
 ) -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		return
 	var local_exposure := clampf(exposure, 0.0, 1.0)
 	var camera := camera_override
 	if not is_instance_valid(camera) or not camera.is_inside_tree():
-		camera = get_viewport().get_camera_3d()
-	var wind_strength := smoothstep(2.0, 15.0, wind.length())
+		camera = null if editor_preview else get_viewport().get_camera_3d()
+	var gust_wind_speed := wind.length()
+	var wind_strength := smoothstep(2.0, 15.0, gust_wind_speed)
 	var rain_mist := rain_density * pow(rain, 1.4) * lerpf(0.56, 1.0, wind_strength)
 	var snow_mist := snow_density * pow(snow, 1.2) * lerpf(0.16, 1.0, wind_strength)
 	var dust_mist := dust_density * dust
 	var dry_mist := maxf(
-		dry_wind_density * smoothstep(5.0, 16.0, wind.length())
+		dry_wind_density * smoothstep(5.0, 16.0, gust_wind_speed)
 		- rain_mist - snow_mist - dust_mist,
 		0.0
 	)
@@ -147,7 +157,7 @@ func apply_weather(
 	var post_amount := 0.0
 	var source_weight := 0.0
 	if fog_mode == DynamicSkyWindFogSettings.Mode.POST_PROCESS:
-		post_amount = _post_process_weather_amount(rain, snow, dust, wind.length()) * local_exposure
+		post_amount = _post_process_weather_amount(rain, snow, dust, gust_wind_speed) * local_exposure
 	elif dust_field:
 		source_weight = smoothstep(0.30, 0.70, dust) * (1.0 - smoothstep(0.0, 0.32, maxf(rain, snow)))
 		post_amount = wind_fog_settings.dust_amount * dust * source_weight * wind_fog_settings.intensity_scale * local_exposure
@@ -158,14 +168,14 @@ func apply_weather(
 	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	var fog_active := (
 		camera != null and exposed_density > 0.0002 and _environment != null
-		and forward_plus
+		and forward_plus and (not editor_preview or _environment.volumetric_fog_enabled)
 		and (fog_mode == DynamicSkyWindFogSettings.Mode.VOLUMETRIC or source_fog)
 	)
 	var post_active := (
 		camera != null and _environment != null and post_amount > 0.0002
 	)
 	var roof_active := (
-		camera != null and (dust_field or (post_active and source_fog and forward_plus))
+		not editor_preview and camera != null and (dust_field or (post_active and source_fog and forward_plus))
 		and shelter_mask != 0 and roof_probe_height > 0.0
 		and camera.get_world_3d() == get_world_3d()
 	)
@@ -179,9 +189,9 @@ func apply_weather(
 	var tracking_active := fog_active or post_active or (camera != null and dust * local_exposure > 0.001)
 	_volume.visible = fog_active
 	_post_process.visible = post_active
-	if _environment != null:
+	if _environment != null and not editor_preview:
 		_environment.volumetric_fog_enabled = _authored_fog_enabled or fog_active
-	set_physics_process(tracking_active)
+	set_physics_process(tracking_active and not editor_preview)
 	if not tracking_active:
 		_camera = null
 		_probe_time = 0.0
@@ -197,24 +207,33 @@ func apply_weather(
 
 	_offset = (_offset + wind * delta).posmod(NOISE_PERIOD_M)
 	var tracking := 1.0 - exp(-delta * 5.0)
+	if editor_preview:
+		_ground_target = global_position.y
 	_ground_height = lerpf(_ground_height, _ground_target, tracking)
 	_shelter = lerpf(_shelter, _shelter_target, tracking)
-	var wind_speed := nominal_wind_speed if nominal_wind_speed >= 0.0 else wind.length()
+	var wind_speed := nominal_wind_speed if nominal_wind_speed >= 0.0 else gust_wind_speed
 	var legacy_dust := 0.0 if dust_field else dust * local_exposure
-	_sandstorm.apply_dust(legacy_dust, wind, camera, _ground_height, _shelter, sun_elevation, use_surface_collision)
+	var surface_collision := use_surface_collision and not editor_preview
+	_sandstorm.apply_dust(legacy_dust, wind, camera, _ground_height, _shelter, sun_elevation, surface_collision)
 	if dust_field:
 		var radiance := _environment.fog_light_color.srgb_to_linear() * _environment.fog_light_energy if _environment != null else Color(0.3413, 0.2471, 0.1626)
 		_source_dust.apply_dust(
 			dust * local_exposure, wind, camera, _shelter, sun_elevation, radiance, wind_speed,
-			shelter_mask if use_surface_collision else 0,
+			shelter_mask if surface_collision else 0,
 		)
 	elif _source_dust != null:
 		_source_dust.stop()
 	if post_active:
+		var radiance_scale := 1.0
 		if source_fog:
 			var wind_fraction := SourceDustParticles.source_wind_fraction(wind_speed) if dust_field else sqrt(clampf(wind_speed / 15.0, 0.0, 1.0))
-			_update_source_fog_motion(wind.normalized(), wind_fraction, snow, delta)
-		var radiance_scale := 0.12 * dust_fog_radiance_scale if dust_field else 1.0
+			# Preserve the calibrated base advection and carry the resolved gust into its speed.
+			var gust_gain := gust_wind_speed / wind_speed if dust_field and wind_speed > 0.001 else 1.0
+			_update_source_fog_motion(wind.normalized(), wind_fraction, gust_gain, snow, delta)
+		if dust_field:
+			var sunlight := smoothstep(0.0, 0.30, sun_elevation)
+			radiance_scale = lerpf(NIGHT_DUST_FOG_SCATTERING, wind_fog_settings.daylight_dust_scattering, sunlight)
+			radiance_scale *= dust_fog_radiance_scale
 		_update_post_process(camera, wind, post_amount, delta, source_fog, radiance_scale)
 	if not fog_active:
 		return
@@ -265,8 +284,8 @@ func _source_snow_fog_amount(snow: float, fog_amount: float) -> float:
 	return (fog_contribution + snow * snow) * 0.28 * wind_fog_settings.intensity_scale
 
 
-func _update_source_fog_motion(direction: Vector2, wind_fraction: float, snow: float, delta: float) -> void:
-	var horizontal := direction * (7.168 * clampf(0.7 * pow(wind_fraction, 1.4), 0.05, 1.0))
+func _update_source_fog_motion(direction: Vector2, wind_fraction: float, gust_gain: float, snow: float, delta: float) -> void:
+	var horizontal := direction * (7.168 * clampf(0.7 * pow(wind_fraction, 1.4), 0.05, 1.0) * gust_gain)
 	var downward := clampf((snow * 10.0 - 1.0) / 5600.0, 0.0, 0.00125) * 640.0
 	var tile := maxf(wind_fog_settings.noise_scale_meters * 0.625, 0.1)
 	# The long Blizzard layer repeats over eight of the short wind fog tiles.

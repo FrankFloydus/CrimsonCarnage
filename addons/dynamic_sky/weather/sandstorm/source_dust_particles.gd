@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Renders coarse dust and fine spots along finite wind-driven paths.
 
@@ -48,9 +49,15 @@ func apply_dust(
 		_reset_observer(camera)
 	_camera_position = camera_pose.origin
 	_forward = -camera_pose.basis.z
-	var strength := source_wind_fraction(nominal_wind_speed if nominal_wind_speed >= 0.0 else wind.length())
-	var heading := wind.normalized()
-	_velocity = Vector3(heading.x, 0.0, heading.y) * (14.0 * strength * strength)
+	var sampled_speed := wind.length()
+	var nominal_speed := nominal_wind_speed if nominal_wind_speed >= 0.0 else sampled_speed
+	var strength := source_wind_fraction(nominal_speed)
+	var gust_ratio := sampled_speed / nominal_speed if nominal_speed > 0.00001 else 1.0
+	var speed_scale := minf(gust_ratio * gust_ratio, DustPathCache.MAX_SPEED_SCALE)
+	var direction := Vector3(wind.x, 0.0, wind.y).normalized()
+	if direction == Vector3.ZERO:
+		direction = _velocity.normalized()
+	_velocity = direction * (14.0 * strength * strength)
 	_randomness = lerpf(0.95, 0.20, strength)
 	_origin = _camera_position + _forward * 0.5 - _velocity * 0.3
 	_collision_mask = next_mask
@@ -63,6 +70,7 @@ func apply_dust(
 		var motion := particles.process_material as ShaderMaterial
 		motion.set_shader_parameter(&"camera_position", _camera_position)
 		motion.set_shader_parameter(&"spawn_origin", _origin)
+		motion.set_shader_parameter(&"gust_speed_scale", speed_scale)
 		var optics := particles.material_override as ShaderMaterial
 		optics.set_shader_parameter(&"dust_radiance", radiance)
 		optics.set_shader_parameter(&"exposure", daylight)

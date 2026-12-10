@@ -8,6 +8,8 @@ const UPDATE_PERIOD := 0.55
 const CONE_HALF_ANGLE := deg_to_rad(5.0)
 const MIN_GLOBAL_HIT_FRACTION := 0.20
 const MAX_GLOBAL_HIT_FRACTION := 0.90
+const MIN_GROUND_NORMAL_Y := 0.5
+const MIN_OVERHEAD_DIRECTION_Y := 0.65
 const TRACE_SEED := 955223
 
 
@@ -58,7 +60,10 @@ func _init() -> void:
 			_negative_total += (-offset).max(Vector3.ZERO)
 
 
-func sample(space: PhysicsDirectSpaceState3D, origin: Vector3, mask: int, exclude: Array[RID]) -> Openness:
+func sample(
+	space: PhysicsDirectSpaceState3D, origin: Vector3, mask: int, exclude: Array[RID],
+	trace_distance: float = TRACE_DISTANCE,
+) -> Openness:
 	var openness := Openness.new()
 	if mask == 0 or space == null:
 		return openness
@@ -69,9 +74,15 @@ func sample(space: PhysicsDirectSpaceState3D, origin: Vector3, mask: int, exclud
 	_query.exclude = exclude
 	_query.from = origin
 	_query.hit_from_inside = true
+	var distance_scale := trace_distance / TRACE_DISTANCE
 	for offset in _offsets:
-		_query.to = origin + offset
-		if space.intersect_ray(_query).is_empty():
+		_query.to = origin + offset * distance_scale
+		var hit := space.intersect_ray(_query)
+		if hit.is_empty():
+			continue
+		# A grazing ray through a slope does not place the listener under cover.
+		# Steep overhead rays keep their hits, including the underside of an angled roof.
+		if hit.normal.y >= MIN_GROUND_NORMAL_Y and offset.y < offset.length() * MIN_OVERHEAD_DIRECTION_Y:
 			continue
 		hit_count += 1
 		positive_hit += offset.max(Vector3.ZERO)

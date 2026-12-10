@@ -1,0 +1,10 @@
+[gd_resource type="MotionRule" format=3]
+
+[resource]
+grounded = true
+acceleration = 1000.0
+deceleration = 1000.0
+ground_friction = 100.0
+air_control = 0.0
+jump_speed = 0.0
+max_step_height = 0.35

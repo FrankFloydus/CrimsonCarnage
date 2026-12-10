@@ -26,12 +26,6 @@ func _process(_delta: float) -> void:
 		return
 
 	_sky = SkyLookup.resolve(self, null, _sky)
-	if (
-		_sky == null or _sky.weather_style != DynamicSky.WeatherStyle.REALISTIC
-		or not _sky.accepts_weather_profile(_storm.weather)
-	):
-		_stop()
-		return
 	var listener := _get_listener()
 	if listener == null or not listener.get_viewport().is_audio_listener_3d():
 		_stop()

@@ -1,5 +1,5 @@
 shader_type particles;
-render_mode disable_force;
+render_mode disable_force, disable_velocity;
 
 uniform sampler2D path_cache : filter_nearest, repeat_disable;
 uniform int path_count = 0;
@@ -8,6 +8,7 @@ uniform float sprite_scale = 1.0;
 uniform bool spot = false;
 uniform vec3 camera_position;
 uniform vec3 spawn_origin;
+uniform float gust_speed_scale = 1.0;
 
 float random_unit(inout uint state) {
 	state = state * 747796405u + 2891336453u;
@@ -38,13 +39,23 @@ void start() {
 	vec3 offset = vec3(horizontal * cos(angle), vertical, horizontal * sin(angle));
 	offset *= 0.25 * mix(0.2, 1.0, pow(random_unit(seed), 1.0 / 3.0));
 	TRANSFORM[3] = vec4(start_path.xyz + offset, 1.0);
-	VELOCITY = (end_path.xyz - start_path.xyz) / max(lifetime, 0.01);
+	vec3 path_velocity = (end_path.xyz - start_path.xyz) / max(lifetime, 0.01);
+	USERDATA1 = vec4(path_velocity, 0.0);
+	USERDATA2.x = 0.0;
+	VELOCITY = path_velocity * gust_speed_scale;
 	COLOR = vec4(vec3(luminance), opacity);
 	CUSTOM = vec4(rotation, 0.0, tile, lifetime);
 }
 
 void process() {
-	CUSTOM.y += DELTA / max(CUSTOM.w, 0.01);
+	// Follow the ray-checked path while gusts change the speed of already-live sprites.
+	float path_step = min(DELTA * gust_speed_scale, max(CUSTOM.w - USERDATA1.w, 0.0));
+	USERDATA1.w += path_step;
+	USERDATA2.x += DELTA;
+	VELOCITY = USERDATA1.xyz * gust_speed_scale;
+	TRANSFORM[3].xyz += USERDATA1.xyz * path_step;
+	// Even during a lull, fade before the emitter's wall-clock lifetime ends.
+	CUSTOM.y = max(USERDATA2.x / LIFETIME, USERDATA1.w / max(CUSTOM.w, 0.01));
 	float distance_to_field = min(distance(TRANSFORM[3].xyz, camera_position), distance(TRANSFORM[3].xyz, spawn_origin));
 	if (CUSTOM.y >= 1.0 || distance_to_field >= 20.0) {
 		ACTIVE = false;

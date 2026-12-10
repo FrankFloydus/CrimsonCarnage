@@ -22,6 +22,15 @@ The demo surfaces, conifer foliage, snow, and splash artwork were generated with
 | Panning cloud density master | [dynamic_2d_cloud_map.png](../addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_map.png) |
 | Static cloud dome master | [static_cloud_dome_map.png](../addons/dynamic_sky/rendering/cloud_modes/static_cloud_dome_map.png) |
 | Clear-sky cirrus opacity mask | [clear_cirrus.png](../addons/dynamic_sky/rendering/cloud_modes/clear_cirrus.png) |
+| Default Moon albedo with alpha | [moon_albedo.png](../addons/dynamic_sky/rendering/moon_albedo.png) |
+
+## Default Moon albedo
+
+The built-in ImageGen tool generated the original 1254 × 1254 RGBA disk. The shader crops the transparent margin and controls tint, phase lighting, and the halo at runtime. Godot imports the color texture losslessly with mipmaps. [Saved texture](../addons/dynamic_sky/rendering/moon_albedo.png) · [Import settings](../addons/dynamic_sky/rendering/moon_albedo.png.import)
+
+```text
+Use case: photorealistic-natural. Asset type: original lunar color texture for a real-time sky shader. Create a square, strictly orthographic, front-on FULL MOON albedo disk, centered exactly on both axes against genuinely transparent alpha, occupying approximately 98% of the square width and height with only a narrow even transparent margin. Crisp geometrically circular silhouette. Visible face of Earth's Moon with clearly readable large irregular dark basalt maria and brighter cratered highlands, visible Tycho-like ray streaks and fine crater detail. Photographic, grounded, natural grayscale with a wide but soft usable midtone range and no clipped whites; large maria should remain readable when the disk is sampled at 20 to 70 pixels in a game sky. Near-flat neutral frontal illumination across the ENTIRE visible hemisphere, maintain detail to the edge, with very little directional terrain shading and no baked phase, limb-darkening, rim lighting, or dark crescent. The renderer will control phase, tint, and bloom. No glow, halo, transparent dust, gradient background, stars, text, frame, or second object. Single centered disk, sharp texture, usable game albedo.
+```
 
 ## Clear-sky cirrus mask
 

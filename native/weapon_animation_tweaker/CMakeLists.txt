@@ -24,8 +24,6 @@ endif()
 add_subdirectory("${GODOT_CPP_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/godot-cpp")
 file(GLOB animation_sources CONFIGURE_DEPENDS
     "src/modules/weapon_animation/*.cpp"
-    "src/modules/weapon_animation/editor/*.cpp"
-    "src/editor/ui/*.cpp"
 )
 add_library(weapon_animation_tweaker SHARED src/register_types.cpp ${animation_sources})
 target_compile_features(weapon_animation_tweaker PRIVATE cxx_std_17)

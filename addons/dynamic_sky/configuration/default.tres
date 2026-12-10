@@ -43,6 +43,10 @@
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_settings.tres" id="authoring_rain"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.tres" id="authoring_cloud_shadow"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/radial_storm_spawning.tres" id="radial_storm_spawning"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/clock/clock_settings.tres" id="authoring_clock"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/astronomy/celestial_settings.tres" id="authoring_celestial"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/cloud_modes/cloud_settings.tres" id="authoring_cloud"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/sky_look_settings.tres" id="authoring_look"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_tn708"]
 resource_local_to_scene = true
@@ -65,7 +69,7 @@ shader_parameter/sky_zenith = Color(0.16, 0.39, 0.68, 1)
 shader_parameter/sky_horizon = Color(0.68, 0.79, 0.91, 1)
 shader_parameter/sky_ground = Color(0.29, 0.33, 0.39, 1)
 shader_parameter/sun_angular_radius = 0.27
-shader_parameter/moon_angular_radius = 0.45
+shader_parameter/moon_angular_radius = 0.95
 shader_parameter/star_brightness = 1.0
 shader_parameter/volumetric_quality = 0
 shader_parameter/cloud_light = Color(0.93, 0.95, 0.98, 1)
@@ -168,6 +172,7 @@ volumetric_fog_temporal_reprojection_amount = 0.72
 resource_local_to_scene = true
 resource_name = "Dynamic Sky Configuration"
 script = ExtResource("12_yr2uq")
+clock_settings = ExtResource("authoring_clock")
 start_weather = ExtResource("13_rh7dq")
 weather_presets = Array[ExtResource("14_kuumv")]([ExtResource("13_rh7dq"), ExtResource("21_e2l26"), ExtResource("16_e2l26"), ExtResource("15_wcx84"), ExtResource("18_ilcll"), ExtResource("19_ltulo"), ExtResource("16_imxnk"), ExtResource("18_rh7dq"), ExtResource("22_ocihi"), ExtResource("17_yr2uq"), ExtResource("20_tn708"), ExtResource("25_gh2dq"), ExtResource("19_hm2g2")])
 wind_settings = ExtResource("14_hm2g2")
@@ -180,6 +185,9 @@ exposure_settings = ExtResource("26_exposure")
 rainbow_settings = ExtResource("rainbow_defaults")
 rain_settings = ExtResource("authoring_rain")
 cloud_shadow_settings = ExtResource("authoring_cloud_shadow")
+cloud_settings = ExtResource("authoring_cloud")
+celestial_settings = ExtResource("authoring_celestial")
+look_settings = ExtResource("authoring_look")
 radial_storm_spawning = ExtResource("radial_storm_spawning")
 material_weather_settings = ExtResource("authoring_material_weather")
 lightning_settings = ExtResource("authoring_lightning_settings")

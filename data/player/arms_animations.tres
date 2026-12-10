@@ -1,0 +1,2968 @@
+[gd_resource type="AnimationLibrary" format=3 uid="uid://ccji6rd36ynr0"]
+
+[ext_resource type="Script" uid="uid://b5yslti6gd1g5" path="res://addons/weapon_animation_tweaker/clip_tracks.gd" id="1_7uf60"]
+
+[sub_resource type="Resource" id="Resource_nbiog"]
+script = ExtResource("1_7uf60")
+markers = Array[Dictionary]([{
+"name": "ContactStart",
+"time": 0.13333333333333333
+}, {
+"name": "ContactEnd",
+"time": 0.2
+}, {
+"name": "ChainOpen",
+"time": 0.26666666666666666
+}])
+
+[sub_resource type="Animation" id="Animation_jyo0a"]
+length = 0.5
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"ContactStart",
+"time": 0.13333333333333333
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"ContactEnd",
+"time": 0.2
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"ChainOpen",
+"time": 0.26666666666666666
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:left_arm_mode")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:left_grip")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:left_thumb_opposition")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:left_finger_spread")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:left_thumb_curl")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:left_index_curl")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:left_middle_curl")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:left_ring_curl")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath(".:left_pinky_curl")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath(".:right_arm_mode")
+tracks/9/interp = 0
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath(".:right_grip")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath(".:right_thumb_opposition")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath(".:right_finger_spread")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath(".:right_thumb_curl")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath(".:right_index_curl")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath(".:right_middle_curl")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath(".:right_ring_curl")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath(".:right_pinky_curl")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/18/type = "position_3d"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = PackedFloat32Array(0, 1, 0.48432952, 1.0270088, 0.16481262)
+tracks/19/type = "rotation_3d"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = PackedFloat32Array(0, 1, 0.8504702, -0.411108, 0.28096384, 0.1695585)
+tracks/20/type = "position_3d"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Controls/LeftArm/IK/ElbowTarget_L")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = PackedFloat32Array(0, 1, 0.37997347, 1.1429765, -0.16354252)
+tracks/21/type = "rotation_3d"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Controls/LeftArm/FK/UpperArm_L")
+tracks/21/interp = 2
+tracks/21/loop_wrap = false
+tracks/21/keys = PackedFloat32Array(0, 1, 0.78446114, -0.20111962, 0.50747687, -0.29434475, 0.033333335, 1, 0.7648194, -0.19138083, 0.5249623, -0.32068563, 0.06666667, 1, 0.72095287, -0.12002979, 0.5471841, -0.4079331, 0.1, 1, 0.6723163, 0.0072193155, 0.53481656, -0.5117713, 0.13333334, 1, 0.66640234, 0.13326335, 0.44107464, -0.58617574, 0.16666667, 1, 0.6931371, 0.20462205, 0.34683144, -0.5978284, 0.2, 1, 0.6895704, 0.2673919, 0.39039528, -0.54825705, 0.23333333, 1, 0.62150645, 0.41165575, 0.51727194, -0.4203559, 0.26666668, 1, 0.60014635, 0.42537203, 0.57401717, -0.35970443, 0.3, 1, 0.58336353, 0.43439767, 0.58525133, -0.35842237, 0.33333334, 1, 0.6023788, 0.33127624, 0.61554897, -0.38535088, 0.36666667, 1, 0.65064317, 0.15725519, 0.59985524, -0.43830115, 0.4, 1, 0.6995824, -0.0016327044, 0.56823516, -0.4332328, 0.43333334, 1, 0.74703854, -0.15134682, 0.5410623, -0.3553578, 0.46666667, 1, 0.7754496, -0.20419478, 0.51677454, -0.29987752, 0.5, 1, 0.78446114, -0.20111962, 0.50747687, -0.29434475)
+tracks/22/type = "rotation_3d"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L")
+tracks/22/interp = 2
+tracks/22/loop_wrap = false
+tracks/22/keys = PackedFloat32Array(0, 1, -0.06714376, 0.1472273, -0.5458338, 0.82212, 0.033333335, 1, -0.06788845, 0.13334037, -0.48952672, 0.8590548, 0.06666667, 1, -0.068418264, 0.10580715, -0.37853348, 0.9169712, 0.1, 1, -0.06828464, 0.09254872, -0.32535058, 0.9385728, 0.13333334, 1, -0.06834474, 0.11681722, -0.42282364, 0.8960485, 0.16666667, 1, -0.067566074, 0.14017858, -0.5172232, 0.8415848, 0.2, 1, -0.06619056, 0.15925625, -0.5948166, 0.78514296, 0.23333333, 1, -0.06694094, 0.15013939, -0.5576728, 0.81362045, 0.26666668, 1, -0.067638405, 0.13878974, -0.5115932, 0.8452425, 0.3, 1, -0.0679576, 0.13159685, -0.48247382, 0.86329776, 0.33333334, 1, -0.067836575, 0.13457175, -0.49450976, 0.85600746, 0.36666667, 1, -0.06692511, 0.15035683, -0.55855715, 0.81297463, 0.4, 1, -0.06665607, 0.1538642, -0.5728338, 0.80233675, 0.43333334, 1, -0.06680406, 0.15197694, -0.5651496, 0.80811274, 0.46666667, 1, -0.06705534, 0.1485275, -0.55111825, 0.81835926, 0.5, 1, -0.06714376, 0.14722732, -0.5458338, 0.82212)
+tracks/23/type = "rotation_3d"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L/Wrist_L")
+tracks/23/interp = 2
+tracks/23/loop_wrap = false
+tracks/23/keys = PackedFloat32Array(0, 1, -0.6815446, -0.1333924, 0.14417797, 0.7049228, 0.033333335, 1, -0.72389585, -0.21564831, 0.24862833, 0.6063453, 0.06666667, 1, -0.88732904, -0.10655454, 0.35441345, 0.27510804, 0.1, 1, -0.88134944, 0.061009105, 0.45057845, -0.12837507, 0.13333334, 1, -0.7767015, 0.19421585, 0.35232124, -0.48464903, 0.16666667, 1, -0.74824196, 0.22490701, 0.49558052, -0.37940845, 0.2, 1, -0.78866726, 0.19117169, 0.4479585, -0.37522066, 0.23333333, 1, -0.8267939, 0.15836592, 0.39069584, -0.37240955, 0.26666668, 1, -0.84271586, 0.1403099, 0.41262406, -0.31604508, 0.3, 1, -0.8919343, 0.07942366, 0.40102455, -0.19319542, 0.33333334, 1, -0.91311824, -0.011461624, 0.4074907, -0.005927369, 0.36666667, 1, -0.88950634, -0.14342189, 0.3593027, 0.24312603, 0.4, 1, -0.8017898, -0.242736, 0.2716216, 0.47374466, 0.43333334, 1, -0.6939947, -0.22919764, 0.17211156, 0.6604676, 0.46666667, 1, -0.66987294, -0.16146912, 0.14784974, 0.7094635, 0.5, 1, -0.6815446, -0.13339241, 0.14417797, 0.7049228)
+tracks/24/type = "rotation_3d"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/ThumbProximal_L")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = PackedFloat32Array(0, 1, 0.56067175, 0.33714566, -0.04469906, 0.7549715)
+tracks/25/type = "rotation_3d"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/IntermediateParent/ThumbIntermediate_L")
+tracks/25/interp = 1
+tracks/25/loop_wrap = true
+tracks/25/keys = PackedFloat32Array(0, 1, -1.6833276e-07, -1.5131035e-07, 0.17364775, 0.98480785)
+tracks/26/type = "rotation_3d"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/DistalParent/ThumbDistal_L")
+tracks/26/interp = 1
+tracks/26/loop_wrap = true
+tracks/26/keys = PackedFloat32Array(0, 1, 3.73952e-07, 2.7532218e-07, 0.08715633, 0.99619466)
+tracks/27/type = "rotation_3d"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IndexMetacarpal_L")
+tracks/27/interp = 1
+tracks/27/loop_wrap = true
+tracks/27/keys = PackedFloat32Array(0, 1, 0.06966088, 0.052208997, -0.0036508455, 0.9961969)
+tracks/28/type = "rotation_3d"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/ProximalParent/IndexProximal_L")
+tracks/28/interp = 1
+tracks/28/loop_wrap = true
+tracks/28/keys = PackedFloat32Array(0, 1, 1.18684035e-07, 3.631449e-07, 0.17364773, 0.98480785)
+tracks/29/type = "rotation_3d"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IntermediateParent/IndexIntermediate_L")
+tracks/29/interp = 1
+tracks/29/loop_wrap = true
+tracks/29/keys = PackedFloat32Array(0, 1, 7.266878e-07, 4.3111962e-07, 0.10452822, 0.9945219)
+tracks/30/type = "rotation_3d"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/DistalParent/IndexDistal_L")
+tracks/30/interp = 1
+tracks/30/loop_wrap = true
+tracks/30/keys = PackedFloat32Array(0, 1, -6.5791477e-07, -2.2991499e-06, 0.034904003, 0.99939066)
+tracks/31/type = "rotation_3d"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/MiddleMetacarpal_L")
+tracks/31/interp = 1
+tracks/31/loop_wrap = true
+tracks/31/keys = PackedFloat32Array(0, 1, 0.006593883, -0.0090216985, -0.04355604, 0.99898845)
+tracks/32/type = "rotation_3d"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/ProximalParent/MiddleProximal_L")
+tracks/32/interp = 1
+tracks/32/loop_wrap = true
+tracks/32/keys = PackedFloat32Array(0, 1, -5.522345e-08, -3.1991544e-07, 0.20791186, 0.97814757)
+tracks/33/type = "rotation_3d"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/IntermediateParent/MiddleIntermediate_L")
+tracks/33/interp = 1
+tracks/33/loop_wrap = true
+tracks/33/keys = PackedFloat32Array(0, 1, -2.0899743e-07, -4.586596e-07, 0.17364863, 0.98480767)
+tracks/34/type = "rotation_3d"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/DistalParent/MiddleDistal_L")
+tracks/34/interp = 1
+tracks/34/loop_wrap = true
+tracks/34/keys = PackedFloat32Array(0, 1, 5.258191e-07, 8.2938266e-07, 0.0348988, 0.99939084)
+tracks/35/type = "rotation_3d"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/RingMetacarpal_L")
+tracks/35/interp = 1
+tracks/35/loop_wrap = true
+tracks/35/keys = PackedFloat32Array(0, 1, -0.017356621, -0.104511835, -0.0018245009, 0.9943705)
+tracks/36/type = "rotation_3d"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/ProximalParent/RingProximal_L")
+tracks/36/interp = 1
+tracks/36/loop_wrap = true
+tracks/36/keys = PackedFloat32Array(0, 1, -1.9612983e-07, -5.5632984e-07, 0.15643509, 0.98768824)
+tracks/37/type = "rotation_3d"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/IntermediateParent/RingIntermediate_L")
+tracks/37/interp = 1
+tracks/37/loop_wrap = true
+tracks/37/keys = PackedFloat32Array(0, 1, 6.305506e-07, 1.2444076e-06, 0.21643855, 0.97629625)
+tracks/38/type = "rotation_3d"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/DistalParent/RingDistal_L")
+tracks/38/interp = 1
+tracks/38/loop_wrap = true
+tracks/38/keys = PackedFloat32Array(0, 1, -8.6276054e-07, -2.31328e-06, 0.04362239, 0.99904805)
+tracks/39/type = "rotation_3d"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/PinkyMetacarpal_L")
+tracks/39/interp = 1
+tracks/39/loop_wrap = true
+tracks/39/keys = PackedFloat32Array(0, 1, -0.0672795, -0.18101138, 0.087497376, 0.9772679)
+tracks/40/type = "rotation_3d"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/ProximalParent/PinkyProximal_L")
+tracks/40/interp = 1
+tracks/40/loop_wrap = true
+tracks/40/keys = PackedFloat32Array(0, 1, 1.5357828e-07, 3.7879525e-07, 0.1045281, 0.9945219)
+tracks/41/type = "rotation_3d"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/IntermediateParent/PinkyIntermediate_L")
+tracks/41/interp = 1
+tracks/41/loop_wrap = true
+tracks/41/keys = PackedFloat32Array(0, 1, 6.946089e-07, 1.0316289e-06, 0.17364751, 0.98480785)
+tracks/42/type = "rotation_3d"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/DistalParent/PinkyDistal_L")
+tracks/42/interp = 1
+tracks/42/loop_wrap = true
+tracks/42/keys = PackedFloat32Array(0, 1, -3.2616174e-07, -7.505214e-07, 0.034900326, 0.9993908)
+tracks/43/type = "position_3d"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/43/interp = 1
+tracks/43/loop_wrap = true
+tracks/43/keys = PackedFloat32Array(0, 1, -0.4845554, 1.0266916, 0.16467041)
+tracks/44/type = "rotation_3d"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/44/interp = 1
+tracks/44/loop_wrap = true
+tracks/44/keys = PackedFloat32Array(0, 1, -0.16955982, 0.28096578, 0.41110894, 0.85046875)
+tracks/45/type = "position_3d"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("Controls/RightArm/IK/ElbowTarget_R")
+tracks/45/interp = 1
+tracks/45/loop_wrap = true
+tracks/45/keys = PackedFloat32Array(0, 1, -0.38030297, 1.1425838, -0.16355762)
+tracks/46/type = "rotation_3d"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("Controls/RightArm/FK/UpperArm_R")
+tracks/46/interp = 2
+tracks/46/loop_wrap = false
+tracks/46/keys = PackedFloat32Array(0, 1, 0.29434392, 0.50748, 0.20111968, 0.7844594, 0.033333335, 1, 0.30000177, 0.48718914, 0.20416287, 0.7943319, 0.06666667, 1, 0.30691576, 0.46499115, 0.20009351, 0.80594575, 0.1, 1, 0.30928355, 0.46921825, 0.18823478, 0.80544746, 0.13333334, 1, 0.31553027, 0.4787857, 0.17616646, 0.8001064, 0.16666667, 1, 0.33888513, 0.46251872, 0.15177193, 0.80510783, 0.2, 1, 0.36198932, 0.4556858, 0.1152317, 0.80500674, 0.23333333, 1, 0.39827964, 0.43001387, 0.08158476, 0.8061051, 0.26666668, 1, 0.41522217, 0.41060558, 0.07616855, 0.8082029, 0.3, 1, 0.4348742, 0.36910477, 0.0868778, 0.8167609, 0.33333334, 1, 0.45199016, 0.33873236, 0.09402786, 0.8198317, 0.36666667, 1, 0.44825163, 0.3359526, 0.11032879, 0.8209957, 0.4, 1, 0.41645283, 0.36613762, 0.14238764, 0.81990004, 0.43333334, 1, 0.34782535, 0.43649438, 0.1878056, 0.80821985, 0.46666667, 1, 0.3021288, 0.49052656, 0.20615833, 0.7909492, 0.5, 1, 0.29434392, 0.50748, 0.20111968, 0.7844594)
+tracks/47/type = "rotation_3d"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R")
+tracks/47/interp = 2
+tracks/47/loop_wrap = false
+tracks/47/keys = PackedFloat32Array(0, 1, -0.067140184, 0.14722385, -0.5458355, 0.8221198, 0.033333335, 1, -0.066766515, 0.15240312, -0.566891, 0.8068148, 0.06666667, 1, -0.06627613, 0.15825418, -0.5907237, 0.7884216, 0.1, 1, -0.06634281, 0.15750808, -0.58768183, 0.79083496, 0.13333334, 1, -0.06679934, 0.15197638, -0.5651548, 0.8081096, 0.16666667, 1, -0.0671763, 0.1466792, -0.54362315, 0.8236786, 0.2, 1, -0.06766618, 0.13819294, -0.50920653, 0.8467778, 0.23333333, 1, -0.0677373, 0.13672915, -0.50327873, 0.85054535, 0.26666668, 1, -0.0675823, 0.13982819, -0.515831, 0.84249574, 0.3, 1, -0.067155674, 0.14699106, -0.5448899, 0.82278717, 0.33333334, 1, -0.06684701, 0.15134928, -0.56260353, 0.8100013, 0.36666667, 1, -0.066719934, 0.15299897, -0.56931573, 0.8049965, 0.4, 1, -0.066528656, 0.15535201, -0.578896, 0.7976962, 0.43333334, 1, -0.0666819, 0.15347844, -0.5712672, 0.8035246, 0.46666667, 1, -0.066990465, 0.14939122, -0.5546419, 0.81582284, 0.5, 1, -0.0671402, 0.14722386, -0.5458355, 0.8221198)
+tracks/48/type = "rotation_3d"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R/Wrist_R")
+tracks/48/interp = 2
+tracks/48/loop_wrap = false
+tracks/48/keys = PackedFloat32Array(0, 1, -0.6815471, -0.13339186, 0.14417781, 0.70492053, 0.033333335, 1, -0.67953235, -0.14897026, 0.1513014, 0.70224756, 0.06666667, 1, -0.6769687, -0.16842073, 0.16214448, 0.6978947, 0.1, 1, -0.6830311, -0.16937907, 0.16468585, 0.6911279, 0.13333334, 1, -0.7291724, -0.15068918, 0.17102613, 0.6452522, 0.16666667, 1, -0.80285484, -0.12557554, 0.18528132, 0.55256295, 0.2, 1, -0.86011076, -0.09596503, 0.19393896, 0.46193922, 0.23333333, 1, -0.89822036, -0.07435099, 0.18952458, 0.38955438, 0.26666668, 1, -0.9082493, -0.06990178, 0.18539293, 0.3685463, 0.3, 1, -0.91835845, -0.067687675, 0.18368086, 0.343944, 0.33333334, 1, -0.92744803, -0.0632232, 0.17751588, 0.3230033, 0.36666667, 1, -0.9225279, -0.06730806, 0.1771973, 0.336174, 0.4, 1, -0.88256717, -0.09550831, 0.17561218, 0.42557454, 0.43333334, 1, -0.7883217, -0.13151531, 0.16978593, 0.5765635, 0.46666667, 1, -0.7055229, -0.13678473, 0.15297876, 0.67832506, 0.5, 1, -0.6815471, -0.13339186, 0.14417781, 0.70492053)
+tracks/49/type = "rotation_3d"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/ThumbProximal_R")
+tracks/49/interp = 1
+tracks/49/loop_wrap = true
+tracks/49/keys = PackedFloat32Array(0, 1, 0.56067467, 0.33714467, -0.044698194, 0.75496984)
+tracks/50/type = "rotation_3d"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/IntermediateParent/ThumbIntermediate_R")
+tracks/50/interp = 1
+tracks/50/loop_wrap = true
+tracks/50/keys = PackedFloat32Array(0, 1, -8.312614e-07, -1.7447984e-07, 0.17364828, 0.9848077)
+tracks/51/type = "rotation_3d"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/DistalParent/ThumbDistal_R")
+tracks/51/interp = 1
+tracks/51/loop_wrap = true
+tracks/51/keys = PackedFloat32Array(0, 1, -7.1050886e-07, 2.1782707e-06, 0.08715443, 0.99619484)
+tracks/52/type = "rotation_3d"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IndexMetacarpal_R")
+tracks/52/interp = 1
+tracks/52/loop_wrap = true
+tracks/52/keys = PackedFloat32Array(0, 1, 0.06966105, 0.052208398, -0.0036509554, 0.9961969)
+tracks/53/type = "rotation_3d"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/ProximalParent/IndexProximal_R")
+tracks/53/interp = 1
+tracks/53/loop_wrap = true
+tracks/53/keys = PackedFloat32Array(0, 1, -1.0464059e-06, -9.0218816e-07, 0.17364828, 0.9848077)
+tracks/54/type = "rotation_3d"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IntermediateParent/IndexIntermediate_R")
+tracks/54/interp = 1
+tracks/54/loop_wrap = true
+tracks/54/keys = PackedFloat32Array(0, 1, -1.1649473e-06, 1.6744953e-07, 0.10452828, 0.9945219)
+tracks/55/type = "rotation_3d"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/DistalParent/IndexDistal_R")
+tracks/55/interp = 1
+tracks/55/loop_wrap = true
+tracks/55/keys = PackedFloat32Array(0, 1, 4.5289883e-07, 7.8045845e-09, 0.034900267, 0.9993908)
+tracks/56/type = "rotation_3d"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/MiddleMetacarpal_R")
+tracks/56/interp = 1
+tracks/56/loop_wrap = true
+tracks/56/keys = PackedFloat32Array(0, 1, 0.006593962, -0.009022359, -0.04355592, 0.99898845)
+tracks/57/type = "rotation_3d"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/ProximalParent/MiddleProximal_R")
+tracks/57/interp = 1
+tracks/57/loop_wrap = true
+tracks/57/keys = PackedFloat32Array(0, 1, -1.3348855e-06, -9.787885e-07, 0.20791179, 0.97814757)
+tracks/58/type = "rotation_3d"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/IntermediateParent/MiddleIntermediate_R")
+tracks/58/interp = 1
+tracks/58/loop_wrap = true
+tracks/58/keys = PackedFloat32Array(0, 1, 1.5509303e-07, -2.643202e-06, 0.17364636, 0.9848081)
+tracks/59/type = "rotation_3d"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/DistalParent/MiddleDistal_R")
+tracks/59/interp = 1
+tracks/59/loop_wrap = true
+tracks/59/keys = PackedFloat32Array(0, 1, -9.1767987e-07, 1.3717435e-06, 0.034900032, 0.9993908)
+tracks/60/type = "rotation_3d"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/RingMetacarpal_R")
+tracks/60/interp = 1
+tracks/60/loop_wrap = true
+tracks/60/keys = PackedFloat32Array(0, 1, -0.017356556, -0.10451281, -0.0018244878, 0.9943704)
+tracks/61/type = "rotation_3d"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/ProximalParent/RingProximal_R")
+tracks/61/interp = 1
+tracks/61/loop_wrap = true
+tracks/61/keys = PackedFloat32Array(0, 1, -9.853629e-07, -3.5454235e-07, 0.15643471, 0.9876883)
+tracks/62/type = "rotation_3d"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/IntermediateParent/RingIntermediate_R")
+tracks/62/interp = 1
+tracks/62/loop_wrap = true
+tracks/62/keys = PackedFloat32Array(0, 1, -1.4070532e-07, -1.2692095e-06, 0.21643807, 0.97629637)
+tracks/63/type = "rotation_3d"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/DistalParent/RingDistal_R")
+tracks/63/interp = 1
+tracks/63/loop_wrap = true
+tracks/63/keys = PackedFloat32Array(0, 1, 1.5567907e-07, -9.960662e-07, 0.04361889, 0.99904823)
+tracks/64/type = "rotation_3d"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/PinkyMetacarpal_R")
+tracks/64/interp = 1
+tracks/64/loop_wrap = true
+tracks/64/keys = PackedFloat32Array(0, 1, -0.06727943, -0.18101221, 0.08749695, 0.9772678)
+tracks/65/type = "rotation_3d"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/ProximalParent/PinkyProximal_R")
+tracks/65/interp = 1
+tracks/65/loop_wrap = true
+tracks/65/keys = PackedFloat32Array(0, 1, -2.6688877e-08, -7.447145e-07, 0.10452829, 0.9945219)
+tracks/66/type = "rotation_3d"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/IntermediateParent/PinkyIntermediate_R")
+tracks/66/interp = 1
+tracks/66/loop_wrap = true
+tracks/66/keys = PackedFloat32Array(0, 1, 5.593752e-07, -1.7609918e-06, 0.17364602, 0.98480815)
+tracks/67/type = "rotation_3d"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/DistalParent/PinkyDistal_R")
+tracks/67/interp = 1
+tracks/67/loop_wrap = true
+tracks/67/keys = PackedFloat32Array(0, 1, -4.9390195e-08, -3.2522962e-07, 0.03489885, 0.99939084)
+tracks/68/type = "position_3d"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("Controls/Spine/Pelvis")
+tracks/68/interp = 1
+tracks/68/loop_wrap = true
+tracks/68/keys = PackedFloat32Array(0, 1, -4.4209336e-10, 0.9211555, 0.024925508)
+tracks/69/type = "rotation_3d"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("Controls/Spine/Pelvis")
+tracks/69/interp = 1
+tracks/69/loop_wrap = true
+tracks/69/keys = PackedFloat32Array(0, 1, -0.490963, -0.5088764, 0.49096304, 0.5088766)
+tracks/70/type = "rotation_3d"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("Controls/Spine/Pelvis/Spine01")
+tracks/70/interp = 1
+tracks/70/loop_wrap = true
+tracks/70/keys = PackedFloat32Array(0, 1, 1.8227428e-07, 1.9477093e-06, -0.095412284, 0.9954378)
+tracks/71/type = "rotation_3d"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02")
+tracks/71/interp = 1
+tracks/71/loop_wrap = true
+tracks/71/keys = PackedFloat32Array(0, 1, -5.8738707e-09, 3.461533e-08, 0.06384248, 0.99796)
+tracks/72/type = "rotation_3d"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03")
+tracks/72/interp = 2
+tracks/72/loop_wrap = false
+tracks/72/keys = PackedFloat32Array(0, 1, -2.708305e-07, 3.1309467e-06, 0.0828619, 0.99656105, 0.033333335, 1, 0.008423763, -0.002801741, 0.08283414, 0.9965238, 0.06666667, 1, 0.01967914, -0.008080568, 0.08267959, 0.9963491, 0.1, 1, 0.016934745, -0.011066535, 0.08265565, 0.9963728, 0.13333334, 1, -0.0012123155, -0.011362401, 0.08287228, 0.99649465, 0.16666667, 1, -0.022150354, -0.011699128, 0.083088264, 0.9962273, 0.2, 1, -0.038894236, -0.011964824, 0.08323487, 0.99569875, 0.23333333, 1, -0.04168394, -0.012008782, 0.08325702, 0.99558353, 0.26666668, 1, -0.036104225, -0.0119207725, 0.08321206, 0.9958063, 0.3, 1, -0.024951922, -0.011115544, 0.08309917, 0.9961668, 0.33333334, 1, -0.016604291, -0.009361482, 0.082998596, 0.99636734, 0.36666667, 1, -0.012452824, -0.0070786644, 0.08293946, 0.9964516, 0.4, 1, -0.006628941, -0.0045699277, 0.082889, 0.99652624, 0.43333334, 1, -0.0035935934, -0.0023045037, 0.08286925, 0.9965513, 0.46666667, 1, -0.0013861598, -0.00064784597, 0.082862675, 0.99655986, 0.5, 1, -2.7083055e-07, 3.1309467e-06, 0.0828619, 0.99656105)
+tracks/73/type = "rotation_3d"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04")
+tracks/73/interp = 1
+tracks/73/loop_wrap = true
+tracks/73/keys = PackedFloat32Array(0, 1, -9.644239e-09, 1.9980634e-08, 0.07439482, 0.99722886)
+tracks/74/type = "rotation_3d"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05")
+tracks/74/interp = 2
+tracks/74/loop_wrap = false
+tracks/74/keys = PackedFloat32Array(0, 1, 2.0021802e-09, -8.483109e-11, -0.013375024, 0.99991053, 0.033333335, 1, 0.016346894, -0.008895651, -0.01348292, 0.9997359, 0.06666667, 1, 0.037551984, -0.023538204, -0.014097094, 0.99891794, 0.1, 1, 0.030646088, -0.027663834, -0.014214437, 0.99904627, 0.13333334, 1, -0.007112775, -0.019919587, -0.013301116, 0.9996878, 0.16666667, 1, -0.050671734, -0.01098561, -0.012222755, 0.99858016, 0.2, 1, -0.085456744, -0.0038510726, -0.011342453, 0.9962699, 0.23333333, 1, -0.09124544, -0.0026637774, -0.011194308, 0.99576193, 0.26666668, 1, -0.0796652, -0.0050389455, -0.011490215, 0.9967427, 0.3, 1, -0.056244325, -0.008658598, -0.01214808, 0.99830556, 0.33333334, 1, -0.038233656, -0.009298861, -0.0126825, 0.9991451, 0.36666667, 1, -0.028702822, -0.007077842, -0.012982211, 0.99947864, 0.4, 1, -0.015606123, -0.005213966, -0.013239294, 0.99977696, 0.43333334, 1, -0.00839107, -0.0025175847, -0.013338007, 0.9998727, 0.46666667, 1, -0.0031396488, -0.000540375, -0.013371068, 0.9999055, 0.5, 1, 2.0024657e-09, -8.474963e-11, -0.013375035, 0.99991053)
+tracks/75/type = "rotation_3d"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/LeftClavicle_L")
+tracks/75/interp = 2
+tracks/75/loop_wrap = false
+tracks/75/keys = PackedFloat32Array(0, 1, 0.0855048, 0.74550855, 0.033831544, 0.6601223, 0.033333335, 1, 0.095253445, 0.7368144, 0.046393935, 0.6677418, 0.06666667, 1, 0.11540136, 0.71935564, 0.071011424, 0.6812983, 0.1, 1, 0.11455477, 0.7132624, 0.06989503, 0.6879307, 0.13333334, 1, 0.09261396, 0.719642, 0.04349014, 0.68676543, 0.16666667, 1, 0.046010964, 0.72990364, -0.0071236175, 0.68196255, 0.2, 1, 0.023589008, 0.7336206, -0.033384003, 0.6783288, 0.23333333, 1, 0.017757302, 0.7344106, -0.039735183, 0.67730856, 0.26666668, 1, 0.029418608, 0.73277193, -0.027030788, 0.6793005, 0.3, 1, 0.040522136, 0.7322091, -0.013394028, 0.6797415, 0.33333334, 1, 0.052590247, 0.73344463, -4.608297e-05, 0.6777118, 0.36666667, 1, 0.06057919, 0.73658234, 0.008038854, 0.6735815, 0.4, 1, 0.06851963, 0.74001664, 0.016283585, 0.66889113, 0.43333334, 1, 0.07707675, 0.74278855, 0.024996255, 0.66460484, 0.46666667, 1, 0.08295736, 0.7448101, 0.031112434, 0.6613683, 0.5, 1, 0.0855048, 0.74550855, 0.033831544, 0.6601223)
+tracks/76/type = "rotation_3d"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/RightClavicle_R")
+tracks/76/interp = 2
+tracks/76/loop_wrap = false
+tracks/76/keys = PackedFloat32Array(0, 1, 0.7455191, -0.0855018, -0.6601109, 0.03382752, 0.033333335, 1, 0.7443847, -0.09000365, -0.6604918, 0.039259624, 0.06666667, 1, 0.7420479, -0.09847897, -0.66114485, 0.05054016, 0.1, 1, 0.7424673, -0.09823254, -0.6606874, 0.05084159, 0.13333334, 1, 0.7473144, -0.09045569, -0.65708524, 0.03972343, 0.16666667, 1, 0.75482666, -0.07560026, -0.65134597, 0.01642498, 0.2, 1, 0.7593081, -0.06980612, -0.6469653, 0.0037751144, 0.23333333, 1, 0.7609099, -0.06873383, -0.64520663, 0.0004662354, 0.26666668, 1, 0.76024055, -0.07248306, -0.64555204, 0.0065673925, 0.3, 1, 0.7596626, -0.07569846, -0.6457638, 0.013096704, 0.33333334, 1, 0.758926, -0.079064816, -0.64606583, 0.019469779, 0.36666667, 1, 0.75806266, -0.08098181, -0.64671636, 0.023258034, 0.4, 1, 0.755095, -0.08222842, -0.6498774, 0.027006071, 0.43333334, 1, 0.7508707, -0.08385038, -0.65439045, 0.030584589, 0.46666667, 1, 0.74715316, -0.08494945, -0.6583813, 0.032861777, 0.5, 1, 0.7455191, -0.08550181, -0.6601109, 0.033827525)
+tracks/77/type = "position_3d"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/77/interp = 2
+tracks/77/loop_wrap = false
+tracks/77/keys = PackedFloat32Array(0, 1, 0.2093545, -0.043533396, 2.1673936e-06, 0.033333335, 1, 0.20927133, -0.043639198, -0.005642526, 0.06666667, 1, 0.20873702, -0.044196934, -0.015857037, 0.1, 1, 0.2083718, -0.04419578, -0.02088831, 0.13333334, 1, 0.20860682, -0.043328136, -0.019929726, 0.16666667, 1, 0.20882885, -0.042593285, -0.018768318, 0.2, 1, 0.20896727, -0.04221111, -0.0178288, 0.23333333, 1, 0.20898686, -0.042164974, -0.017673321, 0.26666668, 1, 0.20894654, -0.042262197, -0.017984783, 0.3, 1, 0.20891942, -0.04259213, -0.017507356, 0.33333334, 1, 0.20900685, -0.042955354, -0.015123316, 0.36666667, 1, 0.20915402, -0.043204352, -0.01145071, 0.4, 1, 0.20926319, -0.043412004, -0.0075138486, 0.43333334, 1, 0.20933025, -0.043500718, -0.0037706085, 0.46666667, 1, 0.20935085, -0.043529853, -0.0010313184, 0.5, 1, 0.2093545, -0.043533396, 2.1673936e-06)
+tracks/78/type = "rotation_3d"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/78/interp = 2
+tracks/78/loop_wrap = false
+tracks/78/keys = PackedFloat32Array(0, 1, 1.13177165e-08, -2.9429785e-08, -0.094318524, 0.99554205, 0.033333335, 1, -0.025270175, 0.0108013535, -0.09415562, 0.9951781, 0.06666667, 1, -0.058510277, 0.029546108, -0.09326609, 0.9934813, 0.1, 1, -0.049040355, 0.03705435, -0.09315688, 0.9937524, 0.13333334, 1, 0.0073871473, 0.031727575, -0.094350524, 0.9950059, 0.16666667, 1, 0.07246162, 0.025528098, -0.09535059, 0.9924746, 0.2, 1, 0.12431638, 0.020544456, -0.09585811, 0.9873878, 0.23333333, 1, 0.13293003, 0.01971284, -0.095917374, 0.98627627, 0.26666668, 1, 0.11569345, 0.021375902, -0.09579167, 0.988424, 0.3, 1, 0.0809561, 0.022920905, -0.095376916, 0.99187905, 0.33333334, 1, 0.054530285, 0.020818641, -0.094946176, 0.9937697, 0.36666667, 1, 0.04092562, 0.01578277, -0.09467505, 0.9945414, 0.4, 1, 0.022046397, 0.010674995, -0.09444507, 0.9952287, 0.43333334, 1, 0.011897425, 0.0053024935, -0.094352804, 0.99545366, 0.46666667, 1, 0.004512569, 0.0013690328, -0.094322056, 0.99553055, 0.5, 1, 1.13177165e-08, -2.9429785e-08, -0.094318524, 0.99554205)
+tracks/79/type = "position_3d"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/79/interp = 1
+tracks/79/loop_wrap = true
+tracks/79/keys = PackedFloat32Array(0, 1, 0.009693318, 0.014514124, 2.0080172e-07)
+tracks/80/type = "rotation_3d"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/80/interp = 1
+tracks/80/loop_wrap = true
+tracks/80/keys = PackedFloat32Array(0, 1, 0.49999738, 0.50000256, 0.5000026, -0.49999738)
+tracks/81/type = "position_3d"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/81/interp = 1
+tracks/81/loop_wrap = true
+tracks/81/keys = PackedFloat32Array(0, 1, 0.070813596, 0.0139289275, 0.002847619)
+tracks/82/type = "rotation_3d"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/82/interp = 1
+tracks/82/loop_wrap = true
+tracks/82/keys = PackedFloat32Array(0, 1, -0.711919, -0.12110917, 0.017120825, 0.6915279)
+tracks/83/type = "scale_3d"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/83/interp = 1
+tracks/83/loop_wrap = true
+tracks/83/keys = PackedFloat32Array(0, 1, 1, 0.99999994, 0.9999999)
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L:visible")
+tracks/84/interp = 0
+tracks/84/loop_wrap = true
+tracks/84/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+tracks/85/type = "position_3d"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/85/interp = 1
+tracks/85/loop_wrap = true
+tracks/85/keys = PackedFloat32Array(0, 1, -0.07080214, -0.013989105, -0.0028374717)
+tracks/86/type = "rotation_3d"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/86/interp = 1
+tracks/86/loop_wrap = true
+tracks/86/keys = PackedFloat32Array(0, 1, -0.12137547, 0.7119705, 0.6914197, -0.017458694)
+tracks/87/type = "scale_3d"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/87/interp = 1
+tracks/87/loop_wrap = true
+tracks/87/keys = PackedFloat32Array(0, 1, 1.0000001, 1, 1)
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R:visible")
+tracks/88/interp = 0
+tracks/88/loop_wrap = true
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+metadata/weapon_tweaker_tracks = SubResource("Resource_nbiog")
+
+[sub_resource type="Resource" id="Resource_654rc"]
+script = ExtResource("1_7uf60")
+markers = Array[Dictionary]([{
+"name": "ContactStart",
+"time": 0.2
+}, {
+"name": "ContactEnd",
+"time": 0.26666666666666666
+}, {
+"name": "ChainOpen",
+"time": 0.3333333333333333
+}])
+
+[sub_resource type="Animation" id="Animation_hyypo"]
+length = 0.6333333333333333
+markers = [{
+"color": Color(1, 1, 1, 1),
+"name": &"ContactStart",
+"time": 0.2
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"ContactEnd",
+"time": 0.26666666666666666
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"ChainOpen",
+"time": 0.3333333333333333
+}]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:left_arm_mode")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:left_grip")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:left_thumb_opposition")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:left_finger_spread")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:left_thumb_curl")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:left_index_curl")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:left_middle_curl")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:left_ring_curl")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath(".:left_pinky_curl")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath(".:right_arm_mode")
+tracks/9/interp = 0
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath(".:right_grip")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath(".:right_thumb_opposition")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath(".:right_finger_spread")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath(".:right_thumb_curl")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath(".:right_index_curl")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath(".:right_middle_curl")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath(".:right_ring_curl")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath(".:right_pinky_curl")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/18/type = "position_3d"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = PackedFloat32Array(0, 1, 0.48432952, 1.0270088, 0.16481262)
+tracks/19/type = "rotation_3d"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = PackedFloat32Array(0, 1, 0.8504702, -0.411108, 0.28096384, 0.1695585)
+tracks/20/type = "position_3d"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Controls/LeftArm/IK/ElbowTarget_L")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = PackedFloat32Array(0, 1, 0.37997347, 1.1429765, -0.16354252)
+tracks/21/type = "rotation_3d"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Controls/LeftArm/FK/UpperArm_L")
+tracks/21/interp = 2
+tracks/21/loop_wrap = false
+tracks/21/keys = PackedFloat32Array(0, 1, 0.7844612, -0.2011196, 0.50747687, -0.29434475, 0.033333335, 1, 0.7915439, -0.20448203, 0.49265566, -0.2982209, 0.06666667, 1, 0.80403346, -0.2076471, 0.46650538, -0.30460733, 0.1, 1, 0.81608766, -0.20694155, 0.44297707, -0.3081355, 0.13333334, 1, 0.8368235, -0.20627445, 0.40632334, -0.30344447, 0.16666667, 1, 0.85281426, -0.17569949, 0.39105862, -0.29817894, 0.2, 1, 0.8651493, -0.107822865, 0.38145247, -0.30722132, 0.23333333, 1, 0.8700485, -0.022601975, 0.36435965, -0.33128044, 0.26666668, 1, 0.8686323, 0.03851847, 0.3419359, -0.35647452, 0.3, 1, 0.8684795, 0.059812147, 0.30530742, -0.3859446, 0.33333334, 1, 0.8781117, 0.048481833, 0.25297648, -0.4032025, 0.36666667, 1, 0.8868754, 0.028810097, 0.21971506, -0.40539774, 0.4, 1, 0.8907883, 0.011935087, 0.20423965, -0.40575838, 0.43333334, 1, 0.8885815, -0.015904084, 0.22421001, -0.39987478, 0.46666667, 1, 0.8807802, -0.05702328, 0.26452625, -0.38858777, 0.5, 1, 0.86457515, -0.113610566, 0.3352934, -0.35662416, 0.53333336, 1, 0.83600783, -0.17452767, 0.417872, -0.30986124, 0.56666666, 1, 0.8100547, -0.20063803, 0.46513173, -0.29531032, 0.6, 1, 0.79116875, -0.20259814, 0.4966232, -0.29389024, 0.6333333, 1, 0.78446114, -0.20111962, 0.50747687, -0.29434475)
+tracks/22/type = "rotation_3d"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L")
+tracks/22/interp = 2
+tracks/22/loop_wrap = false
+tracks/22/keys = PackedFloat32Array(0, 1, -0.06714376, 0.1472273, -0.5458338, 0.82212, 0.033333335, 1, -0.066883594, 0.15092091, -0.56085193, 0.81129193, 0.06666667, 1, -0.06636702, 0.15729873, -0.5868309, 0.7915062, 0.1, 1, -0.06585917, 0.16269329, -0.6088527, 0.7736226, 0.13333334, 1, -0.06515979, 0.16913584, -0.6352163, 0.75076467, 0.16666667, 1, -0.06526911, 0.16818959, -0.63133967, 0.75422966, 0.2, 1, -0.06608747, 0.16035591, -0.5993052, 0.78150606, 0.23333333, 1, -0.067030326, 0.14888543, -0.55257314, 0.8173145, 0.26666668, 1, -0.06752446, 0.14095065, -0.5203536, 0.83952695, 0.3, 1, -0.06742022, 0.14279748, -0.5278455, 0.83453137, 0.33333334, 1, -0.0669379, 0.15018131, -0.55784315, 0.8134961, 0.36666667, 1, -0.06650635, 0.15568133, -0.58023715, 0.79665875, 0.4, 1, -0.0662173, 0.15896544, -0.59363, 0.7860971, 0.43333334, 1, -0.06593554, 0.16192552, -0.60571605, 0.776235, 0.46666667, 1, -0.065627515, 0.1649365, -0.6180243, 0.7658557, 0.5, 1, -0.065629795, 0.16491465, -0.617935, 0.76593226, 0.53333336, 1, -0.06603981, 0.16085541, -0.60134494, 0.7798388, 0.56666666, 1, -0.066497095, 0.1557916, -0.58068615, 0.79631066, 0.6, 1, -0.066964336, 0.14981566, -0.5563561, 0.814579, 0.6333333, 1, -0.06714376, 0.1472273, -0.5458338, 0.82212)
+tracks/23/type = "rotation_3d"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L/Wrist_L")
+tracks/23/interp = 2
+tracks/23/loop_wrap = false
+tracks/23/keys = PackedFloat32Array(0, 1, -0.6815446, -0.1333924, 0.14417797, 0.7049228, 0.033333335, 1, -0.68010813, -0.1443134, 0.14877157, 0.70320237, 0.06666667, 1, -0.6778284, -0.16275954, 0.15940388, 0.699034, 0.1, 1, -0.67961806, -0.17966212, 0.17311288, 0.68983525, 0.13333334, 1, -0.70677376, -0.19890873, 0.21069574, 0.6453786, 0.16666667, 1, -0.76016235, -0.19768174, 0.2527676, 0.56496346, 0.2, 1, -0.8306469, -0.16541268, 0.2859201, 0.44823444, 0.23333333, 1, -0.89085746, -0.114445865, 0.29794282, 0.32327265, 0.26666668, 1, -0.9218411, -0.078299046, 0.2973514, 0.2359246, 0.3, 1, -0.9382036, -0.06088362, 0.28419235, 0.18788812, 0.33333334, 1, -0.94544494, -0.054902785, 0.28003362, 0.15716462, 0.36666667, 1, -0.94601446, -0.055262994, 0.2838286, 0.14643764, 0.4, 1, -0.9454107, -0.0577328, 0.28458056, 0.14791675, 0.43333334, 1, -0.9370123, -0.07576733, 0.27840275, 0.19687347, 0.46666667, 1, -0.9142311, -0.1070376, 0.266239, 0.28607902, 0.5, 1, -0.85855603, -0.14764623, 0.25197828, 0.42141324, 0.53333336, 1, -0.77245575, -0.17088692, 0.22497346, 0.5687677, 0.56666666, 1, -0.7176626, -0.16002235, 0.18732373, 0.65135485, 0.6, 1, -0.6900979, -0.14185, 0.1557539, 0.6923758, 0.6333333, 1, -0.6815446, -0.1333924, 0.14417797, 0.7049228)
+tracks/24/type = "rotation_3d"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/ThumbProximal_L")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = PackedFloat32Array(0, 1, 0.56067175, 0.33714566, -0.04469906, 0.7549715)
+tracks/25/type = "rotation_3d"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/IntermediateParent/ThumbIntermediate_L")
+tracks/25/interp = 1
+tracks/25/loop_wrap = true
+tracks/25/keys = PackedFloat32Array(0, 1, -1.6833276e-07, -1.5131035e-07, 0.17364775, 0.98480785)
+tracks/26/type = "rotation_3d"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/DistalParent/ThumbDistal_L")
+tracks/26/interp = 1
+tracks/26/loop_wrap = true
+tracks/26/keys = PackedFloat32Array(0, 1, 3.73952e-07, 2.7532218e-07, 0.08715633, 0.99619466)
+tracks/27/type = "rotation_3d"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IndexMetacarpal_L")
+tracks/27/interp = 1
+tracks/27/loop_wrap = true
+tracks/27/keys = PackedFloat32Array(0, 1, 0.06966088, 0.052208997, -0.0036508455, 0.9961969)
+tracks/28/type = "rotation_3d"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/ProximalParent/IndexProximal_L")
+tracks/28/interp = 1
+tracks/28/loop_wrap = true
+tracks/28/keys = PackedFloat32Array(0, 1, 1.18684035e-07, 3.631449e-07, 0.17364773, 0.98480785)
+tracks/29/type = "rotation_3d"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IntermediateParent/IndexIntermediate_L")
+tracks/29/interp = 1
+tracks/29/loop_wrap = true
+tracks/29/keys = PackedFloat32Array(0, 1, 7.266878e-07, 4.3111962e-07, 0.10452822, 0.9945219)
+tracks/30/type = "rotation_3d"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/DistalParent/IndexDistal_L")
+tracks/30/interp = 1
+tracks/30/loop_wrap = true
+tracks/30/keys = PackedFloat32Array(0, 1, -6.5791477e-07, -2.2991499e-06, 0.034904003, 0.99939066)
+tracks/31/type = "rotation_3d"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/MiddleMetacarpal_L")
+tracks/31/interp = 1
+tracks/31/loop_wrap = true
+tracks/31/keys = PackedFloat32Array(0, 1, 0.006593883, -0.0090216985, -0.04355604, 0.99898845)
+tracks/32/type = "rotation_3d"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/ProximalParent/MiddleProximal_L")
+tracks/32/interp = 1
+tracks/32/loop_wrap = true
+tracks/32/keys = PackedFloat32Array(0, 1, -5.522345e-08, -3.1991544e-07, 0.20791186, 0.97814757)
+tracks/33/type = "rotation_3d"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/IntermediateParent/MiddleIntermediate_L")
+tracks/33/interp = 1
+tracks/33/loop_wrap = true
+tracks/33/keys = PackedFloat32Array(0, 1, -2.0899743e-07, -4.586596e-07, 0.17364863, 0.98480767)
+tracks/34/type = "rotation_3d"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/DistalParent/MiddleDistal_L")
+tracks/34/interp = 1
+tracks/34/loop_wrap = true
+tracks/34/keys = PackedFloat32Array(0, 1, 5.258191e-07, 8.2938266e-07, 0.0348988, 0.99939084)
+tracks/35/type = "rotation_3d"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/RingMetacarpal_L")
+tracks/35/interp = 1
+tracks/35/loop_wrap = true
+tracks/35/keys = PackedFloat32Array(0, 1, -0.017356621, -0.104511835, -0.0018245009, 0.9943705)
+tracks/36/type = "rotation_3d"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/ProximalParent/RingProximal_L")
+tracks/36/interp = 1
+tracks/36/loop_wrap = true
+tracks/36/keys = PackedFloat32Array(0, 1, -1.9612983e-07, -5.5632984e-07, 0.15643509, 0.98768824)
+tracks/37/type = "rotation_3d"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/IntermediateParent/RingIntermediate_L")
+tracks/37/interp = 1
+tracks/37/loop_wrap = true
+tracks/37/keys = PackedFloat32Array(0, 1, 6.305506e-07, 1.2444076e-06, 0.21643855, 0.97629625)
+tracks/38/type = "rotation_3d"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/DistalParent/RingDistal_L")
+tracks/38/interp = 1
+tracks/38/loop_wrap = true
+tracks/38/keys = PackedFloat32Array(0, 1, -8.6276054e-07, -2.31328e-06, 0.04362239, 0.99904805)
+tracks/39/type = "rotation_3d"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/PinkyMetacarpal_L")
+tracks/39/interp = 1
+tracks/39/loop_wrap = true
+tracks/39/keys = PackedFloat32Array(0, 1, -0.0672795, -0.18101138, 0.087497376, 0.9772679)
+tracks/40/type = "rotation_3d"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/ProximalParent/PinkyProximal_L")
+tracks/40/interp = 1
+tracks/40/loop_wrap = true
+tracks/40/keys = PackedFloat32Array(0, 1, 1.5357828e-07, 3.7879525e-07, 0.1045281, 0.9945219)
+tracks/41/type = "rotation_3d"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/IntermediateParent/PinkyIntermediate_L")
+tracks/41/interp = 1
+tracks/41/loop_wrap = true
+tracks/41/keys = PackedFloat32Array(0, 1, 6.946089e-07, 1.0316289e-06, 0.17364751, 0.98480785)
+tracks/42/type = "rotation_3d"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/DistalParent/PinkyDistal_L")
+tracks/42/interp = 1
+tracks/42/loop_wrap = true
+tracks/42/keys = PackedFloat32Array(0, 1, -3.2616174e-07, -7.505214e-07, 0.034900326, 0.9993908)
+tracks/43/type = "position_3d"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/43/interp = 1
+tracks/43/loop_wrap = true
+tracks/43/keys = PackedFloat32Array(0, 1, -0.4845554, 1.0266916, 0.16467041)
+tracks/44/type = "rotation_3d"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/44/interp = 1
+tracks/44/loop_wrap = true
+tracks/44/keys = PackedFloat32Array(0, 1, -0.16955982, 0.28096578, 0.41110894, 0.85046875)
+tracks/45/type = "position_3d"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("Controls/RightArm/IK/ElbowTarget_R")
+tracks/45/interp = 1
+tracks/45/loop_wrap = true
+tracks/45/keys = PackedFloat32Array(0, 1, -0.38030297, 1.1425838, -0.16355762)
+tracks/46/type = "rotation_3d"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("Controls/RightArm/FK/UpperArm_R")
+tracks/46/interp = 2
+tracks/46/loop_wrap = false
+tracks/46/keys = PackedFloat32Array(0, 1, 0.29434392, 0.5074801, 0.20111968, 0.7844594, 0.033333335, 1, 0.2793243, 0.53286767, 0.17194206, 0.78004223, 0.06666667, 1, 0.315515, 0.5363523, 0.044805303, 0.78151715, 0.1, 1, 0.39149624, 0.47465017, -0.1205787, 0.779037, 0.13333334, 1, 0.38857466, 0.46489924, -0.18816908, 0.7729624, 0.16666667, 1, 0.40339994, 0.4463166, -0.23671055, 0.76291424, 0.2, 1, 0.44159308, 0.4147205, -0.27233544, 0.7475532, 0.23333333, 1, 0.4971604, 0.39757845, -0.2209865, 0.7388693, 0.26666668, 1, 0.46969748, 0.5391534, -0.21417926, 0.6654511, 0.3, 1, 0.456281, 0.68057454, -0.12689808, 0.55903745, 0.33333334, 1, 0.44708043, 0.7301294, -0.08228555, 0.5101561, 0.36666667, 1, 0.39356506, 0.7719452, 0.19148514, 0.4610213, 0.4, 1, 0.3720417, 0.740969, 0.31244376, 0.46360415, 0.43333334, 1, 0.39397103, 0.66280353, 0.37845495, 0.5121037, 0.46666667, 1, 0.48310906, 0.58336055, 0.24634893, 0.6046555, 0.5, 1, 0.4644704, 0.5242003, 0.18027271, 0.6906396, 0.53333336, 1, 0.42731932, 0.49065822, 0.12967612, 0.7482225, 0.56666666, 1, 0.32513532, 0.51214945, 0.1924178, 0.77134, 0.6, 1, 0.29362875, 0.5105015, 0.20230846, 0.7824587, 0.6333333, 1, 0.29434392, 0.50748, 0.20111968, 0.7844594)
+tracks/47/type = "rotation_3d"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R")
+tracks/47/interp = 2
+tracks/47/loop_wrap = false
+tracks/47/keys = PackedFloat32Array(0, 1, -0.0671402, 0.14722386, -0.5458355, 0.8221198, 0.033333335, 1, -0.06737288, 0.14354858, -0.530916, 0.83245593, 0.06666667, 1, -0.06767192, 0.13807859, -0.50874317, 0.8470745, 0.1, 1, -0.06787583, 0.13361809, -0.49068928, 0.8583491, 0.13333334, 1, -0.06805225, 0.12895818, -0.47185382, 0.86953586, 0.16666667, 1, -0.06828043, 0.120568804, -0.4380031, 0.888231, 0.2, 1, -0.06840717, 0.11124161, -0.40045452, 0.90696305, 0.23333333, 1, -0.06820011, 0.124018624, -0.45191363, 0.8807623, 0.26666668, 1, -0.06747697, 0.14175598, -0.5236455, 0.8373455, 0.3, 1, -0.06680886, 0.15185188, -0.56464815, 0.8084863, 0.33333334, 1, -0.067158125, 0.14695416, -0.54474, 0.8228928, 0.36666667, 1, -0.06724091, 0.14568253, -0.5395764, 0.82650626, 0.4, 1, -0.066630736, 0.1541154, -0.5738603, 0.8015567, 0.43333334, 1, -0.065780036, 0.16340661, -0.61175483, 0.77118564, 0.46666667, 1, -0.065067396, 0.16985402, -0.6381334, 0.7481321, 0.5, 1, -0.06568801, 0.16429567, -0.615388, 0.76810783, 0.53333336, 1, -0.066581696, 0.15471475, -0.57630086, 0.7996922, 0.56666666, 1, -0.06713383, 0.14731844, -0.54621947, 0.82184833, 0.6, 1, -0.06719292, 0.14642617, -0.5425958, 0.82439935, 0.6333333, 1, -0.067140184, 0.14722385, -0.5458355, 0.8221198)
+tracks/48/type = "rotation_3d"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R/Wrist_R")
+tracks/48/interp = 2
+tracks/48/loop_wrap = false
+tracks/48/keys = PackedFloat32Array(0, 1, -0.6815471, -0.13339186, 0.14417781, 0.70492053, 0.033333335, 1, -0.7354798, -0.2005487, 0.20795748, 0.6128649, 0.06666667, 1, -0.88567156, -0.13780525, 0.36198187, 0.2560562, 0.1, 1, -0.90623367, 0.057940632, 0.38779816, -0.15810129, 0.13333334, 1, -0.88466173, 0.10587564, 0.34476852, -0.29546335, 0.16666667, 1, -0.82825136, 0.15238133, 0.332966, -0.42416176, 0.2, 1, -0.7756907, 0.19054015, 0.33639532, -0.49883536, 0.23333333, 1, -0.6350969, 0.28891155, 0.52882195, -0.4832488, 0.26666668, 1, -0.5331989, 0.13768263, 0.4161813, -0.72355753, 0.3, 1, -0.52210784, 0.08194517, 0.34429675, -0.775982, 0.33333334, 1, -0.47547427, 0.19530298, 0.14644986, -0.8451825, 0.36666667, 1, -0.72722334, 0.18172789, 0.251828, -0.6121305, 0.4, 1, -0.8227525, 0.15231255, 0.26722252, -0.4779868, 0.43333334, 1, -0.8699018, 0.17446724, 0.22779216, -0.4011768, 0.46666667, 1, -0.916692, 0.032143753, 0.29448107, -0.2681854, 0.5, 1, -0.8994915, -0.13836974, 0.41395417, 0.02027023, 0.53333336, 1, -0.83283806, -0.25110978, 0.3743571, 0.32121867, 0.56666666, 1, -0.7089503, -0.25272205, 0.23946635, 0.6133327, 0.6, 1, -0.68281114, -0.17340328, 0.1728543, 0.6883471, 0.6333333, 1, -0.6815471, -0.13339186, 0.14417781, 0.70492053)
+tracks/49/type = "rotation_3d"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/ThumbProximal_R")
+tracks/49/interp = 1
+tracks/49/loop_wrap = true
+tracks/49/keys = PackedFloat32Array(0, 1, 0.56067467, 0.33714467, -0.044698194, 0.75496984)
+tracks/50/type = "rotation_3d"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/IntermediateParent/ThumbIntermediate_R")
+tracks/50/interp = 1
+tracks/50/loop_wrap = true
+tracks/50/keys = PackedFloat32Array(0, 1, -8.312614e-07, -1.7447984e-07, 0.17364828, 0.9848077)
+tracks/51/type = "rotation_3d"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/DistalParent/ThumbDistal_R")
+tracks/51/interp = 1
+tracks/51/loop_wrap = true
+tracks/51/keys = PackedFloat32Array(0, 1, -7.1050886e-07, 2.1782707e-06, 0.08715443, 0.99619484)
+tracks/52/type = "rotation_3d"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IndexMetacarpal_R")
+tracks/52/interp = 1
+tracks/52/loop_wrap = true
+tracks/52/keys = PackedFloat32Array(0, 1, 0.06966105, 0.052208398, -0.0036509554, 0.9961969)
+tracks/53/type = "rotation_3d"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/ProximalParent/IndexProximal_R")
+tracks/53/interp = 1
+tracks/53/loop_wrap = true
+tracks/53/keys = PackedFloat32Array(0, 1, -1.0464059e-06, -9.0218816e-07, 0.17364828, 0.9848077)
+tracks/54/type = "rotation_3d"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IntermediateParent/IndexIntermediate_R")
+tracks/54/interp = 1
+tracks/54/loop_wrap = true
+tracks/54/keys = PackedFloat32Array(0, 1, -1.1649473e-06, 1.6744953e-07, 0.10452828, 0.9945219)
+tracks/55/type = "rotation_3d"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/DistalParent/IndexDistal_R")
+tracks/55/interp = 1
+tracks/55/loop_wrap = true
+tracks/55/keys = PackedFloat32Array(0, 1, 4.5289883e-07, 7.8045845e-09, 0.034900267, 0.9993908)
+tracks/56/type = "rotation_3d"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/MiddleMetacarpal_R")
+tracks/56/interp = 1
+tracks/56/loop_wrap = true
+tracks/56/keys = PackedFloat32Array(0, 1, 0.006593962, -0.009022359, -0.04355592, 0.99898845)
+tracks/57/type = "rotation_3d"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/ProximalParent/MiddleProximal_R")
+tracks/57/interp = 1
+tracks/57/loop_wrap = true
+tracks/57/keys = PackedFloat32Array(0, 1, -1.3348855e-06, -9.787885e-07, 0.20791179, 0.97814757)
+tracks/58/type = "rotation_3d"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/IntermediateParent/MiddleIntermediate_R")
+tracks/58/interp = 1
+tracks/58/loop_wrap = true
+tracks/58/keys = PackedFloat32Array(0, 1, 1.5509303e-07, -2.643202e-06, 0.17364636, 0.9848081)
+tracks/59/type = "rotation_3d"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/DistalParent/MiddleDistal_R")
+tracks/59/interp = 1
+tracks/59/loop_wrap = true
+tracks/59/keys = PackedFloat32Array(0, 1, -9.1767987e-07, 1.3717435e-06, 0.034900032, 0.9993908)
+tracks/60/type = "rotation_3d"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/RingMetacarpal_R")
+tracks/60/interp = 1
+tracks/60/loop_wrap = true
+tracks/60/keys = PackedFloat32Array(0, 1, -0.017356556, -0.10451281, -0.0018244878, 0.9943704)
+tracks/61/type = "rotation_3d"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/ProximalParent/RingProximal_R")
+tracks/61/interp = 1
+tracks/61/loop_wrap = true
+tracks/61/keys = PackedFloat32Array(0, 1, -9.853629e-07, -3.5454235e-07, 0.15643471, 0.9876883)
+tracks/62/type = "rotation_3d"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/IntermediateParent/RingIntermediate_R")
+tracks/62/interp = 1
+tracks/62/loop_wrap = true
+tracks/62/keys = PackedFloat32Array(0, 1, -1.4070532e-07, -1.2692095e-06, 0.21643807, 0.97629637)
+tracks/63/type = "rotation_3d"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/DistalParent/RingDistal_R")
+tracks/63/interp = 1
+tracks/63/loop_wrap = true
+tracks/63/keys = PackedFloat32Array(0, 1, 1.5567907e-07, -9.960662e-07, 0.04361889, 0.99904823)
+tracks/64/type = "rotation_3d"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/PinkyMetacarpal_R")
+tracks/64/interp = 1
+tracks/64/loop_wrap = true
+tracks/64/keys = PackedFloat32Array(0, 1, -0.06727943, -0.18101221, 0.08749695, 0.9772678)
+tracks/65/type = "rotation_3d"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/ProximalParent/PinkyProximal_R")
+tracks/65/interp = 1
+tracks/65/loop_wrap = true
+tracks/65/keys = PackedFloat32Array(0, 1, -2.6688877e-08, -7.447145e-07, 0.10452829, 0.9945219)
+tracks/66/type = "rotation_3d"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/IntermediateParent/PinkyIntermediate_R")
+tracks/66/interp = 1
+tracks/66/loop_wrap = true
+tracks/66/keys = PackedFloat32Array(0, 1, 5.593752e-07, -1.7609918e-06, 0.17364602, 0.98480815)
+tracks/67/type = "rotation_3d"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/DistalParent/PinkyDistal_R")
+tracks/67/interp = 1
+tracks/67/loop_wrap = true
+tracks/67/keys = PackedFloat32Array(0, 1, -4.9390195e-08, -3.2522962e-07, 0.03489885, 0.99939084)
+tracks/68/type = "position_3d"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("Controls/Spine/Pelvis")
+tracks/68/interp = 1
+tracks/68/loop_wrap = true
+tracks/68/keys = PackedFloat32Array(0, 1, -4.4209336e-10, 0.9211555, 0.024925508)
+tracks/69/type = "rotation_3d"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("Controls/Spine/Pelvis")
+tracks/69/interp = 1
+tracks/69/loop_wrap = true
+tracks/69/keys = PackedFloat32Array(0, 1, -0.490963, -0.5088764, 0.49096304, 0.5088766)
+tracks/70/type = "rotation_3d"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("Controls/Spine/Pelvis/Spine01")
+tracks/70/interp = 1
+tracks/70/loop_wrap = true
+tracks/70/keys = PackedFloat32Array(0, 1, 1.8227428e-07, 1.9477093e-06, -0.095412284, 0.9954378)
+tracks/71/type = "rotation_3d"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02")
+tracks/71/interp = 1
+tracks/71/loop_wrap = true
+tracks/71/keys = PackedFloat32Array(0, 1, -5.8738707e-09, 3.461533e-08, 0.06384248, 0.99796)
+tracks/72/type = "rotation_3d"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03")
+tracks/72/interp = 2
+tracks/72/loop_wrap = false
+tracks/72/keys = PackedFloat32Array(0, 1, -2.7083053e-07, 3.1309464e-06, 0.08286191, 0.99656105, 0.033333335, 1, -0.005613294, 0.0016849102, 0.082850575, 0.9965448, 0.06666667, 1, -0.016844131, 0.005402216, 0.0827541, 0.996413, 0.1, 1, -0.025281068, 0.009163287, 0.082592025, 0.9962206, 0.13333334, 1, -0.028100315, 0.0108889025, 0.08250838, 0.99613464, 0.16666667, 1, -0.014143644, 0.011118552, 0.082690515, 0.9964129, 0.2, 1, 0.010983481, 0.011526432, 0.08297775, 0.9964242, 0.23333333, 1, 0.036103673, 0.011927032, 0.083212554, 0.99580616, 0.26666668, 1, 0.047261816, 0.012102669, 0.08330005, 0.99532956, 0.3, 1, 0.04447278, 0.012058902, 0.08327914, 0.9954604, 0.33333334, 1, 0.033313375, 0.011882886, 0.08318904, 0.99590594, 0.36666667, 1, 0.022156212, 0.0113165155, 0.08308028, 0.9962323, 0.4, 1, 0.015194534, 0.010162455, 0.08299987, 0.9963819, 0.43333334, 1, 0.011031492, 0.0085859485, 0.08294742, 0.9964559, 0.46666667, 1, 0.0057558645, 0.006711, 0.08289735, 0.9965189, 0.5, 1, 0.0027151457, 0.004778576, 0.08287382, 0.9965449, 0.53333336, 1, 0.0019065406, 0.0029756334, 0.08286711, 0.9965543, 0.56666666, 1, -2.3485281e-05, 0.0014346389, 0.0828618, 0.99656004, 0.6, 1, -6.5791e-06, 0.0003921278, 0.08286189, 0.996561, 0.6333333, 1, -2.708305e-07, 3.1309467e-06, 0.0828619, 0.99656105)
+tracks/73/type = "rotation_3d"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04")
+tracks/73/interp = 1
+tracks/73/loop_wrap = true
+tracks/73/keys = PackedFloat32Array(0, 1, -9.644239e-09, 1.9980634e-08, 0.07439482, 0.99722886)
+tracks/74/type = "rotation_3d"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05")
+tracks/74/interp = 2
+tracks/74/loop_wrap = false
+tracks/74/keys = PackedFloat32Array(0, 1, 2.0024622e-09, -8.4913014e-11, -0.013375034, 0.99991053, 0.033333335, 1, -0.010968314, 0.005590195, -0.013418482, 0.9998342, 0.06666667, 1, -0.03276296, 0.017409392, -0.013791884, 0.9992163, 0.1, 1, -0.048724078, 0.02803154, -0.014431573, 0.99831456, 0.13333334, 1, -0.05386006, 0.03242488, -0.014767358, 0.99791265, 0.16666667, 1, -0.024838967, 0.026472779, -0.014075921, 0.99924177, 0.2, 1, 0.027446222, 0.015749162, -0.012800564, 0.99941725, 0.23333333, 1, 0.079665124, 0.005038935, -0.011488642, 0.9967427, 0.26666668, 1, 0.10281327, 0.00029111587, -0.01089473, 0.994641, 0.3, 1, 0.097030945, 0.0014771159, -0.011043785, 0.995219, 0.33333334, 1, 0.07387094, 0.0062273536, -0.011636099, 0.99718046, 0.36666667, 1, 0.05052899, 0.010281835, -0.012260876, 0.9985944, 0.4, 1, 0.03563088, 0.011372865, -0.012683475, 0.9992198, 0.43333334, 1, 0.026360752, 0.0104297865, -0.012948969, 0.9995142, 0.46666667, 1, 0.014658297, 0.009457593, -0.013199123, 0.99976075, 0.5, 1, 0.0075673275, 0.0073634833, -0.013315046, 0.9998556, 0.53333336, 1, 0.005159993, 0.004484617, -0.013348914, 0.9998875, 0.56666666, 1, 0.0005310514, 0.0025892365, -0.01337499, 0.9999071, 0.6, 1, 0.00014430904, 0.0007035976, -0.013375024, 0.9999103, 0.6333333, 1, 2.0021802e-09, -8.483109e-11, -0.013375024, 0.99991053)
+tracks/75/type = "rotation_3d"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/LeftClavicle_L")
+tracks/75/interp = 2
+tracks/75/loop_wrap = false
+tracks/75/keys = PackedFloat32Array(0, 1, 0.0855048, 0.74550855, 0.033831537, 0.6601223, 0.033333335, 1, 0.087774254, 0.7449442, 0.03653239, 0.6603175, 0.06666667, 1, 0.094333395, 0.74321675, 0.044836003, 0.66084784, 0.1, 1, 0.09944485, 0.7419611, 0.052088533, 0.66097754, 0.13333334, 1, 0.10241086, 0.7425921, 0.056893647, 0.65941805, 0.16666667, 1, 0.09867036, 0.7463127, 0.051571533, 0.65621793, 0.2, 1, 0.08675205, 0.7526324, 0.03254235, 0.65188926, 0.23333333, 1, 0.07257744, 0.7584178, 0.008285895, 0.6476622, 0.26666668, 1, 0.06901419, 0.7605184, 0.00015248204, 0.6456383, 0.3, 1, 0.06894609, 0.76080704, 0.00028484408, 0.64530534, 0.33333334, 1, 0.07018478, 0.7607397, 0.0038941822, 0.6452396, 0.36666667, 1, 0.07550681, 0.7597132, 0.013272091, 0.6457232, 0.4, 1, 0.07896967, 0.75879556, 0.019527623, 0.6462289, 0.43333334, 1, 0.08027927, 0.7574067, 0.022721386, 0.647591, 0.46666667, 1, 0.081838995, 0.7551848, 0.02642708, 0.6498461, 0.5, 1, 0.082737766, 0.7527017, 0.02873505, 0.6525097, 0.53333336, 1, 0.08428939, 0.74998206, 0.031395253, 0.6553141, 0.56666666, 1, 0.08530549, 0.74763787, 0.03319174, 0.6577682, 0.6, 1, 0.08563807, 0.74605274, 0.033879034, 0.6594874, 0.6333333, 1, 0.0855048, 0.74550855, 0.033831544, 0.6601223)
+tracks/76/type = "rotation_3d"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/RightClavicle_R")
+tracks/76/interp = 2
+tracks/76/loop_wrap = false
+tracks/76/keys = PackedFloat32Array(0, 1, 0.7455191, -0.0855018, -0.6601109, 0.03382752, 0.033333335, 1, 0.7406116, -0.09020226, -0.6646436, 0.04008683, 0.06666667, 1, 0.72827965, -0.10503686, -0.67460704, 0.05900318, 0.1, 1, 0.7161983, -0.11720484, -0.6839451, 0.074445106, 0.13333334, 1, 0.70982945, -0.12515758, -0.6881315, 0.08338354, 0.16666667, 1, 0.7132172, -0.11498334, -0.68794966, 0.06946522, 0.2, 1, 0.7232285, -0.07859607, -0.68558276, 0.027194338, 0.23333333, 1, 0.73233634, -0.032549728, -0.6797388, -0.024066033, 0.26666668, 1, 0.73444194, -0.018636782, -0.67720157, -0.040567465, 0.3, 1, 0.7344281, -0.018195238, -0.67725325, -0.04015416, 0.33333334, 1, 0.7336418, -0.022705197, -0.67837644, -0.03255162, 0.36666667, 1, 0.73175156, -0.039968602, -0.6802739, -0.013024823, 0.4, 1, 0.7318044, -0.051959336, -0.67953116, 2.5261877e-05, 0.43333334, 1, 0.7337593, -0.05839539, -0.67686164, 0.0067566396, 0.46666667, 1, 0.73596954, -0.0660851, -0.673618, 0.014844256, 0.5, 1, 0.7387625, -0.07164248, -0.669841, 0.020260813, 0.53333336, 1, 0.7410313, -0.0783854, -0.6663383, 0.026864378, 0.56666666, 1, 0.7430954, -0.08310306, -0.6632509, 0.031643085, 0.6, 1, 0.74475, -0.08531357, -0.6610063, 0.033760443, 0.6333333, 1, 0.7455191, -0.08550181, -0.6601109, 0.033827525)
+tracks/77/type = "position_3d"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/77/interp = 2
+tracks/77/loop_wrap = false
+tracks/77/keys = PackedFloat32Array(0, 1, 0.2093545, -0.043533396, 2.1673936e-06, 0.033333335, 1, 0.20932336, -0.043577336, 0.00343399, 0.06666667, 1, 0.2090455, -0.043946706, 0.010907735, 0.1, 1, 0.20851819, -0.044541456, 0.018196959, 0.13333334, 1, 0.20820948, -0.044834353, 0.021445429, 0.16666667, 1, 0.20841151, -0.04404858, 0.020749534, 0.2, 1, 0.2087183, -0.042949706, 0.019396693, 0.23333333, 1, 0.20894773, -0.0422624, 0.017989164, 0.26666668, 1, 0.2090243, -0.042087834, 0.017368756, 0.3, 1, 0.2090066, -0.042124014, 0.017522857, 0.33333334, 1, 0.20892598, -0.04231848, 0.018145544, 0.36666667, 1, 0.2088719, -0.042636007, 0.018088836, 0.4, 1, 0.20891848, -0.04292389, 0.01664413, 0.43333334, 1, 0.209027, -0.04313936, 0.0142174475, 0.46666667, 1, 0.20913322, -0.043348357, 0.0113540655, 0.5, 1, 0.20923424, -0.043460473, 0.008200138, 0.53333336, 1, 0.2093079, -0.04350292, 0.0050876196, 0.56666666, 1, 0.20934112, -0.043530878, 0.002529447, 0.6, 1, 0.20935236, -0.043533012, 0.0006889372, 0.6333333, 1, 0.2093545, -0.043533396, 2.1673936e-06)
+tracks/78/type = "rotation_3d"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/78/interp = 2
+tracks/78/loop_wrap = false
+tracks/78/keys = PackedFloat32Array(0, 1, 1.13177165e-08, -2.9429785e-08, -0.094318524, 0.99554205, 0.033333335, 1, 0.016898641, -0.0066683474, -0.09425153, 0.99538267, 0.06666667, 1, 0.050576087, -0.02099786, -0.09368444, 0.9940947, 0.1, 1, 0.07552299, -0.034480527, -0.092747144, 0.9922224, 0.13333334, 1, 0.08369531, -0.04030321, -0.09227067, 0.9913914, 0.16666667, 1, 0.040365264, -0.036238365, -0.093359135, 0.9941537, 0.2, 1, -0.037775144, -0.028840099, -0.0948683, 0.9943547, 0.23333333, 1, -0.11569328, -0.0213759, -0.09579383, 0.9884238, 0.26666668, 1, -0.15012641, -0.018049302, -0.096017055, 0.98382777, 0.3, 1, -0.14153351, -0.018881109, -0.09597211, 0.98508936, 0.33333334, 1, -0.1070617, -0.022207096, -0.0957199, 0.98938483, 0.36666667, 1, -0.07235898, -0.024427317, -0.09531025, 0.9925137, 0.4, 1, -0.050410192, -0.023546265, -0.09496101, 0.9939249, 0.43333334, 1, -0.03699193, -0.0205113, -0.09472041, 0.99460495, 0.46666667, 1, -0.020016165, -0.017009422, -0.094487004, 0.99517953, 0.5, 1, -0.00995698, -0.0125810215, -0.09437489, 0.99540746, 0.53333336, 1, -0.0068707634, -0.0077575315, -0.09434331, 0.9954858, 0.56666666, 1, -0.00038432048, -0.004056687, -0.09431778, 0.9955338, 0.6, 1, -0.000104426894, -0.0011023849, -0.09431851, 0.99554145, 0.6333333, 1, 1.13177165e-08, -2.9429785e-08, -0.094318524, 0.99554205)
+tracks/79/type = "position_3d"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/79/interp = 1
+tracks/79/loop_wrap = true
+tracks/79/keys = PackedFloat32Array(0, 1, 0.009693318, 0.014514124, 2.0080172e-07)
+tracks/80/type = "rotation_3d"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/80/interp = 1
+tracks/80/loop_wrap = true
+tracks/80/keys = PackedFloat32Array(0, 1, 0.49999738, 0.50000256, 0.5000026, -0.49999738)
+tracks/81/type = "position_3d"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/81/interp = 1
+tracks/81/loop_wrap = true
+tracks/81/keys = PackedFloat32Array(0, 1, 0.070813596, 0.0139289275, 0.002847619)
+tracks/82/type = "rotation_3d"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/82/interp = 1
+tracks/82/loop_wrap = true
+tracks/82/keys = PackedFloat32Array(0, 1, -0.711919, -0.12110917, 0.017120825, 0.6915279)
+tracks/83/type = "scale_3d"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/83/interp = 1
+tracks/83/loop_wrap = true
+tracks/83/keys = PackedFloat32Array(0, 1, 1, 0.99999994, 0.9999999)
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L:visible")
+tracks/84/interp = 0
+tracks/84/loop_wrap = true
+tracks/84/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+tracks/85/type = "position_3d"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/85/interp = 1
+tracks/85/loop_wrap = true
+tracks/85/keys = PackedFloat32Array(0, 1, -0.07080214, -0.013989105, -0.0028374717)
+tracks/86/type = "rotation_3d"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/86/interp = 1
+tracks/86/loop_wrap = true
+tracks/86/keys = PackedFloat32Array(0, 1, -0.12137547, 0.7119705, 0.6914197, -0.017458694)
+tracks/87/type = "scale_3d"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/87/interp = 1
+tracks/87/loop_wrap = true
+tracks/87/keys = PackedFloat32Array(0, 1, 1.0000001, 1, 1)
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R:visible")
+tracks/88/interp = 0
+tracks/88/loop_wrap = true
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+metadata/weapon_tweaker_tracks = SubResource("Resource_654rc")
+
+[sub_resource type="Animation" id="Animation_lyk7q"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:left_arm_mode")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:left_grip")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:left_thumb_opposition")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:left_finger_spread")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:left_thumb_curl")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:left_index_curl")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:left_middle_curl")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:left_ring_curl")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath(".:left_pinky_curl")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath(".:right_arm_mode")
+tracks/9/interp = 0
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath(".:right_grip")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath(".:right_thumb_opposition")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath(".:right_finger_spread")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath(".:right_thumb_curl")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath(".:right_index_curl")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath(".:right_middle_curl")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath(".:right_ring_curl")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath(".:right_pinky_curl")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/18/type = "position_3d"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = PackedFloat32Array(0, 1, 0.48432952, 1.0270088, 0.16481262)
+tracks/19/type = "rotation_3d"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = PackedFloat32Array(0, 1, 0.8504702, -0.411108, 0.28096384, 0.1695585)
+tracks/20/type = "position_3d"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Controls/LeftArm/IK/ElbowTarget_L")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = PackedFloat32Array(0, 1, 0.37997347, 1.1429765, -0.16354252)
+tracks/21/type = "rotation_3d"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Controls/LeftArm/FK/UpperArm_L")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = PackedFloat32Array(0, 1, 0.7844612, -0.2011195, 0.50747687, -0.29434475)
+tracks/22/type = "rotation_3d"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = PackedFloat32Array(0, 1, -2.1383504e-07, 1.3581403e-07, -0.53613687, 0.84413105)
+tracks/23/type = "rotation_3d"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L/Wrist_L")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = PackedFloat32Array(0, 1, -0.6929328, -0.21479662, 0.044436883, 0.6868275)
+tracks/24/type = "rotation_3d"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/ThumbProximal_L")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = PackedFloat32Array(0, 1, 0.56067175, 0.33714566, -0.04469902, 0.7549715)
+tracks/25/type = "rotation_3d"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/IntermediateParent/ThumbIntermediate_L")
+tracks/25/interp = 1
+tracks/25/loop_wrap = true
+tracks/25/keys = PackedFloat32Array(0, 1, -1.6833276e-07, -1.5131035e-07, 0.17364775, 0.98480785)
+tracks/26/type = "rotation_3d"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/DistalParent/ThumbDistal_L")
+tracks/26/interp = 1
+tracks/26/loop_wrap = true
+tracks/26/keys = PackedFloat32Array(0, 1, 3.7395202e-07, 2.7532218e-07, 0.08715635, 0.99619466)
+tracks/27/type = "rotation_3d"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IndexMetacarpal_L")
+tracks/27/interp = 1
+tracks/27/loop_wrap = true
+tracks/27/keys = PackedFloat32Array(0, 1, 0.06966091, 0.052209016, -0.0036508476, 0.9961969)
+tracks/28/type = "rotation_3d"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/ProximalParent/IndexProximal_L")
+tracks/28/interp = 1
+tracks/28/loop_wrap = true
+tracks/28/keys = PackedFloat32Array(0, 1, 1.18684035e-07, 3.631449e-07, 0.17364773, 0.98480785)
+tracks/29/type = "rotation_3d"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IntermediateParent/IndexIntermediate_L")
+tracks/29/interp = 1
+tracks/29/loop_wrap = true
+tracks/29/keys = PackedFloat32Array(0, 1, 7.266876e-07, 4.3111956e-07, 0.10452819, 0.9945219)
+tracks/30/type = "rotation_3d"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/DistalParent/IndexDistal_L")
+tracks/30/interp = 1
+tracks/30/loop_wrap = true
+tracks/30/keys = PackedFloat32Array(0, 1, -6.5791477e-07, -2.2991494e-06, 0.03490399, 0.99939066)
+tracks/31/type = "rotation_3d"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/MiddleMetacarpal_L")
+tracks/31/interp = 1
+tracks/31/loop_wrap = true
+tracks/31/keys = PackedFloat32Array(0, 1, 0.006593882, -0.009021697, -0.043556016, 0.99898845)
+tracks/32/type = "rotation_3d"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/ProximalParent/MiddleProximal_L")
+tracks/32/interp = 1
+tracks/32/loop_wrap = true
+tracks/32/keys = PackedFloat32Array(0, 1, -5.5223456e-08, -3.1991544e-07, 0.20791186, 0.97814757)
+tracks/33/type = "rotation_3d"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/IntermediateParent/MiddleIntermediate_L")
+tracks/33/interp = 1
+tracks/33/loop_wrap = true
+tracks/33/keys = PackedFloat32Array(0, 1, -2.0899743e-07, -4.586596e-07, 0.17364863, 0.98480767)
+tracks/34/type = "rotation_3d"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/DistalParent/MiddleDistal_L")
+tracks/34/interp = 1
+tracks/34/loop_wrap = true
+tracks/34/keys = PackedFloat32Array(0, 1, 5.258191e-07, 8.2938254e-07, 0.0348988, 0.99939084)
+tracks/35/type = "rotation_3d"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/RingMetacarpal_L")
+tracks/35/interp = 1
+tracks/35/loop_wrap = true
+tracks/35/keys = PackedFloat32Array(0, 1, -0.017356614, -0.104511835, -0.0018245004, 0.9943705)
+tracks/36/type = "rotation_3d"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/ProximalParent/RingProximal_L")
+tracks/36/interp = 1
+tracks/36/loop_wrap = true
+tracks/36/keys = PackedFloat32Array(0, 1, -1.9612983e-07, -5.563299e-07, 0.15643509, 0.98768824)
+tracks/37/type = "rotation_3d"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/IntermediateParent/RingIntermediate_L")
+tracks/37/interp = 1
+tracks/37/loop_wrap = true
+tracks/37/keys = PackedFloat32Array(0, 1, 6.3055063e-07, 1.2444074e-06, 0.21643858, 0.97629625)
+tracks/38/type = "rotation_3d"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/DistalParent/RingDistal_L")
+tracks/38/interp = 1
+tracks/38/loop_wrap = true
+tracks/38/keys = PackedFloat32Array(0, 1, -8.6276054e-07, -2.31328e-06, 0.043622382, 0.99904805)
+tracks/39/type = "rotation_3d"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/PinkyMetacarpal_L")
+tracks/39/interp = 1
+tracks/39/loop_wrap = true
+tracks/39/keys = PackedFloat32Array(0, 1, -0.0672795, -0.1810114, 0.08749741, 0.9772679)
+tracks/40/type = "rotation_3d"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/ProximalParent/PinkyProximal_L")
+tracks/40/interp = 1
+tracks/40/loop_wrap = true
+tracks/40/keys = PackedFloat32Array(0, 1, 1.5357821e-07, 3.7879514e-07, 0.10452806, 0.994522)
+tracks/41/type = "rotation_3d"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/IntermediateParent/PinkyIntermediate_L")
+tracks/41/interp = 1
+tracks/41/loop_wrap = true
+tracks/41/keys = PackedFloat32Array(0, 1, 6.9460896e-07, 1.0316289e-06, 0.17364751, 0.98480785)
+tracks/42/type = "rotation_3d"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/DistalParent/PinkyDistal_L")
+tracks/42/interp = 1
+tracks/42/loop_wrap = true
+tracks/42/keys = PackedFloat32Array(0, 1, -3.2616174e-07, -7.505214e-07, 0.03490032, 0.9993908)
+tracks/43/type = "position_3d"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/43/interp = 1
+tracks/43/loop_wrap = true
+tracks/43/keys = PackedFloat32Array(0, 1, -0.4845554, 1.0266916, 0.16467041)
+tracks/44/type = "rotation_3d"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/44/interp = 1
+tracks/44/loop_wrap = true
+tracks/44/keys = PackedFloat32Array(0, 1, -0.1695598, 0.28096575, 0.41110888, 0.8504688)
+tracks/45/type = "position_3d"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("Controls/RightArm/IK/ElbowTarget_R")
+tracks/45/interp = 1
+tracks/45/loop_wrap = true
+tracks/45/keys = PackedFloat32Array(0, 1, -0.38030297, 1.1425838, -0.16355762)
+tracks/46/type = "rotation_3d"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("Controls/RightArm/FK/UpperArm_R")
+tracks/46/interp = 1
+tracks/46/loop_wrap = true
+tracks/46/keys = PackedFloat32Array(0, 1, 0.7151029, 0.5580367, -0.23017175, 0.35248244)
+tracks/47/type = "rotation_3d"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R")
+tracks/47/interp = 1
+tracks/47/loop_wrap = true
+tracks/47/keys = PackedFloat32Array(0, 1, 0.04445688, -0.64764977, 0.033679653, 0.75989413)
+tracks/48/type = "rotation_3d"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R/Wrist_R")
+tracks/48/interp = 1
+tracks/48/loop_wrap = true
+tracks/48/keys = PackedFloat32Array(0, 1, 0.91971403, 0.011443721, -0.39206412, 0.016758079)
+tracks/49/type = "rotation_3d"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/ThumbProximal_R")
+tracks/49/interp = 1
+tracks/49/loop_wrap = true
+tracks/49/keys = PackedFloat32Array(0, 1, 0.56067467, 0.33714467, -0.044698175, 0.75496984)
+tracks/50/type = "rotation_3d"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/IntermediateParent/ThumbIntermediate_R")
+tracks/50/interp = 1
+tracks/50/loop_wrap = true
+tracks/50/keys = PackedFloat32Array(0, 1, -8.312613e-07, -1.744798e-07, 0.17364828, 0.9848077)
+tracks/51/type = "rotation_3d"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/DistalParent/ThumbDistal_R")
+tracks/51/interp = 1
+tracks/51/loop_wrap = true
+tracks/51/keys = PackedFloat32Array(0, 1, -7.1050886e-07, 2.1782707e-06, 0.08715443, 0.99619484)
+tracks/52/type = "rotation_3d"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IndexMetacarpal_R")
+tracks/52/interp = 1
+tracks/52/loop_wrap = true
+tracks/52/keys = PackedFloat32Array(0, 1, 0.06966107, 0.05220841, -0.0036509563, 0.9961969)
+tracks/53/type = "rotation_3d"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/ProximalParent/IndexProximal_R")
+tracks/53/interp = 1
+tracks/53/loop_wrap = true
+tracks/53/keys = PackedFloat32Array(0, 1, -1.0464059e-06, -9.0218816e-07, 0.17364828, 0.9848077)
+tracks/54/type = "rotation_3d"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IntermediateParent/IndexIntermediate_R")
+tracks/54/interp = 1
+tracks/54/loop_wrap = true
+tracks/54/keys = PackedFloat32Array(0, 1, -1.1649473e-06, 1.6744949e-07, 0.10452826, 0.9945219)
+tracks/55/type = "rotation_3d"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/DistalParent/IndexDistal_R")
+tracks/55/interp = 1
+tracks/55/loop_wrap = true
+tracks/55/keys = PackedFloat32Array(0, 1, 4.5289877e-07, 7.804584e-09, 0.03490026, 0.9993908)
+tracks/56/type = "rotation_3d"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/MiddleMetacarpal_R")
+tracks/56/interp = 1
+tracks/56/loop_wrap = true
+tracks/56/keys = PackedFloat32Array(0, 1, 0.0065939603, -0.009022359, -0.04355592, 0.99898845)
+tracks/57/type = "rotation_3d"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/ProximalParent/MiddleProximal_R")
+tracks/57/interp = 1
+tracks/57/loop_wrap = true
+tracks/57/keys = PackedFloat32Array(0, 1, -1.3348855e-06, -9.787885e-07, 0.20791179, 0.97814757)
+tracks/58/type = "rotation_3d"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/IntermediateParent/MiddleIntermediate_R")
+tracks/58/interp = 1
+tracks/58/loop_wrap = true
+tracks/58/keys = PackedFloat32Array(0, 1, 1.5509303e-07, -2.643202e-06, 0.17364636, 0.9848081)
+tracks/59/type = "rotation_3d"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/DistalParent/MiddleDistal_R")
+tracks/59/interp = 1
+tracks/59/loop_wrap = true
+tracks/59/keys = PackedFloat32Array(0, 1, -9.176796e-07, 1.371743e-06, 0.034900017, 0.9993908)
+tracks/60/type = "rotation_3d"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/RingMetacarpal_R")
+tracks/60/interp = 1
+tracks/60/loop_wrap = true
+tracks/60/keys = PackedFloat32Array(0, 1, -0.017356548, -0.104512796, -0.0018244869, 0.9943704)
+tracks/61/type = "rotation_3d"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/ProximalParent/RingProximal_R")
+tracks/61/interp = 1
+tracks/61/loop_wrap = true
+tracks/61/keys = PackedFloat32Array(0, 1, -9.853632e-07, -3.545423e-07, 0.15643471, 0.9876883)
+tracks/62/type = "rotation_3d"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/IntermediateParent/RingIntermediate_R")
+tracks/62/interp = 1
+tracks/62/loop_wrap = true
+tracks/62/keys = PackedFloat32Array(0, 1, -1.407053e-07, -1.2692095e-06, 0.21643807, 0.97629637)
+tracks/63/type = "rotation_3d"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/DistalParent/RingDistal_R")
+tracks/63/interp = 1
+tracks/63/loop_wrap = true
+tracks/63/keys = PackedFloat32Array(0, 1, 1.5567907e-07, -9.960662e-07, 0.04361889, 0.99904823)
+tracks/64/type = "rotation_3d"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/PinkyMetacarpal_R")
+tracks/64/interp = 1
+tracks/64/loop_wrap = true
+tracks/64/keys = PackedFloat32Array(0, 1, -0.06727942, -0.18101221, 0.087496966, 0.9772678)
+tracks/65/type = "rotation_3d"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/ProximalParent/PinkyProximal_R")
+tracks/65/interp = 1
+tracks/65/loop_wrap = true
+tracks/65/keys = PackedFloat32Array(0, 1, -2.6688866e-08, -7.447144e-07, 0.10452828, 0.9945219)
+tracks/66/type = "rotation_3d"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/IntermediateParent/PinkyIntermediate_R")
+tracks/66/interp = 1
+tracks/66/loop_wrap = true
+tracks/66/keys = PackedFloat32Array(0, 1, 5.593752e-07, -1.7609918e-06, 0.17364602, 0.98480815)
+tracks/67/type = "rotation_3d"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/DistalParent/PinkyDistal_R")
+tracks/67/interp = 1
+tracks/67/loop_wrap = true
+tracks/67/keys = PackedFloat32Array(0, 1, -4.93902e-08, -3.2522968e-07, 0.03489885, 0.99939084)
+tracks/68/type = "position_3d"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("Controls/Spine/Pelvis")
+tracks/68/interp = 1
+tracks/68/loop_wrap = true
+tracks/68/keys = PackedFloat32Array(0, 1, -4.4209336e-10, 0.9211555, 0.024925508)
+tracks/69/type = "rotation_3d"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("Controls/Spine/Pelvis")
+tracks/69/interp = 1
+tracks/69/loop_wrap = true
+tracks/69/keys = PackedFloat32Array(0, 1, -0.49096295, -0.50887644, 0.49096304, 0.5088766)
+tracks/70/type = "rotation_3d"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("Controls/Spine/Pelvis/Spine01")
+tracks/70/interp = 1
+tracks/70/loop_wrap = true
+tracks/70/keys = PackedFloat32Array(0, 1, 1.8227426e-07, 1.9477084e-06, -0.095412254, 0.9954378)
+tracks/71/type = "rotation_3d"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02")
+tracks/71/interp = 1
+tracks/71/loop_wrap = true
+tracks/71/keys = PackedFloat32Array(0, 1, -5.8738703e-09, 3.461533e-08, 0.06384248, 0.99796)
+tracks/72/type = "rotation_3d"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03")
+tracks/72/interp = 1
+tracks/72/loop_wrap = true
+tracks/72/keys = PackedFloat32Array(0, 1, -2.7083058e-07, 3.130947e-06, 0.08286186, 0.99656105)
+tracks/73/type = "rotation_3d"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04")
+tracks/73/interp = 1
+tracks/73/loop_wrap = true
+tracks/73/keys = PackedFloat32Array(0, 1, -9.6442365e-09, 1.998063e-08, 0.07439481, 0.99722886)
+tracks/74/type = "rotation_3d"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05")
+tracks/74/interp = 1
+tracks/74/loop_wrap = true
+tracks/74/keys = PackedFloat32Array(0, 1, 2.0023403e-09, -8.489191e-11, -0.013375018, 0.99991053)
+tracks/75/type = "rotation_3d"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/LeftClavicle_L")
+tracks/75/interp = 1
+tracks/75/loop_wrap = true
+tracks/75/keys = PackedFloat32Array(0, 1, 0.078300744, 0.7475423, -0.053758774, 0.6573883)
+tracks/76/type = "rotation_3d"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/RightClavicle_R")
+tracks/76/interp = 1
+tracks/76/loop_wrap = true
+tracks/76/keys = PackedFloat32Array(0, 1, 0.74755293, -0.078297265, -0.6573764, -0.05376271)
+tracks/77/type = "position_3d"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/77/interp = 1
+tracks/77/loop_wrap = true
+tracks/77/keys = PackedFloat32Array(0, 1, 0.2093545, -0.043533396, 2.1673936e-06)
+tracks/78/type = "rotation_3d"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/78/interp = 1
+tracks/78/loop_wrap = true
+tracks/78/keys = PackedFloat32Array(0, 1, 1.131771e-08, -2.9429774e-08, -0.09431852, 0.99554205)
+tracks/79/type = "position_3d"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/79/interp = 1
+tracks/79/loop_wrap = true
+tracks/79/keys = PackedFloat32Array(0, 1, 0.009693318, 0.014514124, 2.0080172e-07)
+tracks/80/type = "rotation_3d"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/80/interp = 1
+tracks/80/loop_wrap = true
+tracks/80/keys = PackedFloat32Array(0, 1, 0.49999762, 0.5000026, 0.50000256, -0.4999972)
+tracks/81/type = "position_3d"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/81/interp = 1
+tracks/81/loop_wrap = true
+tracks/81/keys = PackedFloat32Array(0, 1, 0.070813596, 0.0139289275, 0.002847619)
+tracks/82/type = "rotation_3d"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/82/interp = 1
+tracks/82/loop_wrap = true
+tracks/82/keys = PackedFloat32Array(0, 1, -0.711919, -0.12110917, 0.017120814, 0.6915279)
+tracks/83/type = "scale_3d"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/83/interp = 1
+tracks/83/loop_wrap = true
+tracks/83/keys = PackedFloat32Array(0, 1, 1, 0.99999994, 1)
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L:visible")
+tracks/84/interp = 0
+tracks/84/loop_wrap = true
+tracks/84/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+tracks/85/type = "position_3d"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/85/interp = 1
+tracks/85/loop_wrap = true
+tracks/85/keys = PackedFloat32Array(0, 1, -0.07080214, -0.013989105, -0.0028374717)
+tracks/86/type = "rotation_3d"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/86/interp = 1
+tracks/86/loop_wrap = true
+tracks/86/keys = PackedFloat32Array(0, 1, -0.12137547, 0.71197057, 0.69141966, -0.017458694)
+tracks/87/type = "scale_3d"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/87/interp = 1
+tracks/87/loop_wrap = true
+tracks/87/keys = PackedFloat32Array(0, 1, 1, 1, 1)
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R:visible")
+tracks/88/interp = 0
+tracks/88/loop_wrap = true
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+
+[sub_resource type="Animation" id="Animation_xvc1h"]
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:left_arm_mode")
+tracks/0/interp = 0
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:left_grip")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:left_thumb_opposition")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/3/type = "value"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath(".:left_finger_spread")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/4/type = "value"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath(".:left_thumb_curl")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/5/type = "value"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath(".:left_index_curl")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/6/type = "value"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath(".:left_middle_curl")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/7/type = "value"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath(".:left_ring_curl")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/8/type = "value"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath(".:left_pinky_curl")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/9/type = "value"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath(".:right_arm_mode")
+tracks/9/interp = 0
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1]
+}
+tracks/10/type = "value"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath(".:right_grip")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [1.0]
+}
+tracks/11/type = "value"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath(".:right_thumb_opposition")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/12/type = "value"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath(".:right_finger_spread")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/13/type = "value"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath(".:right_thumb_curl")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/14/type = "value"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath(".:right_index_curl")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/15/type = "value"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath(".:right_middle_curl")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/16/type = "value"
+tracks/16/imported = false
+tracks/16/enabled = true
+tracks/16/path = NodePath(".:right_ring_curl")
+tracks/16/interp = 1
+tracks/16/loop_wrap = true
+tracks/16/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/17/type = "value"
+tracks/17/imported = false
+tracks/17/enabled = true
+tracks/17/path = NodePath(".:right_pinky_curl")
+tracks/17/interp = 1
+tracks/17/loop_wrap = true
+tracks/17/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [0.0]
+}
+tracks/18/type = "position_3d"
+tracks/18/imported = false
+tracks/18/enabled = true
+tracks/18/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/18/interp = 1
+tracks/18/loop_wrap = true
+tracks/18/keys = PackedFloat32Array(0, 1, 0.48432952, 1.0270088, 0.16481262)
+tracks/19/type = "rotation_3d"
+tracks/19/imported = false
+tracks/19/enabled = true
+tracks/19/path = NodePath("Controls/LeftArm/IK/HandTarget_L")
+tracks/19/interp = 1
+tracks/19/loop_wrap = true
+tracks/19/keys = PackedFloat32Array(0, 1, 0.8504702, -0.411108, 0.28096384, 0.1695585)
+tracks/20/type = "position_3d"
+tracks/20/imported = false
+tracks/20/enabled = true
+tracks/20/path = NodePath("Controls/LeftArm/IK/ElbowTarget_L")
+tracks/20/interp = 1
+tracks/20/loop_wrap = true
+tracks/20/keys = PackedFloat32Array(0, 1, 0.37997347, 1.1429765, -0.16354252)
+tracks/21/type = "rotation_3d"
+tracks/21/imported = false
+tracks/21/enabled = true
+tracks/21/path = NodePath("Controls/LeftArm/FK/UpperArm_L")
+tracks/21/interp = 1
+tracks/21/loop_wrap = true
+tracks/21/keys = PackedFloat32Array(0, 1, 0.7844612, -0.2011196, 0.50747687, -0.29434475)
+tracks/22/type = "rotation_3d"
+tracks/22/imported = false
+tracks/22/enabled = true
+tracks/22/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L")
+tracks/22/interp = 1
+tracks/22/loop_wrap = true
+tracks/22/keys = PackedFloat32Array(0, 1, -0.06714376, 0.1472273, -0.5458338, 0.82212)
+tracks/23/type = "rotation_3d"
+tracks/23/imported = false
+tracks/23/enabled = true
+tracks/23/path = NodePath("Controls/LeftArm/FK/UpperArm_L/Forearm_L/Wrist_L")
+tracks/23/interp = 1
+tracks/23/loop_wrap = true
+tracks/23/keys = PackedFloat32Array(0, 1, -0.68154466, -0.1333924, 0.14417791, 0.7049228)
+tracks/24/type = "rotation_3d"
+tracks/24/imported = false
+tracks/24/enabled = true
+tracks/24/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/ThumbProximal_L")
+tracks/24/interp = 1
+tracks/24/loop_wrap = true
+tracks/24/keys = PackedFloat32Array(0, 1, 0.56067175, 0.33714566, -0.04469906, 0.7549715)
+tracks/25/type = "rotation_3d"
+tracks/25/imported = false
+tracks/25/enabled = true
+tracks/25/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/IntermediateParent/ThumbIntermediate_L")
+tracks/25/interp = 1
+tracks/25/loop_wrap = true
+tracks/25/keys = PackedFloat32Array(0, 1, -1.6833276e-07, -1.5131035e-07, 0.17364775, 0.98480785)
+tracks/26/type = "rotation_3d"
+tracks/26/imported = false
+tracks/26/enabled = true
+tracks/26/path = NodePath("Controls/LeftArm/WristFollower/Fingers/Thumb_L/DistalParent/ThumbDistal_L")
+tracks/26/interp = 1
+tracks/26/loop_wrap = true
+tracks/26/keys = PackedFloat32Array(0, 1, 3.73952e-07, 2.7532218e-07, 0.08715633, 0.99619466)
+tracks/27/type = "rotation_3d"
+tracks/27/imported = false
+tracks/27/enabled = true
+tracks/27/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IndexMetacarpal_L")
+tracks/27/interp = 1
+tracks/27/loop_wrap = true
+tracks/27/keys = PackedFloat32Array(0, 1, 0.06966088, 0.052208997, -0.0036508455, 0.9961969)
+tracks/28/type = "rotation_3d"
+tracks/28/imported = false
+tracks/28/enabled = true
+tracks/28/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/ProximalParent/IndexProximal_L")
+tracks/28/interp = 1
+tracks/28/loop_wrap = true
+tracks/28/keys = PackedFloat32Array(0, 1, 1.18684035e-07, 3.631449e-07, 0.17364773, 0.98480785)
+tracks/29/type = "rotation_3d"
+tracks/29/imported = false
+tracks/29/enabled = true
+tracks/29/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/IntermediateParent/IndexIntermediate_L")
+tracks/29/interp = 1
+tracks/29/loop_wrap = true
+tracks/29/keys = PackedFloat32Array(0, 1, 7.266878e-07, 4.3111962e-07, 0.10452822, 0.9945219)
+tracks/30/type = "rotation_3d"
+tracks/30/imported = false
+tracks/30/enabled = true
+tracks/30/path = NodePath("Controls/LeftArm/WristFollower/Fingers/IndexFinger_L/DistalParent/IndexDistal_L")
+tracks/30/interp = 1
+tracks/30/loop_wrap = true
+tracks/30/keys = PackedFloat32Array(0, 1, -6.5791477e-07, -2.2991499e-06, 0.034904003, 0.99939066)
+tracks/31/type = "rotation_3d"
+tracks/31/imported = false
+tracks/31/enabled = true
+tracks/31/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/MiddleMetacarpal_L")
+tracks/31/interp = 1
+tracks/31/loop_wrap = true
+tracks/31/keys = PackedFloat32Array(0, 1, 0.006593883, -0.0090216985, -0.04355604, 0.99898845)
+tracks/32/type = "rotation_3d"
+tracks/32/imported = false
+tracks/32/enabled = true
+tracks/32/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/ProximalParent/MiddleProximal_L")
+tracks/32/interp = 1
+tracks/32/loop_wrap = true
+tracks/32/keys = PackedFloat32Array(0, 1, -5.522345e-08, -3.1991544e-07, 0.20791186, 0.97814757)
+tracks/33/type = "rotation_3d"
+tracks/33/imported = false
+tracks/33/enabled = true
+tracks/33/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/IntermediateParent/MiddleIntermediate_L")
+tracks/33/interp = 1
+tracks/33/loop_wrap = true
+tracks/33/keys = PackedFloat32Array(0, 1, -2.0899743e-07, -4.586596e-07, 0.17364863, 0.98480767)
+tracks/34/type = "rotation_3d"
+tracks/34/imported = false
+tracks/34/enabled = true
+tracks/34/path = NodePath("Controls/LeftArm/WristFollower/Fingers/MiddleFinger_L/DistalParent/MiddleDistal_L")
+tracks/34/interp = 1
+tracks/34/loop_wrap = true
+tracks/34/keys = PackedFloat32Array(0, 1, 5.258191e-07, 8.2938266e-07, 0.0348988, 0.99939084)
+tracks/35/type = "rotation_3d"
+tracks/35/imported = false
+tracks/35/enabled = true
+tracks/35/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/RingMetacarpal_L")
+tracks/35/interp = 1
+tracks/35/loop_wrap = true
+tracks/35/keys = PackedFloat32Array(0, 1, -0.017356621, -0.104511835, -0.0018245009, 0.9943705)
+tracks/36/type = "rotation_3d"
+tracks/36/imported = false
+tracks/36/enabled = true
+tracks/36/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/ProximalParent/RingProximal_L")
+tracks/36/interp = 1
+tracks/36/loop_wrap = true
+tracks/36/keys = PackedFloat32Array(0, 1, -1.9612983e-07, -5.5632984e-07, 0.15643509, 0.98768824)
+tracks/37/type = "rotation_3d"
+tracks/37/imported = false
+tracks/37/enabled = true
+tracks/37/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/IntermediateParent/RingIntermediate_L")
+tracks/37/interp = 1
+tracks/37/loop_wrap = true
+tracks/37/keys = PackedFloat32Array(0, 1, 6.305506e-07, 1.2444076e-06, 0.21643855, 0.97629625)
+tracks/38/type = "rotation_3d"
+tracks/38/imported = false
+tracks/38/enabled = true
+tracks/38/path = NodePath("Controls/LeftArm/WristFollower/Fingers/RingFinger_L/DistalParent/RingDistal_L")
+tracks/38/interp = 1
+tracks/38/loop_wrap = true
+tracks/38/keys = PackedFloat32Array(0, 1, -8.6276054e-07, -2.31328e-06, 0.04362239, 0.99904805)
+tracks/39/type = "rotation_3d"
+tracks/39/imported = false
+tracks/39/enabled = true
+tracks/39/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/PinkyMetacarpal_L")
+tracks/39/interp = 1
+tracks/39/loop_wrap = true
+tracks/39/keys = PackedFloat32Array(0, 1, -0.0672795, -0.18101138, 0.087497376, 0.9772679)
+tracks/40/type = "rotation_3d"
+tracks/40/imported = false
+tracks/40/enabled = true
+tracks/40/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/ProximalParent/PinkyProximal_L")
+tracks/40/interp = 1
+tracks/40/loop_wrap = true
+tracks/40/keys = PackedFloat32Array(0, 1, 1.5357828e-07, 3.7879525e-07, 0.1045281, 0.9945219)
+tracks/41/type = "rotation_3d"
+tracks/41/imported = false
+tracks/41/enabled = true
+tracks/41/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/IntermediateParent/PinkyIntermediate_L")
+tracks/41/interp = 1
+tracks/41/loop_wrap = true
+tracks/41/keys = PackedFloat32Array(0, 1, 6.946089e-07, 1.0316289e-06, 0.17364751, 0.98480785)
+tracks/42/type = "rotation_3d"
+tracks/42/imported = false
+tracks/42/enabled = true
+tracks/42/path = NodePath("Controls/LeftArm/WristFollower/Fingers/PinkyFinger_L/DistalParent/PinkyDistal_L")
+tracks/42/interp = 1
+tracks/42/loop_wrap = true
+tracks/42/keys = PackedFloat32Array(0, 1, -3.2616174e-07, -7.505214e-07, 0.034900326, 0.9993908)
+tracks/43/type = "position_3d"
+tracks/43/imported = false
+tracks/43/enabled = true
+tracks/43/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/43/interp = 1
+tracks/43/loop_wrap = true
+tracks/43/keys = PackedFloat32Array(0, 1, -0.4845554, 1.0266916, 0.16467041)
+tracks/44/type = "rotation_3d"
+tracks/44/imported = false
+tracks/44/enabled = true
+tracks/44/path = NodePath("Controls/RightArm/IK/HandTarget_R")
+tracks/44/interp = 1
+tracks/44/loop_wrap = true
+tracks/44/keys = PackedFloat32Array(0, 1, -0.16955982, 0.28096578, 0.41110894, 0.85046875)
+tracks/45/type = "position_3d"
+tracks/45/imported = false
+tracks/45/enabled = true
+tracks/45/path = NodePath("Controls/RightArm/IK/ElbowTarget_R")
+tracks/45/interp = 1
+tracks/45/loop_wrap = true
+tracks/45/keys = PackedFloat32Array(0, 1, -0.38030297, 1.1425838, -0.16355762)
+tracks/46/type = "rotation_3d"
+tracks/46/imported = false
+tracks/46/enabled = true
+tracks/46/path = NodePath("Controls/RightArm/FK/UpperArm_R")
+tracks/46/interp = 1
+tracks/46/loop_wrap = true
+tracks/46/keys = PackedFloat32Array(0, 1, 0.29434392, 0.5074801, 0.20111968, 0.7844594)
+tracks/47/type = "rotation_3d"
+tracks/47/imported = false
+tracks/47/enabled = true
+tracks/47/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R")
+tracks/47/interp = 1
+tracks/47/loop_wrap = true
+tracks/47/keys = PackedFloat32Array(0, 1, -0.06714019, 0.14722385, -0.54583544, 0.8221199)
+tracks/48/type = "rotation_3d"
+tracks/48/imported = false
+tracks/48/enabled = true
+tracks/48/path = NodePath("Controls/RightArm/FK/UpperArm_R/Forearm_R/Wrist_R")
+tracks/48/interp = 1
+tracks/48/loop_wrap = true
+tracks/48/keys = PackedFloat32Array(0, 1, -0.6815471, -0.13339184, 0.14417782, 0.70492053)
+tracks/49/type = "rotation_3d"
+tracks/49/imported = false
+tracks/49/enabled = true
+tracks/49/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/ThumbProximal_R")
+tracks/49/interp = 1
+tracks/49/loop_wrap = true
+tracks/49/keys = PackedFloat32Array(0, 1, 0.56067467, 0.33714467, -0.044698194, 0.75496984)
+tracks/50/type = "rotation_3d"
+tracks/50/imported = false
+tracks/50/enabled = true
+tracks/50/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/IntermediateParent/ThumbIntermediate_R")
+tracks/50/interp = 1
+tracks/50/loop_wrap = true
+tracks/50/keys = PackedFloat32Array(0, 1, -8.312614e-07, -1.7447984e-07, 0.17364828, 0.9848077)
+tracks/51/type = "rotation_3d"
+tracks/51/imported = false
+tracks/51/enabled = true
+tracks/51/path = NodePath("Controls/RightArm/WristFollower/Fingers/Thumb_R/DistalParent/ThumbDistal_R")
+tracks/51/interp = 1
+tracks/51/loop_wrap = true
+tracks/51/keys = PackedFloat32Array(0, 1, -7.1050886e-07, 2.1782707e-06, 0.08715443, 0.99619484)
+tracks/52/type = "rotation_3d"
+tracks/52/imported = false
+tracks/52/enabled = true
+tracks/52/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IndexMetacarpal_R")
+tracks/52/interp = 1
+tracks/52/loop_wrap = true
+tracks/52/keys = PackedFloat32Array(0, 1, 0.06966105, 0.052208398, -0.0036509554, 0.9961969)
+tracks/53/type = "rotation_3d"
+tracks/53/imported = false
+tracks/53/enabled = true
+tracks/53/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/ProximalParent/IndexProximal_R")
+tracks/53/interp = 1
+tracks/53/loop_wrap = true
+tracks/53/keys = PackedFloat32Array(0, 1, -1.0464059e-06, -9.0218816e-07, 0.17364828, 0.9848077)
+tracks/54/type = "rotation_3d"
+tracks/54/imported = false
+tracks/54/enabled = true
+tracks/54/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/IntermediateParent/IndexIntermediate_R")
+tracks/54/interp = 1
+tracks/54/loop_wrap = true
+tracks/54/keys = PackedFloat32Array(0, 1, -1.1649473e-06, 1.6744953e-07, 0.10452828, 0.9945219)
+tracks/55/type = "rotation_3d"
+tracks/55/imported = false
+tracks/55/enabled = true
+tracks/55/path = NodePath("Controls/RightArm/WristFollower/Fingers/IndexFinger_R/DistalParent/IndexDistal_R")
+tracks/55/interp = 1
+tracks/55/loop_wrap = true
+tracks/55/keys = PackedFloat32Array(0, 1, 4.5289883e-07, 7.8045845e-09, 0.034900267, 0.9993908)
+tracks/56/type = "rotation_3d"
+tracks/56/imported = false
+tracks/56/enabled = true
+tracks/56/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/MiddleMetacarpal_R")
+tracks/56/interp = 1
+tracks/56/loop_wrap = true
+tracks/56/keys = PackedFloat32Array(0, 1, 0.006593962, -0.009022359, -0.04355592, 0.99898845)
+tracks/57/type = "rotation_3d"
+tracks/57/imported = false
+tracks/57/enabled = true
+tracks/57/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/ProximalParent/MiddleProximal_R")
+tracks/57/interp = 1
+tracks/57/loop_wrap = true
+tracks/57/keys = PackedFloat32Array(0, 1, -1.3348855e-06, -9.787885e-07, 0.20791179, 0.97814757)
+tracks/58/type = "rotation_3d"
+tracks/58/imported = false
+tracks/58/enabled = true
+tracks/58/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/IntermediateParent/MiddleIntermediate_R")
+tracks/58/interp = 1
+tracks/58/loop_wrap = true
+tracks/58/keys = PackedFloat32Array(0, 1, 1.5509303e-07, -2.643202e-06, 0.17364636, 0.9848081)
+tracks/59/type = "rotation_3d"
+tracks/59/imported = false
+tracks/59/enabled = true
+tracks/59/path = NodePath("Controls/RightArm/WristFollower/Fingers/MiddleFinger_R/DistalParent/MiddleDistal_R")
+tracks/59/interp = 1
+tracks/59/loop_wrap = true
+tracks/59/keys = PackedFloat32Array(0, 1, -9.1767987e-07, 1.3717435e-06, 0.034900032, 0.9993908)
+tracks/60/type = "rotation_3d"
+tracks/60/imported = false
+tracks/60/enabled = true
+tracks/60/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/RingMetacarpal_R")
+tracks/60/interp = 1
+tracks/60/loop_wrap = true
+tracks/60/keys = PackedFloat32Array(0, 1, -0.017356556, -0.10451281, -0.0018244878, 0.9943704)
+tracks/61/type = "rotation_3d"
+tracks/61/imported = false
+tracks/61/enabled = true
+tracks/61/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/ProximalParent/RingProximal_R")
+tracks/61/interp = 1
+tracks/61/loop_wrap = true
+tracks/61/keys = PackedFloat32Array(0, 1, -9.853629e-07, -3.5454235e-07, 0.15643471, 0.9876883)
+tracks/62/type = "rotation_3d"
+tracks/62/imported = false
+tracks/62/enabled = true
+tracks/62/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/IntermediateParent/RingIntermediate_R")
+tracks/62/interp = 1
+tracks/62/loop_wrap = true
+tracks/62/keys = PackedFloat32Array(0, 1, -1.4070532e-07, -1.2692095e-06, 0.21643807, 0.97629637)
+tracks/63/type = "rotation_3d"
+tracks/63/imported = false
+tracks/63/enabled = true
+tracks/63/path = NodePath("Controls/RightArm/WristFollower/Fingers/RingFinger_R/DistalParent/RingDistal_R")
+tracks/63/interp = 1
+tracks/63/loop_wrap = true
+tracks/63/keys = PackedFloat32Array(0, 1, 1.5567907e-07, -9.960662e-07, 0.04361889, 0.99904823)
+tracks/64/type = "rotation_3d"
+tracks/64/imported = false
+tracks/64/enabled = true
+tracks/64/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/PinkyMetacarpal_R")
+tracks/64/interp = 1
+tracks/64/loop_wrap = true
+tracks/64/keys = PackedFloat32Array(0, 1, -0.06727943, -0.18101221, 0.08749695, 0.9772678)
+tracks/65/type = "rotation_3d"
+tracks/65/imported = false
+tracks/65/enabled = true
+tracks/65/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/ProximalParent/PinkyProximal_R")
+tracks/65/interp = 1
+tracks/65/loop_wrap = true
+tracks/65/keys = PackedFloat32Array(0, 1, -2.6688877e-08, -7.447145e-07, 0.10452829, 0.9945219)
+tracks/66/type = "rotation_3d"
+tracks/66/imported = false
+tracks/66/enabled = true
+tracks/66/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/IntermediateParent/PinkyIntermediate_R")
+tracks/66/interp = 1
+tracks/66/loop_wrap = true
+tracks/66/keys = PackedFloat32Array(0, 1, 5.593752e-07, -1.7609918e-06, 0.17364602, 0.98480815)
+tracks/67/type = "rotation_3d"
+tracks/67/imported = false
+tracks/67/enabled = true
+tracks/67/path = NodePath("Controls/RightArm/WristFollower/Fingers/PinkyFinger_R/DistalParent/PinkyDistal_R")
+tracks/67/interp = 1
+tracks/67/loop_wrap = true
+tracks/67/keys = PackedFloat32Array(0, 1, -4.9390195e-08, -3.2522962e-07, 0.03489885, 0.99939084)
+tracks/68/type = "position_3d"
+tracks/68/imported = false
+tracks/68/enabled = true
+tracks/68/path = NodePath("Controls/Spine/Pelvis")
+tracks/68/interp = 1
+tracks/68/loop_wrap = true
+tracks/68/keys = PackedFloat32Array(0, 1, -4.4209336e-10, 0.9211555, 0.024925508)
+tracks/69/type = "rotation_3d"
+tracks/69/imported = false
+tracks/69/enabled = true
+tracks/69/path = NodePath("Controls/Spine/Pelvis")
+tracks/69/interp = 1
+tracks/69/loop_wrap = true
+tracks/69/keys = PackedFloat32Array(0, 1, -0.490963, -0.5088764, 0.49096304, 0.5088766)
+tracks/70/type = "rotation_3d"
+tracks/70/imported = false
+tracks/70/enabled = true
+tracks/70/path = NodePath("Controls/Spine/Pelvis/Spine01")
+tracks/70/interp = 1
+tracks/70/loop_wrap = true
+tracks/70/keys = PackedFloat32Array(0, 1, 1.8227428e-07, 1.9477093e-06, -0.095412284, 0.9954378)
+tracks/71/type = "rotation_3d"
+tracks/71/imported = false
+tracks/71/enabled = true
+tracks/71/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02")
+tracks/71/interp = 1
+tracks/71/loop_wrap = true
+tracks/71/keys = PackedFloat32Array(0, 1, -5.8738707e-09, 3.461533e-08, 0.06384248, 0.99796)
+tracks/72/type = "rotation_3d"
+tracks/72/imported = false
+tracks/72/enabled = true
+tracks/72/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03")
+tracks/72/interp = 1
+tracks/72/loop_wrap = true
+tracks/72/keys = PackedFloat32Array(0, 1, -2.7083058e-07, 3.130947e-06, 0.082861885, 0.99656105)
+tracks/73/type = "rotation_3d"
+tracks/73/imported = false
+tracks/73/enabled = true
+tracks/73/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04")
+tracks/73/interp = 1
+tracks/73/loop_wrap = true
+tracks/73/keys = PackedFloat32Array(0, 1, -9.644239e-09, 1.9980634e-08, 0.07439482, 0.99722886)
+tracks/74/type = "rotation_3d"
+tracks/74/imported = false
+tracks/74/enabled = true
+tracks/74/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05")
+tracks/74/interp = 1
+tracks/74/loop_wrap = true
+tracks/74/keys = PackedFloat32Array(0, 1, 2.0023403e-09, -8.489192e-11, -0.013375022, 0.99991053)
+tracks/75/type = "rotation_3d"
+tracks/75/imported = false
+tracks/75/enabled = true
+tracks/75/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/LeftClavicle_L")
+tracks/75/interp = 1
+tracks/75/loop_wrap = true
+tracks/75/keys = PackedFloat32Array(0, 1, 0.08550479, 0.74550855, 0.03383153, 0.66012233)
+tracks/76/type = "rotation_3d"
+tracks/76/imported = false
+tracks/76/enabled = true
+tracks/76/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/RightClavicle_R")
+tracks/76/interp = 1
+tracks/76/loop_wrap = true
+tracks/76/keys = PackedFloat32Array(0, 1, 0.7455191, -0.08550178, -0.6601109, 0.033827502)
+tracks/77/type = "position_3d"
+tracks/77/imported = false
+tracks/77/enabled = true
+tracks/77/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/77/interp = 1
+tracks/77/loop_wrap = true
+tracks/77/keys = PackedFloat32Array(0, 1, 0.2093545, -0.043533396, 2.1673936e-06)
+tracks/78/type = "rotation_3d"
+tracks/78/imported = false
+tracks/78/enabled = true
+tracks/78/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head")
+tracks/78/interp = 1
+tracks/78/loop_wrap = true
+tracks/78/keys = PackedFloat32Array(0, 1, 1.1317714e-08, -2.9429781e-08, -0.094318524, 0.99554205)
+tracks/79/type = "position_3d"
+tracks/79/imported = false
+tracks/79/enabled = true
+tracks/79/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/79/interp = 1
+tracks/79/loop_wrap = true
+tracks/79/keys = PackedFloat32Array(0, 1, 0.009693318, 0.014514124, 2.0080172e-07)
+tracks/80/type = "rotation_3d"
+tracks/80/imported = false
+tracks/80/enabled = true
+tracks/80/path = NodePath("Controls/Spine/Pelvis/Spine01/Spine02/Spine03/Spine04/Spine05/Head/CameraMount")
+tracks/80/interp = 1
+tracks/80/loop_wrap = true
+tracks/80/keys = PackedFloat32Array(0, 1, 0.49999738, 0.50000256, 0.5000026, -0.49999738)
+tracks/81/type = "position_3d"
+tracks/81/imported = false
+tracks/81/enabled = true
+tracks/81/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/81/interp = 1
+tracks/81/loop_wrap = true
+tracks/81/keys = PackedFloat32Array(0, 1, 0.070813596, 0.0139289275, 0.002847619)
+tracks/82/type = "rotation_3d"
+tracks/82/imported = false
+tracks/82/enabled = true
+tracks/82/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/82/interp = 1
+tracks/82/loop_wrap = true
+tracks/82/keys = PackedFloat32Array(0, 1, -0.711919, -0.12110917, 0.017120825, 0.6915279)
+tracks/83/type = "scale_3d"
+tracks/83/imported = false
+tracks/83/enabled = true
+tracks/83/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L")
+tracks/83/interp = 1
+tracks/83/loop_wrap = true
+tracks/83/keys = PackedFloat32Array(0, 1, 1, 0.99999994, 0.9999999)
+tracks/84/type = "value"
+tracks/84/imported = false
+tracks/84/enabled = true
+tracks/84/path = NodePath("WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L:visible")
+tracks/84/interp = 0
+tracks/84/loop_wrap = true
+tracks/84/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+tracks/85/type = "position_3d"
+tracks/85/imported = false
+tracks/85/enabled = true
+tracks/85/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/85/interp = 1
+tracks/85/loop_wrap = true
+tracks/85/keys = PackedFloat32Array(0, 1, -0.07080214, -0.013989105, -0.0028374717)
+tracks/86/type = "rotation_3d"
+tracks/86/imported = false
+tracks/86/enabled = true
+tracks/86/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/86/interp = 1
+tracks/86/loop_wrap = true
+tracks/86/keys = PackedFloat32Array(0, 1, -0.12137547, 0.7119705, 0.6914197, -0.017458694)
+tracks/87/type = "scale_3d"
+tracks/87/imported = false
+tracks/87/enabled = true
+tracks/87/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R")
+tracks/87/interp = 1
+tracks/87/loop_wrap = true
+tracks/87/keys = PackedFloat32Array(0, 1, 1.0000001, 1, 1)
+tracks/88/type = "value"
+tracks/88/imported = false
+tracks/88/enabled = true
+tracks/88/path = NodePath("WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R:visible")
+tracks/88/interp = 0
+tracks/88/loop_wrap = true
+tracks/88/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [true]
+}
+
+[resource]
+resource_name = "Player Arms Animations"
+_data = {
+&"Attack_LeftSlash": SubResource("Animation_jyo0a"),
+&"Attack_RightSlash": SubResource("Animation_hyypo"),
+&"Idle": SubResource("Animation_lyk7q"),
+&"Idle_copy": SubResource("Animation_xvc1h")
+}

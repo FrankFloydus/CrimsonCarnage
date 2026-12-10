@@ -67,6 +67,13 @@ enum Mode {
 		dust_amount = value
 		emit_changed()
 
+## Multiplies the scene fog light scattered by nearby dust in daylight. Dust Amount controls its density.
+## This controls the moving mist independently of distance fog and fades toward the night response at dusk.
+@export_range(0.0, 4.0, 0.01) var daylight_dust_scattering: float = 1.55:
+	set(value):
+		daylight_dust_scattering = clampf(value, 0.0, 4.0)
+		emit_changed()
+
 ## Matches daylight sky and distance-fog scattering in heavy dust when using Sky Atmosphere.
 @export var calibrate_daylight_dust: bool = false:
 	set(value):
@@ -133,7 +140,7 @@ func _validate_property(property: Dictionary) -> void:
 		&"dust_amount":
 			if mode != Mode.POST_PROCESS and mode != Mode.SOURCE_SNOW_AND_DUST:
 				property.usage &= ~PROPERTY_USAGE_EDITOR
-		&"calibrate_daylight_dust":
+		&"calibrate_daylight_dust", &"daylight_dust_scattering":
 			if mode != Mode.SOURCE_SNOW_AND_DUST:
 				property.usage &= ~PROPERTY_USAGE_EDITOR
 		&"intensity_scale", &"trace_distance_meters", &"sample_step_meters", &"noise_scale_meters", &"extinction_per_meter", &"density_variation":

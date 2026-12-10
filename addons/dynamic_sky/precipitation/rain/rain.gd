@@ -1,3 +1,4 @@
+@tool
 extends GPUParticles3D
 ## Drives independent near, middle, and distant world-space rain volumes.
 
@@ -18,6 +19,8 @@ const NO_WATER_PLANE: float = -1e20
 			settings.changed.connect(refresh_settings)
 		if is_node_ready():
 			refresh_settings()
+
+var editor_preview: bool = false
 
 var _intensity: float = -1.0
 var _wind: Vector2
@@ -57,6 +60,10 @@ var _contact_water_regions: PackedVector4Array
 
 func _ready() -> void:
 	set_physics_process(false)
+	if Engine.is_editor_hint():
+		if not editor_preview:
+			return
+		_surface_collision_enabled = false
 	if settings != null and not settings.changed.is_connected(refresh_settings):
 		settings.changed.connect(refresh_settings)
 	refresh_settings()
@@ -66,7 +73,7 @@ func _ready() -> void:
 
 ## Applies the authored physical assets without replacing their shaders or runtime weather inputs.
 func refresh_settings() -> void:
-	if settings == null:
+	if settings == null or (Engine.is_editor_hint() and not editor_preview):
 		return
 	var camera_biased := settings.fall_distribution == DynamicSkyRainSettings.FallDistribution.CAMERA_BIASED_VOLUME
 	var distribution_changed := camera_biased != _camera_biased_fall
@@ -90,7 +97,8 @@ func refresh_settings() -> void:
 		_splashes.amount = settings.splash_amount
 		_splashes.set_instance_shader_parameter(&"impact_lifetime", settings.splash_lifetime)
 		var contacts := _splashes.process_material as ShaderMaterial
-		_configure_contact_search(contacts)
+		if not Engine.is_editor_hint():
+			_configure_contact_search(contacts)
 		contacts.set_shader_parameter(&"impact_lifetime", settings.splash_lifetime)
 		contacts.set_shader_parameter(&"collision_radius", _splashes.collision_base_size)
 		if settings.near_layer != null:

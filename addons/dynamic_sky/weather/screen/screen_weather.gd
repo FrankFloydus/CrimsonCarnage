@@ -16,6 +16,7 @@ const PROBE_OFFSETS: Array[Vector2] = [
 var _camera: Camera3D
 var _wetness: float = 0.0
 var _frost: float = 0.0
+var _frost_texture_offset := Vector2.ZERO
 var _heat: float = 0.0
 var _exposure: float = 1.0
 var _exposure_target: float = 1.0
@@ -76,11 +77,6 @@ func apply_weather(
 	_exposure = lerpf(_exposure, _exposure_target, 1.0 - exp(-step * 8.0))
 	var upward_view := maxf(-camera.global_basis.z.y, 0.0)
 	var lens_rain := rain * _exposure * clampf(0.72 + upward_view * 0.45 + wind.length() * 0.012, 0.0, 1.0)
-	var cold := clampf(
-		(settings.frost_start_temperature - temperature)
-		/ maxf(settings.frost_start_temperature - settings.frost_full_temperature, 0.1),
-		0.0, 1.0,
-	)
 	var wet_target := lens_rain * clampf(settings.maximum_wetness, 0.0, 1.0)
 	if settings.droplets_enabled:
 		var wetting := lens_rain / maxf(settings.wetting_seconds, 0.1)
@@ -90,17 +86,7 @@ func apply_weather(
 	else:
 		_wetness = 0.0
 
-	if settings.frost_enabled:
-		var moisture := maxf(snow * _exposure, maxf(_wetness, lens_rain * 0.6))
-		var frost_target := cold * maxf(moisture, _exposure * 0.16)
-		if frost_target > _frost:
-			_frost = move_toward(_frost, frost_target, cold * step / maxf(settings.freezing_seconds, 0.1))
-		elif temperature > settings.frost_start_temperature:
-			var thaw := clampf((temperature - settings.frost_start_temperature) / 12.0, 0.08, 2.5)
-			_frost = move_toward(_frost, 0.0, thaw * step / maxf(settings.thawing_seconds, 0.1))
-		_wetness = maxf(_wetness - cold * _wetness * step * 0.035, 0.0)
-	else:
-		_frost = 0.0
+	_advance_frost(snow, step)
 
 	var hot := clampf(
 		(temperature - settings.heat_start_temperature)
@@ -117,6 +103,7 @@ func apply_weather(
 func reset() -> void:
 	_wetness = 0.0
 	_frost = 0.0
+	_frost_texture_offset = Vector2.ZERO
 	_heat = 0.0
 	_camera = null
 	_exposure = 1.0
@@ -138,6 +125,20 @@ func wet_on_emerge() -> void:
 ## Returns wetness, frost, heat, and exposure for gameplay diagnostics.
 func get_lens_state() -> Vector4:
 	return Vector4(_wetness, _frost, _heat, _exposure)
+
+
+func _advance_frost(snow: float, delta: float) -> void:
+	if not settings.frost_enabled:
+		_frost = 0.0
+		_frost_texture_offset = Vector2.ZERO
+		return
+	var shelter := lerpf(clampf(settings.frost_interior_multiplier, 0.0, 1.0), 1.0, _exposure)
+	var target := clampf(snow * maxf(settings.frost_from_snow, 0.0) + settings.frost_manual, 0.0, 1.0) * shelter
+	var duration := settings.freezing_seconds if target > _frost else settings.thawing_seconds
+	var previous := _frost
+	_frost = move_toward(_frost, target, delta / maxf(duration, 0.1))
+	if previous <= 0.0 and _frost > 0.0:
+		_frost_texture_offset = Vector2(randf(), randf()) if settings.frost_randomize_offset else Vector2.ZERO
 
 
 func _physics_process(delta: float) -> void:
@@ -177,7 +178,10 @@ func _advance_lens(camera: Camera3D, wind: Vector2, delta: float) -> void:
 
 
 func _write_material(camera: Camera3D, night_grade: Vector2) -> void:
-	var active := maxf(night_grade.x, maxf(_wetness, maxf(_frost, _heat))) > 0.001
+	var visible_frost := clampf(_frost * settings.frost_intensity, 0.0, 1.0)
+	if settings.frost_texture == null:
+		visible_frost = 0.0
+	var active := maxf(night_grade.x, maxf(_wetness, maxf(visible_frost, _heat))) > 0.001
 	_effect.visible = active
 	_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT if active else BackBufferCopy.COPY_MODE_DISABLED
 	if not active:
@@ -192,16 +196,24 @@ func _write_material(camera: Camera3D, night_grade: Vector2) -> void:
 		horizon = camera.unproject_position(point).y / maxf(size.y, 1.0)
 	var parameters: Dictionary[StringName, Variant] = {
 		&"wetness": _wetness,
-		&"frost": _frost,
+		&"frost": visible_frost,
 		&"heat": _heat,
 		&"droplet_travel": _travel,
 		&"horizon": horizon,
 		&"droplet_scale": clampf(settings.droplet_scale, 0.25, 3.0),
 		&"droplet_refraction": maxf(settings.droplet_refraction_pixels, 0.0) / 1080.0,
 		&"frost_opacity": clampf(settings.frost_opacity, 0.0, 1.0),
-		&"frost_scale": clampf(settings.frost_scale, 0.25, 4.0),
+		&"frost_scale": clampf(settings.frost_scale, 0.25, 12.0),
 		&"frost_refraction": maxf(settings.frost_refraction_pixels, 0.0) / 1080.0,
+		&"frost_distortion_alpha": clampf(settings.frost_distortion_alpha, 0.0, 1.0),
 		&"frost_tint": settings.frost_tint,
+		&"frost_falloff": Vector4(
+			clampf(settings.frost_falloff_shape, 0.0, 1.0), maxf(settings.frost_falloff_exponent, 0.1),
+			clampf(settings.frost_center_mask, 0.0, 1.0), clampf(settings.frost_edge_mask, 0.0, 1.0),
+		),
+		&"frost_scatter": maxf(settings.frost_scatter, 0.0),
+		&"frost_sharpness": maxf(settings.frost_sharpness, 1.0),
+		&"frost_texture_offset": _frost_texture_offset if settings.frost_randomize_offset else Vector2.ZERO,
 		&"frost_texture": settings.frost_texture,
 		&"heat_refraction": maxf(settings.heat_refraction_pixels, 0.0) / 1080.0,
 		&"heat_horizon_width": clampf(settings.heat_horizon_width, 0.04, 0.5),

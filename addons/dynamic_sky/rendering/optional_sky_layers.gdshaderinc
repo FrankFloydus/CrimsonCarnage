@@ -134,12 +134,12 @@ vec3 space_backdrop(vec3 direction, bool from_space) {
 	return light * visible * space_background_strength;
 }
 
-vec3 draw_space_planet(vec3 background, vec3 direction) {
-	if (planet_radius_degrees <= 0.0 || dot(planet_direction, planet_direction) < 0.00001) {
+vec3 draw_planet(vec3 background, vec3 direction, vec4 shape, vec4 appearance, float ring_tilt_degrees) {
+	if (shape.w <= 0.0 || dot(shape.xyz, shape.xyz) < 0.00001) {
 		return background;
 	}
-	vec3 center_dir = normalize(planet_direction);
-	float center_distance = 1.0 / sin(radians(planet_radius_degrees));
+	vec3 center_dir = normalize(shape.xyz);
+	float center_distance = 1.0 / sin(radians(shape.w));
 	vec3 center = center_dir * center_distance;
 	float projected_center = dot(direction, center);
 	if (projected_center <= 0.0 || length(cross(direction, center)) > 2.40) {
@@ -150,7 +150,7 @@ vec3 draw_space_planet(vec3 background, vec3 direction) {
 	vec3 axis_hint = abs(center_dir.y) > 0.96 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
 	vec3 east = normalize(cross(center_dir, axis_hint));
 	vec3 north = cross(east, center_dir);
-	float tilt = radians(planet_ring_tilt);
+	float tilt = radians(ring_tilt_degrees);
 	vec3 pole = north * cos(tilt) - center_dir * sin(tilt);
 	float ring_denominator = dot(direction, pole);
 	float ring_depth = dot(center, pole) / (abs(ring_denominator) > 0.00001 ? ring_denominator : 0.00001);
@@ -162,7 +162,7 @@ vec3 draw_space_planet(vec3 background, vec3 direction) {
 		float broad_bands = sin(latitude * 25.0 + (turbulence.r - 0.5) * 7.4);
 		float fine_bands = sin(latitude * 74.0 + turbulence.b * 5.0);
 		float bands = 0.75 + 0.14 * broad_bands + 0.06 * fine_bands - turbulence.g * 0.10;
-		vec3 surface_tint = mix(vec3(0.72, 0.69, 0.64), planet_color, 0.58 + 0.31 * broad_bands);
+		vec3 surface_tint = mix(vec3(0.72, 0.69, 0.64), appearance.rgb, 0.58 + 0.31 * broad_bands);
 		float lit = max(dot(surface, sun_direction), 0.0);
 		float edge = smoothstep(0.0, 0.013, sphere_discriminant);
 		float limb = pow(1.0 - max(dot(surface, -direction), 0.0), 5.0);
@@ -170,14 +170,19 @@ vec3 draw_space_planet(vec3 background, vec3 direction) {
 		radiance += vec3(0.15, 0.12, 0.087) * limb * smoothstep(0.0, 0.30, lit);
 		background = mix(background, radiance, edge);
 	}
-	if (planet_ring_opacity > 0.0 && ring_depth > 0.0 && ring_distance > 1.27 && ring_distance < 2.33
+	if (appearance.a > 0.0 && ring_depth > 0.0 && ring_distance > 1.27 && ring_distance < 2.33
 		&& (sphere_discriminant <= 0.0 || ring_depth < surface_distance)) {
 		float edge = smoothstep(1.27, 1.38, ring_distance) * (1.0 - smoothstep(2.21, 2.33, ring_distance));
 		float gap = 1.0 - smoothstep(0.016, 0.044, abs(ring_distance - 1.93));
 		float bands = 0.56 + 0.20 * sin(ring_distance * 61.0) + 0.10 * sin(ring_distance * 118.0);
 		float lit = 0.12 + 0.59 * sqrt(abs(dot(pole, sun_direction)));
-		vec3 ring_color = mix(vec3(0.69, 0.66, 0.58), planet_color, 0.27);
-		background = mix(background, ring_color * lit, edge * bands * (1.0 - 0.75 * gap) * planet_ring_opacity);
+		vec3 ring_color = mix(vec3(0.69, 0.66, 0.58), appearance.rgb, 0.27);
+		background = mix(background, ring_color * lit, edge * bands * (1.0 - 0.75 * gap) * appearance.a);
 	}
 	return background;
+}
+
+vec3 draw_space_planet(vec3 background, vec3 direction) {
+	return draw_planet(background, direction, vec4(planet_direction, planet_radius_degrees),
+		vec4(planet_color, planet_ring_opacity), planet_ring_tilt);
 }

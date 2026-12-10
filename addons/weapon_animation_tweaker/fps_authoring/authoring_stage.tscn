@@ -1,0 +1,381 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Material_Floor"]
+albedo_color = Color(0.26, 0.29, 0.33, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Wall"]
+albedo_color = Color(0.3, 0.36, 0.43, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Ceiling"]
+albedo_color = Color(0.36, 0.4, 0.45, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Baseboard"]
+albedo_color = Color(0.22, 0.27, 0.33, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_WallPanel"]
+albedo_color = Color(0.35, 0.4, 0.47, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Grid"]
+albedo_color = Color(0.33, 0.37, 0.42, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_StageMark"]
+albedo_color = Color(0.4, 0.46, 0.52, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_Post"]
+albedo_color = Color(0.35, 0.4, 0.46, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="StandardMaterial3D" id="Material_PostBand"]
+albedo_color = Color(0.43, 0.49, 0.55, 1)
+metallic_specular = 0.0
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_Block"]
+size = Vector3(1, 1, 1)
+
+[node name="AuthoringStage" type="Node3D"]
+
+[node name="Room" type="Node3D" parent="."]
+
+[node name="Floor" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11.2, 0, 0, 0, 0.16, 0, 0, 0, 12.6, 0, -0.08, 0)
+material_override = SubResource("Material_Floor")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Ceiling" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11.2, 0, 0, 0, 0.16, 0, 0, 0, 12.6, 0, 4.4, 0)
+material_override = SubResource("Material_Ceiling")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11.2, 0, 0, 0, 4.4, 0, 0, 0, 0.18, 0, 2.2, 6.25)
+material_override = SubResource("Material_Wall")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11.2, 0, 0, 0, 4.4, 0, 0, 0, 0.18, 0, 2.2, -6.25)
+material_override = SubResource("Material_Wall")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="LeftWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(0.18, 0, 0, 0, 4.4, 0, 0, 0, 12.6, -5.55, 2.2, 0)
+material_override = SubResource("Material_Wall")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RightWall" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(0.18, 0, 0, 0, 4.4, 0, 0, 0, 12.6, 5.55, 2.2, 0)
+material_override = SubResource("Material_Wall")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontBaseboard" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11, 0, 0, 0, 0.14, 0, 0, 0, 0.07, 0, 0.07, 6.14)
+material_override = SubResource("Material_Baseboard")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearBaseboard" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(11, 0, 0, 0, 0.14, 0, 0, 0, 0.07, 0, 0.07, -6.14)
+material_override = SubResource("Material_Baseboard")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="LeftBaseboard" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(0.07, 0, 0, 0, 0.14, 0, 0, 0, 12.3, -5.45, 0.07, 0)
+material_override = SubResource("Material_Baseboard")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RightBaseboard" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(0.07, 0, 0, 0, 0.14, 0, 0, 0, 12.3, 5.45, 0.07, 0)
+material_override = SubResource("Material_Baseboard")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPanel01" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1.86, 0, 0, 0, 3.95, 0, 0, 0, 0.07, -3.8, 2.13, 6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPanel02" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1.86, 0, 0, 0, 3.95, 0, 0, 0, 0.07, -1.9, 2.13, 6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPanel03" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1.86, 0, 0, 0, 3.95, 0, 0, 0, 0.07, 0, 2.13, 6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPanel04" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1.86, 0, 0, 0, 3.95, 0, 0, 0, 0.07, 1.9, 2.13, 6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPanel05" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(1.86, 0, 0, 0, 3.95, 0, 0, 0, 0.07, 3.8, 2.13, 6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearPanel01" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(2.8, 0, 0, 0, 3.95, 0, 0, 0, 0.07, -2.85, 2.13, -6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearPanel02" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(2.8, 0, 0, 0, 3.95, 0, 0, 0, 0.07, 0, 2.13, -6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearPanel03" type="MeshInstance3D" parent="Room"]
+transform = Transform3D(2.8, 0, 0, 0, 3.95, 0, 0, 0, 0.07, 2.85, 2.13, -6.15)
+material_override = SubResource("Material_WallPanel")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FloorGrid" type="Node3D" parent="."]
+
+[node name="Longitudinal01" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, -5, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal02" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, -4, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal03" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, -3, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal04" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, -2, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal05" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, -1, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal06" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 0, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal07" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 1, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal08" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 2, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal09" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 3, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal10" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 4, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Longitudinal11" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.013, 0, 0, 0, 0.003, 0, 0, 0, 12.2, 5, 0.003, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse01" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -6)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse02" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -5)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse03" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -4)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse04" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -3)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse05" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -2)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse06" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, -1)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse07" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 0)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse08" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 1)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse09" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 2)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse10" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 3)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse11" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 4)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse12" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 5)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="Transverse13" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(10.8, 0, 0, 0, 0.003, 0, 0, 0, 0.013, 0, 0.006, 6)
+material_override = SubResource("Material_Grid")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="LeftPoseBoundary" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.019, 0, 0, 0, 0.003, 0, 0, 0, 2, -1, 0.009, 0)
+material_override = SubResource("Material_StageMark")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RightPoseBoundary" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(0.019, 0, 0, 0, 0.003, 0, 0, 0, 2, 1, 0.009, 0)
+material_override = SubResource("Material_StageMark")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FrontPoseBoundary" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(2, 0, 0, 0, 0.003, 0, 0, 0, 0.019, 0, 0.012, 1)
+material_override = SubResource("Material_StageMark")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="RearPoseBoundary" type="MeshInstance3D" parent="FloorGrid"]
+transform = Transform3D(2, 0, 0, 0, 0.003, 0, 0, 0, 0.019, 0, 0.012, -1)
+material_override = SubResource("Material_StageMark")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="DepthReferences" type="Node3D" parent="."]
+
+[node name="NearLeftPost" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.18, 0, 0, 0, 1, 0, 0, 0, 0.18, -1.46, 0.5, 3.15)
+material_override = SubResource("Material_Post")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="NearLeftBand" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.185, 0, 0, 0, 0.055, 0, 0, 0, 0.185, -1.46, 0.87, 3.15)
+material_override = SubResource("Material_PostBand")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="NearRightPost" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.18, 0, 0, 0, 1, 0, 0, 0, 0.18, 1.46, 0.5, 3.15)
+material_override = SubResource("Material_Post")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="NearRightBand" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.185, 0, 0, 0, 0.055, 0, 0, 0, 0.185, 1.46, 0.87, 3.15)
+material_override = SubResource("Material_PostBand")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FarLeftPost" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.18, 0, 0, 0, 1.32, 0, 0, 0, 0.18, -1.78, 0.66, 4.8)
+material_override = SubResource("Material_Post")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FarLeftBand" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.185, 0, 0, 0, 0.055, 0, 0, 0, 0.185, -1.78, 1.19, 4.8)
+material_override = SubResource("Material_PostBand")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FarRightPost" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.18, 0, 0, 0, 1.32, 0, 0, 0, 0.18, 1.78, 0.66, 4.8)
+material_override = SubResource("Material_Post")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")
+
+[node name="FarRightBand" type="MeshInstance3D" parent="DepthReferences"]
+transform = Transform3D(0.185, 0, 0, 0, 0.055, 0, 0, 0, 0.185, 1.78, 1.19, 4.8)
+material_override = SubResource("Material_PostBand")
+cast_shadow = 0
+mesh = SubResource("Mesh_Block")

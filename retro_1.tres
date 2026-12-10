@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bmggupuhkosdo"]
+
+[ext_resource type="Texture2D" uid="uid://ofr1lsxj8ogp" path="res://textures/retro/str_metalgen1.bmp" id="1_8ni4t"]
+
+[resource]
+albedo_texture = ExtResource("1_8ni4t")
+metallic_specular = 0.0
+uv1_scale = Vector3(0.63, 0.63, 0.63)
+uv1_triplanar = true

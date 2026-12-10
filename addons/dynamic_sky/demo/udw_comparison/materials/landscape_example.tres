@@ -1,25 +1,56 @@
-[gd_resource type="ShaderMaterial" format=3]
+[gd_resource type="ShaderMaterial" format=3 uid="uid://cbflqcknuf1go"]
 
-[ext_resource type="Shader" path="res://addons/dynamic_sky/demo/udw_comparison/materials/demo_checker.gdshader" id="checker"]
-[ext_resource type="Texture2D" path="res://textures/prototype/grid_worn_concrete_normal.webp" id="substrate"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="snow_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="snow_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="snow_orm"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/udw_comparison/materials/rain_pool_normal_atlas.png" id="rain_pool_normals"]
+[ext_resource type="Shader" uid="uid://cat6ig73fvtr" path="res://addons/dynamic_sky/demo/udw_comparison/materials/demo_checker.gdshader" id="checker"]
+[ext_resource type="Texture2D" uid="uid://c440xq8bstt2a" path="res://addons/dynamic_sky/demo/udw_comparison/materials/rain_pool_normal_atlas.png" id="rain_pool_normals"]
+[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="snow_albedo"]
+[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="snow_normal"]
+[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="snow_orm"]
+[ext_resource type="Texture2D" uid="uid://6ap5t5qxxu83" path="res://textures/prototype/grid_worn_concrete_normal.webp" id="substrate"]
 
 [resource]
 resource_name = "UDW Landscape Example"
+render_priority = 0
 shader = ExtResource("checker")
-shader_parameter/checker_cell_size = 1.0
-shader_parameter/checker_reflectance = Vector2(0.11, 0.09)
-shader_parameter/checker_roughness = Vector2(0.8, 0.8)
-shader_parameter/comparison_powder_detail = 1.45
-shader_parameter/comparison_track_cavity_half_width = 0.105
-shader_parameter/comparison_rain_enabled = true
-shader_parameter/comparison_pool_normal_atlas = ExtResource("rain_pool_normals")
-shader_parameter/substrate_normal = ExtResource("substrate")
+shader_parameter/rain_contact_mapping = Vector4(0, 0, 0, 0)
+shader_parameter/rain_contact_gain = 0.0
+shader_parameter/dynamic_sky_radial_material_enabled = false
+shader_parameter/dynamic_sky_weather_enabled = true
+shader_parameter/dynamic_sky_wet_roughness = 0.22
+shader_parameter/dynamic_sky_wet_film_ripple_strength = 0.1
 shader_parameter/dynamic_sky_snow_albedo = ExtResource("snow_albedo")
 shader_parameter/dynamic_sky_snow_normal = ExtResource("snow_normal")
 shader_parameter/dynamic_sky_snow_orm = ExtResource("snow_orm")
-shader_parameter/dynamic_sky_dust_color = Color(0.54725631, 0.52208291, 0.47455864, 1.0)
+shader_parameter/dynamic_sky_snow_scale = 0.625
+shader_parameter/dynamic_sky_dust_color = Color(0.5472563, 0.5220829, 0.47455865, 1)
+shader_parameter/snow_tracks_enabled = false
+shader_parameter/snow_track_rect = Vector4(0, 0, 1, 1)
+shader_parameter/snow_track_resolution = Vector2(4, 4)
+shader_parameter/snow_track_depth = 0.14
+shader_parameter/snow_track_compression = 0.8
+shader_parameter/snow_track_rim = 0.022
+shader_parameter/snow_track_normal_strength = 1.0
+shader_parameter/snow_track_retain_grazing_relief = false
+shader_parameter/comparison_rain_enabled = true
+shader_parameter/comparison_pool_coverage = 0.28
+shader_parameter/comparison_pool_sharpness = 40.0
+shader_parameter/comparison_water_roughness = 0.04
+shader_parameter/comparison_pool_normal_atlas = ExtResource("rain_pool_normals")
+shader_parameter/comparison_pool_normal_tile = 2.5
+shader_parameter/comparison_pool_animation_fps = 30.0
+shader_parameter/comparison_pool_normal_gain = 1.0
+shader_parameter/comparison_wall_wet_enabled = false
+shader_parameter/comparison_wall_drip_normal_gain = 1.0
+shader_parameter/comparison_wall_drip_speed = 0.3
+shader_parameter/comparison_snow_reflectance = Vector3(0.9, 0.9, 0.9)
+shader_parameter/comparison_snow_detail_strength = 0.42
+shader_parameter/comparison_snow_depth_fade = 60.0
+shader_parameter/comparison_powder_detail = 1.45
+shader_parameter/comparison_track_cavity_half_width = 0.105
 shader_parameter/comparison_source_dust = true
+shader_parameter/use_surface_uv = false
+shader_parameter/checker_cell_size = 1.0
+shader_parameter/checker_cells_per_uv = 20.0
+shader_parameter/checker_reflectance = Vector2(0.11, 0.09)
+shader_parameter/checker_roughness = Vector2(0.8, 0.8)
+shader_parameter/substrate_normal = ExtResource("substrate")
+shader_parameter/substrate_normal_strength = 0.24

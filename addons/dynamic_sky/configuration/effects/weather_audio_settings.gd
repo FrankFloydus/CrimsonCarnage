@@ -3,32 +3,32 @@ class_name DynamicSkyWeatherAudioSettings
 extends Resource
 ## Authored spatial weather mix, cover sampling, and thunder propagation settings.
 
-## Physics layers that block the path from outdoor sound to the listener. Zero ignores shelter.
+## Physics layers that can block outdoor sound. Zero bypasses geometry probes.
 @export_flags_3d_physics var occlusion_mask: int = 1:
 	set(value):
 		occlusion_mask = value
 		emit_changed()
 
-## Sample openness above and around the listener so offset openings can admit outdoor weather sound.
+## Enables the four directional Rain and Wind pairs and close Rain and whistle cues.
 @export var use_cardinal_occlusion: bool = false:
 	set(value):
 		use_cardinal_occlusion = value
 		emit_changed()
 
-## How far roof and upwind rays search for shelter, in meters.
+## Search distance in meters for the overhead and surrounding probes in the default mix.
 @export_range(1.0, 100.0, 0.5, "suffix:m") var cover_probe_distance: float = 24.0:
 	set(value):
 		cover_probe_distance = value
 		emit_changed()
 
-## Spacing of neighboring cover rays, in meters. Larger values soften the transition at edges.
+## Spacing of neighboring overhead and thunder rays. Larger values soften transitions at edges.
 @export_range(0.1, 3.0, 0.05, "suffix:m") var cover_probe_spread: float = 0.55:
 	set(value):
 		cover_probe_spread = value
 		emit_changed()
 
-## Real seconds between cover samples.
-@export_range(0.05, 1.0, 0.01, "suffix:s") var cover_sample_interval: float = 0.12:
+## Real seconds between cover samples in the default mix.
+@export_range(0.05, 1.0, 0.01, "suffix:s") var cover_sample_interval: float = 0.55:
 	set(value):
 		cover_sample_interval = value
 		emit_changed()

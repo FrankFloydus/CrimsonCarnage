@@ -36,13 +36,13 @@ float rain_puddle_lod(float footprint) {
 	return 1.0 - smoothstep(0.008, 0.033, footprint);
 }
 
-float rain_puddle_filtered_roughness(float roughness, float pool_depth, float resolved_normal, float slope_variance) {
+float rain_puddle_filtered_roughness(float surface_roughness, float pool_depth, float resolved_normal, float slope_variance) {
 	// GGX uses squared perceptual roughness. Combine its square with the missing tangent slope variance.
 	float unresolved = pool_depth * pool_depth * (1.0 - resolved_normal * resolved_normal) * slope_variance;
 	if (unresolved <= 0.0) {
-		return roughness;
+		return surface_roughness;
 	}
-	float alpha = roughness * roughness;
+	float alpha = surface_roughness * surface_roughness;
 	return sqrt(sqrt(alpha * alpha + unresolved));
 }
 

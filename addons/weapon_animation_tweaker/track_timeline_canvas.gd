@@ -66,6 +66,12 @@ var _blend_track := -1
 var _blend_curve: RichCurve
 var _panning := false
 var _pan_curve := -1
+var _frame_rate := 0
+
+
+## Snap key and event drags to whole frames. Zero leaves the original seconds-based editing.
+func set_edit_frame_rate(frame_rate: int) -> void:
+	_frame_rate = maxi(frame_rate, 0)
 
 
 ## Attach the same ruler that controls clip playback.
@@ -722,7 +728,8 @@ func _draw_item_labels(labels: Array[Dictionary], y: float) -> void:
 
 
 func _color(role: StringName) -> Color:
-	return get_theme_color(role, &"WeaponTimeline")
+	var variation := theme_type_variation if not theme_type_variation.is_empty() else &"WeaponTimeline"
+	return get_theme_color(role, variation)
 
 
 func _item_color(is_curve: bool, track: int, entry: int, saved: Color) -> Color:
@@ -1164,7 +1171,7 @@ func _update_drag(event: InputEventMouseMotion) -> void:
 		return
 	if _drag.get("is_marker", false):
 		var x := _ruler.x_at_time(_drag.original_time) + event.position.x - float(_drag.pointer.x)
-		_drag.time = _ruler.time_at_x(x, event.ctrl_pressed)
+		_drag.time = _snap_edit_time(_ruler.time_at_x(x, event.ctrl_pressed))
 		_drag.moved = _drag.time != _drag.original_time
 		queue_redraw()
 		return
@@ -1178,21 +1185,57 @@ func _update_drag(event: InputEventMouseMotion) -> void:
 		var time := _ruler.time_at_x(event.position.x, event.ctrl_pressed)
 		var original_start: float = _drag.original_time
 		var original_end: float = _drag.original_end_time
-		match _drag.handle:
-			&"body":
-				var length := original_end - original_start
-				var start := clampf(original_start + time - float(_drag.pointer_time), 0.0, _duration - length)
-				_drag.time = start
-				_drag.end_time = start + length
-			&"end":
-				_drag.end_time = clampf(time, original_start + MIN_STATE_DURATION, _duration)
-			&"start":
-				var last := original_end - MIN_STATE_DURATION if original_end >= 0.0 else _duration
-				_drag.time = clampf(time, 0.0, maxf(last, 0.0))
+		if _frame_rate > 0:
+			_update_notify_frame_drag(time, original_start, original_end)
+		else:
+			match _drag.handle:
+				&"body":
+					var length := original_end - original_start
+					var start := clampf(original_start + time - float(_drag.pointer_time), 0.0, _duration - length)
+					_drag.time = start
+					_drag.end_time = start + length
+				&"end":
+					_drag.end_time = clampf(time, original_start + MIN_STATE_DURATION, _duration)
+				&"start":
+					var last := original_end - MIN_STATE_DURATION if original_end >= 0.0 else _duration
+					_drag.time = clampf(time, 0.0, maxf(last, 0.0))
 		_drag.moved = _drag.time != original_start or _drag.end_time != original_end
 	if not _is_notify_state_handle(_drag) and _seek_time(_drag) != previous_time:
 		seek_requested.emit(_seek_time(_drag))
 	queue_redraw()
+
+
+func _update_notify_frame_drag(time: float, original_start: float, original_end: float) -> void:
+	var frame := roundi(time * _frame_rate)
+	var last := _last_edit_frame()
+	match _drag.handle:
+		&"body":
+			if last < 1:
+				return
+			var length := clampi(roundi((original_end - original_start) * _frame_rate), 1, last)
+			var offset := roundi((time - float(_drag.pointer_time)) * _frame_rate)
+			var start := clampi(roundi(original_start * _frame_rate) + offset, 0, last - length)
+			_drag.time = float(start) / _frame_rate
+			_drag.end_time = float(start + length) / _frame_rate
+		&"end":
+			var first := floori(original_start * _frame_rate + 0.00001) + 1
+			if first <= last:
+				_drag.end_time = float(clampi(frame, first, last)) / _frame_rate
+		&"start":
+			if original_end >= 0.0:
+				last = mini(last, ceili(original_end * _frame_rate - 0.00001) - 1)
+			if last >= 0:
+				_drag.time = float(clampi(frame, 0, last)) / _frame_rate
+
+
+func _last_edit_frame() -> int:
+	return maxi(0, floori(_duration * _frame_rate + 0.00001))
+
+
+func _snap_edit_time(time: float) -> float:
+	if _frame_rate == 0:
+		return time
+	return float(clampi(roundi(time * _frame_rate), 0, _last_edit_frame())) / _frame_rate
 
 
 func _update_curve_drag(event: InputEventMouseMotion) -> void:
@@ -1223,7 +1266,14 @@ func _update_curve_drag(event: InputEventMouseMotion) -> void:
 		var info := original.key_info(key)
 		min_phase = minf(min_phase, info.phase)
 		max_phase = maxf(max_phase, info.phase)
-	delta.x = clampf(delta.x, -min_phase, 1.0 - max_phase)
+	if _frame_rate > 0 and axis != MoveLock.VALUE and not is_zero_approx(delta.x):
+		var origin: float = _drag.original_time
+		var first := ceili((origin - min_phase * _duration) * _frame_rate - 0.00001)
+		var last := _last_edit_frame() - ceili((max_phase * _duration - origin) * _frame_rate - 0.00001)
+		var target := clampi(roundi(time * _frame_rate), first, maxi(first, last))
+		delta.x = (float(target) / _frame_rate - origin) / _duration if first <= last else 0.0
+	else:
+		delta.x = clampf(delta.x, -min_phase, 1.0 - max_phase)
 	if delta == _drag.delta:
 		return
 	var preview := original.duplicate(true) as RichCurve

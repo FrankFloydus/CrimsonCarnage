@@ -6,8 +6,7 @@
 [resource]
 resource_name = "Weathered Blade Steel"
 albedo_texture = ExtResource("1_albedo")
-metallic = 1.0
-roughness = 0.7
+metallic_specular = 0.0
 roughness_texture = ExtResource("2_roughness")
 uv1_scale = Vector3(-1.28, -1.28, -1.28)
 uv1_triplanar = true

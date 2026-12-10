@@ -6,7 +6,7 @@
 [ext_resource type="Resource" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_snow_settings.tres" id="comparison_snow_settings"]
 [ext_resource type="Script" uid="uid://b04vth6cufsj6" path="res://addons/dynamic_sky/demo/udw_comparison/udw_demo_map.gd" id="controller"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/landscape_example_distant.tres" id="landscape_distant"]
-[ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/landscape_example.tres" id="landscape_material"]
+[ext_resource type="Material" uid="uid://cbflqcknuf1go" path="res://addons/dynamic_sky/demo/udw_comparison/materials/landscape_example.tres" id="landscape_material"]
 [ext_resource type="ArrayMesh" path="res://addons/dynamic_sky/demo/udw_comparison/landscape_with_tracks.res" id="landscape_mesh"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/plain_example.tres" id="plain_material"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/udw_comparison/rain_drip_spline.tscn" id="runoff"]

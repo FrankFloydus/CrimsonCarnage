@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DynamicSkyCelestialSettings" format=3 uid="uid://c1qhah60iokd"]
+
+[ext_resource type="Texture2D" uid="uid://3qv8b7k5p4k1" path="res://addons/dynamic_sky/rendering/moon_albedo.png" id="1_i6ovv"]
+[ext_resource type="Script" uid="uid://pd1nebadafyc" path="res://addons/dynamic_sky/astronomy/celestial_settings.gd" id="1_settings"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Sun and Moon"
+script = ExtResource("1_settings")
+sun_glow_strength = 0.0
+sun_glow_scale = 0.1
+moon_disk_radius = 3.78
+moon_disk_softness = 0.29
+use_manual_moon_phase = true
+manual_moon_phase = 0.18
+render_moon_phases = false
+moon_disk_tint = Color(0.9533079, 0.75460106, 0.55299157, 1)
+moon_night_intensity = 6.7
+moon_glow_strength = 0.245
+moon_glow_scale = 1.11

@@ -114,7 +114,8 @@ func _reconcile_receivers(candidates: Array[MeshInstance3D], bounds: AABB, chang
 	for geometry in candidates:
 		if (
 			not is_instance_valid(geometry) or not geometry.is_inside_tree()
-			or geometry.get_world_3d() != world or geometry.mesh == null or geometry.material_override != null
+			or geometry.get_world_3d() != world or geometry.mesh == null
+			or (geometry.material_override != null and not geometry.material_override.is_class(&"WeatherMaterial3D"))
 			or not geometry.is_visible_in_tree()
 			or not bounds.intersects(geometry.global_transform * geometry.get_aabb().grow(0.01))
 		):
@@ -144,12 +145,17 @@ func _reconcile_receivers(candidates: Array[MeshInstance3D], bounds: AABB, chang
 
 
 func _reconcile_slots(geometry: MeshInstance3D, receiver: Receiver, changed: bool) -> void:
-	var count := receiver.mesh.get_surface_count()
+	var indices: Array[int] = []
+	if geometry.material_override != null:
+		indices.append(MaterialSlot.WHOLE_OVERRIDE)
+	else:
+		for index in receiver.mesh.get_surface_count():
+			indices.append(index)
 	for index in receiver.slots.keys():
-		if index >= count:
+		if index not in indices:
 			_clear_slot(receiver.slots[index])
 			receiver.slots.erase(index)
-	for index in count:
+	for index in indices:
 		var slot := receiver.slots.get(index) as RefCounted
 		if slot != null:
 			if slot.is_current():

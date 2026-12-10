@@ -24,6 +24,7 @@ var _camera: Camera3D
 var _bones: Array[Node3D] = []
 var _parents := PackedInt32Array()
 var _active := false
+var _show_joint_guides := true
 var _selected := -1
 var _hovered := -1
 var _ui_scale := 1.0
@@ -76,6 +77,12 @@ func set_active(active: bool) -> void:
 func set_selected(index: int) -> void:
 	_selected = index if index >= 0 and index < _bones.size() else -1
 	queue_redraw()
+
+
+## Use the scene's rig shapes for picking while keeping joint-based camera framing.
+func set_show_joint_guides(enabled: bool) -> void:
+	_show_joint_guides = enabled
+	_leave()
 
 
 ## Frame the selected joint and its immediate neighbors, or all joints.
@@ -157,7 +164,7 @@ func _update_input() -> void:
 
 
 func _draw() -> void:
-	if not _active or not _has_camera():
+	if not _active or not _show_joint_guides or not _has_camera():
 		return
 	_project_bones()
 	for index in _points.size():
@@ -331,6 +338,8 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 		accept_event()
 	elif event.button_index == MOUSE_BUTTON_LEFT:
 		grab_focus()
+		if not _show_joint_guides:
+			return
 		_project_bones()
 		var hit := _pick(event.position)
 		if hit >= 0:
@@ -351,6 +360,8 @@ func _mouse_motion(event: InputEventMouseMotion) -> void:
 			accept_event()
 			return
 		_navigation_button = MOUSE_BUTTON_NONE
+	if not _show_joint_guides:
+		return
 	_project_bones()
 	_hovered = _pick(event.position)
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND if _hovered >= 0 else CURSOR_ARROW

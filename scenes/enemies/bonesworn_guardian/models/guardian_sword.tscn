@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemies/bonesworn_guardian/models/bonesworn_guardian_sword.glb" id="1"]
+
+[node name="Sword" type="Node3D"]
+
+[node name="Geometry" parent="." instance=ExtResource("1")]
+
+[node name="DamageRoot" type="Marker3D" parent="."]
+position = Vector3(0.190607, -0.016244, 0.044161)
+
+[node name="DamageTip" type="Marker3D" parent="."]
+position = Vector3(0.86536, -0.097604, 0.176504)

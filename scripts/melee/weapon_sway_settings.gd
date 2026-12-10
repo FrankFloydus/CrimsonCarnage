@@ -1,5 +1,5 @@
 extends Resource
-## Controls how mounted weapons respond to aiming, movement, wall proximity, and changes in footing.
+## Controls how mounted weapons respond to aiming, movement, and changes in footing.
 
 const BobStyleResource := preload("res://scripts/melee/weapon_bob_style.gd")
 const AirMotionResource := preload("res://scripts/melee/weapon_air_motion.gd")
@@ -109,23 +109,6 @@ const AirMotionResource := preload("res://scripts/melee/weapon_air_motion.gd")
 ## hand moving left. Use yaw (Y) to keep the trailing blade clear of the crosshair.
 @export var directional_carry_trailing_rotation: Vector3
 
-@export_group("Wall Tuck", "wall_tuck_")
-## Base distance in meters beyond the grip or tip for starting the wall tuck. Raise it to anticipate
-## walls sooner. Zero disables the proximity tuck.
-@export_range(0.0, 0.6, 0.01, "suffix:m") var wall_tuck_distance: float = 0.18
-## Extra tuck detection distance per meter of grip-to-tip reach. Raise it if longer blades should pull in
-## earlier than short ones.
-@export_range(0.0, 0.6, 0.01) var wall_tuck_reach_scale: float = 0.26
-## How far the grip can retreat toward the camera at full tuck, in meters of camera depth. Lower it if
-## the sword pulls too far back as you approach a wall.
-@export_range(0.0, 0.08, 0.001, "suffix:m") var wall_tuck_depth: float = 0.042
-## Vertical grip shift in meters at full tuck. Use a small positive value to keep the guard in frame near
-## a wall.
-@export_range(-0.03, 0.03, 0.001, "suffix:m") var wall_tuck_height: float = 0.006
-## How quickly the proximity tuck relaxes once you back away, in seconds. Raise it to give the guard a
-## softer return when stepping clear of a wall.
-@export_range(0.05, 1.0, 0.01, "suffix:s") var wall_tuck_recovery_time: float = 0.30
-
 @export_group("Bob", "bob_")
 ## Preset for step rhythm, carry stance, and start, pivot, and stop poses. Use Heavy Braced for a wider,
 ## heavier stance. Leave empty to use the base bob settings below.
@@ -173,11 +156,11 @@ const AirMotionResource := preload("res://scripts/melee/weapon_air_motion.gd")
 ## Delay in seconds between the grip and the breathing pitch. Raise it to let the blade tips follow a
 ## little after the hands.
 @export_range(0.0, 1.0, 0.01, "suffix:s") var breath_wrist_delay: float = 0.20
-## Time in seconds for breathing to fade back in during grounded idle. Raise it to ease from a stop or
-## swing recovery into the breathing pose.
+## Time in seconds for breathing to fade back in during grounded idle. Raise it for a softer return
+## after stopping or landing.
 @export_range(0.05, 1.0, 0.01, "suffix:s") var breath_fade_in: float = 0.40
-## Time in seconds for breathing to fade out when you move, leave the ground, or start a slash. Lower it
-## for a quicker handoff to the action.
+## Time in seconds for breathing to fade out when you move or leave the ground. Lower it for a
+## quicker transition into movement.
 @export_range(0.05, 1.0, 0.01, "suffix:s") var breath_fade_out: float = 0.14
 
 @export_group("Jump and Landing")

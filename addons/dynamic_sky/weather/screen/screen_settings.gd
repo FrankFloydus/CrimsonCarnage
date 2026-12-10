@@ -56,71 +56,118 @@ extends Resource
 		emit_changed()
 
 @export_group("Frost")
-## Builds crystalline frost on the lens in freezing conditions.
-@export var frost_enabled: bool = true:
+## Builds frost around the edges of the camera in snowy weather.
+@export var frost_enabled: bool = false:
 	set(value):
 		if frost_enabled == value:
 			return
 		frost_enabled = value
+		notify_property_list_changed()
 		emit_changed()
-## Air temperature at which frost can begin to form, in degrees Celsius.
-@export_range(-30.0, 10.0, 0.1, "suffix:°C") var frost_start_temperature: float = -1.0:
+## Strength of the lens frost requested by full airborne snow.
+@export_range(0.0, 2.0, 0.01, "or_greater") var frost_from_snow: float = 1.0:
 	set(value):
-		if frost_start_temperature == value:
-			return
-		frost_start_temperature = value
+		frost_from_snow = value
 		emit_changed()
-## Temperature producing full freezing response. Must be below the starting temperature.
-@export_range(-70.0, 0.0, 0.1, "suffix:°C") var frost_full_temperature: float = -20.0:
+## Additional frost requested independently of snowfall.
+@export_range(0.0, 1.0, 0.01) var frost_manual: float = 0.0:
 	set(value):
-		if frost_full_temperature == value:
-			return
-		frost_full_temperature = value
+		frost_manual = value
 		emit_changed()
-## Seconds for freezing moisture to reach full frost coverage.
-@export_range(0.1, 600.0, 0.1, "suffix:s") var freezing_seconds: float = 35.0:
+## Scales the accumulated frost intensity for animation or art direction.
+@export_range(0.0, 2.0, 0.01, "or_greater") var frost_intensity: float = 1.0:
+	set(value):
+		frost_intensity = value
+		emit_changed()
+## Fraction of outdoor frost under full shelter. Partial shelter blends toward this value.
+@export_range(0.0, 1.0, 0.01) var frost_interior_multiplier: float = 0.0:
+	set(value):
+		frost_interior_multiplier = value
+		emit_changed()
+## Seconds to build full frost under full exposure and snowfall.
+@export_range(0.1, 600.0, 0.1, "suffix:s") var freezing_seconds: float = 8.0:
 	set(value):
 		if freezing_seconds == value:
 			return
 		freezing_seconds = value
 		emit_changed()
-## Seconds for warm air to thaw full frost coverage.
-@export_range(0.1, 600.0, 0.1, "suffix:s") var thawing_seconds: float = 22.0:
+## Seconds to clear full frost when its weather and manual inputs reach zero.
+@export_range(0.1, 600.0, 0.1, "suffix:s") var thawing_seconds: float = 12.0:
 	set(value):
 		if thawing_seconds == value:
 			return
 		thawing_seconds = value
 		emit_changed()
-## Maximum opacity of the ice crystals. The center stays readable at the default value.
-@export_range(0.0, 1.0, 0.01) var frost_opacity: float = 0.67:
+## Opacity of the ice tint over the refracted scene.
+@export_range(0.0, 1.0, 0.005) var frost_opacity: float = 0.175:
 	set(value):
 		if frost_opacity == value:
 			return
 		frost_opacity = value
 		emit_changed()
-## Size of the frost crystals relative to the viewport height.
-@export_range(0.25, 4.0, 0.05) var frost_scale: float = 1.2:
+## Pattern tiling at a 4096-pixel reference width. Higher values make the fragments smaller.
+@export_range(0.25, 12.0, 0.05) var frost_scale: float = 3.0:
 	set(value):
 		if frost_scale == value:
 			return
 		frost_scale = value
 		emit_changed()
-## Crystal refraction measured in equivalent pixels at a 1080-pixel viewport height.
-@export_range(0.0, 12.0, 0.1) var frost_refraction_pixels: float = 2.1:
+## Maximum frost distortion in equivalent pixels at a 1080-pixel viewport height.
+@export_range(0.0, 40.0, 0.1) var frost_refraction_pixels: float = 12.0:
 	set(value):
 		if frost_refraction_pixels == value:
 			return
 		frost_refraction_pixels = value
 		emit_changed()
-## Neutral daylight tint for the ice, multiplied by the scene's local brightness.
-@export var frost_tint: Color = Color(0.79, 0.86, 0.92):
+## How much of the refracted scene is visible through the frost.
+@export_range(0.0, 1.0, 0.01) var frost_distortion_alpha: float = 0.85:
+	set(value):
+		frost_distortion_alpha = value
+		emit_changed()
+## Frost tint in display sRGB. Opacity is controlled separately.
+@export_color_no_alpha var frost_tint: Color = Color(0.751819, 0.779023, 0.794025):
 	set(value):
 		if frost_tint == value:
 			return
 		frost_tint = value
 		emit_changed()
-## Original grayscale crystalline density used for frosting and its refractive slopes.
-@export var frost_texture: Texture2D:
+## Screen edge shape, from a rectangular border to a round vignette.
+@export_range(0.0, 1.0, 0.01) var frost_falloff_shape: float = 0.5:
+	set(value):
+		frost_falloff_shape = value
+		emit_changed()
+## How quickly frost falls away from the screen edge toward the center.
+@export_range(0.1, 8.0, 0.01) var frost_falloff_exponent: float = 1.35:
+	set(value):
+		frost_falloff_exponent = value
+		emit_changed()
+## Relative frost at the center of the image during a full storm.
+@export_range(0.0, 1.0, 0.01) var frost_center_mask: float = 0.0:
+	set(value):
+		frost_center_mask = value
+		emit_changed()
+## Relative frost at the edges of the image during a full storm.
+@export_range(0.0, 1.0, 0.01) var frost_edge_mask: float = 1.0:
+	set(value):
+		frost_edge_mask = value
+		emit_changed()
+## How strongly the ice texture breaks up the boundary of the frost.
+@export_range(0.0, 4.0, 0.01) var frost_scatter: float = 2.0:
+	set(value):
+		frost_scatter = value
+		emit_changed()
+## Sharpness of the transition into the irregular frost boundary.
+@export_range(1.0, 24.0, 0.1) var frost_sharpness: float = 12.0:
+	set(value):
+		frost_sharpness = value
+		emit_changed()
+## Chooses a fresh texture offset each time frost starts forming during gameplay.
+@export var frost_randomize_offset: bool = true:
+	set(value):
+		frost_randomize_offset = value
+		emit_changed()
+## Grayscale ice height texture used to break up the frost and refract the scene.
+@export var frost_texture: Texture2D = preload("res://addons/dynamic_sky/weather/screen/frost_crystals.png"):
 	set(value):
 		if frost_texture == value:
 			return
@@ -179,3 +226,11 @@ extends Resource
 			return
 		roof_probe_height = value
 		emit_changed()
+
+
+func _validate_property(property: Dictionary) -> void:
+	var field: String = property.name
+	if not frost_enabled and field != "frost_enabled" and (
+		field.begins_with("frost_") or field in ["freezing_seconds", "thawing_seconds"]
+	):
+		property.usage &= ~PROPERTY_USAGE_EDITOR

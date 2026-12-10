@@ -8,14 +8,19 @@ signal snow_coverage_changed(coverage: float)
 
 const GROUP := &"dynamic_sky_surfaces"
 const USE_AIRBORNE_PRECIPITATION := Vector2(-1.0, -1.0)
+const SURFACE_PARAMETER := &"weather_surface"
+const SURFACE_PARAMETER_PROPERTY := &"instance_shader_parameters/weather_surface"
+const PREVIEW_SECONDS := 30
 
 ## Mesh using a weather-responsive shader. Empty uses the GeometryInstance3D parent.
 @export var geometry: GeometryInstance3D:
 	set(value):
 		geometry = value
 		if is_node_ready():
-			if is_instance_valid(_surface):
-				_surface.set_instance_shader_parameter(&"weather_surface", Vector4.ZERO)
+			if Engine.is_editor_hint():
+				clear_weather_preview()
+			elif is_instance_valid(_surface):
+				_surface.set_instance_shader_parameter(SURFACE_PARAMETER, Vector4.ZERO)
 			_surface = _get_surface()
 		update_configuration_warnings()
 
@@ -49,12 +54,17 @@ var _snow_cover: float = 0.0:
 			snow_coverage_changed.emit(value)
 var _dust_cover: float = 0.0
 var _surface: GeometryInstance3D
+var _preview_previous_value: Variant
+var _preview_value: Vector4
 
 
 func _ready() -> void:
 	_surface = _get_surface()
-	if not Engine.is_editor_hint():
-		add_to_group(GROUP)
+	add_to_group(GROUP)
+
+
+func _exit_tree() -> void:
+	clear_weather_preview()
 
 
 func _get_configuration_warnings() -> PackedStringArray:
@@ -74,8 +84,8 @@ func apply_weather(
 	_wetness = state.x
 	_snow_cover = state.y
 	_dust_cover = state.z
-	if is_instance_valid(_surface) and _surface.get_instance_shader_parameter(&"weather_surface") != state:
-		_surface.set_instance_shader_parameter(&"weather_surface", state)
+	if is_instance_valid(_surface) and _surface.get_instance_shader_parameter(SURFACE_PARAMETER) != state:
+		_surface.set_instance_shader_parameter(SURFACE_PARAMETER, state)
 
 
 ## Shared accumulation for explicit surface components and root-managed custom shaders.
@@ -119,6 +129,71 @@ static func calculate_weather_state(
 		0.0, 1.0
 	)
 	return Vector4(wetness, snow_cover, dust_cover, rain_here)
+
+
+## Samples thirty seconds of weather on an initially dry surface without changing its accumulation.
+static func preview_weather_state(profile: DynamicSkyWeather, base_temperature: float, response: Object) -> Vector4:
+	var state := Vector4.ZERO
+	var temperature := base_temperature + profile.temperature_offset
+	for _second in PREVIEW_SECONDS:
+		state = calculate_weather_state(
+			Vector3(state.x, state.y, state.z), profile.rain, profile.snow, profile.dust, 1.0,
+			temperature, response, profile.snow_coverage_limit,
+		)
+	return state
+
+
+## Displays the profile's material response in the 3D editor.
+func preview_weather(profile: DynamicSkyWeather, base_temperature: float) -> void:
+	if profile == null:
+		clear_weather_preview()
+		return
+	_preview_surface_state(_get_preview_weather_state(profile, base_temperature))
+
+
+## Restores the instance uniform that was active before the editor preview.
+func clear_weather_preview() -> void:
+	if (
+		_preview_previous_value != null and can_preview_weather_parameter(_surface, SURFACE_PARAMETER_PROPERTY, true)
+		and _surface.get_instance_shader_parameter(SURFACE_PARAMETER) == _preview_value
+	):
+		RenderingServer.instance_geometry_set_shader_parameter(
+			_surface.get_instance(), SURFACE_PARAMETER, _preview_previous_value,
+		)
+	_preview_previous_value = null
+
+
+func _get_preview_weather_state(profile: DynamicSkyWeather, base_temperature: float) -> Vector4:
+	return preview_weather_state(profile, base_temperature, self)
+
+
+func _preview_surface_state(state: Vector4) -> void:
+	if not Engine.is_editor_hint():
+		return
+	if not can_preview_weather_parameter(_surface, SURFACE_PARAMETER_PROPERTY):
+		clear_weather_preview()
+		return
+	var current: Variant = _surface.get_instance_shader_parameter(SURFACE_PARAMETER)
+	if current == state:
+		return
+	if _preview_previous_value == null or current != _preview_value:
+		_preview_previous_value = current
+	_preview_value = state
+	RenderingServer.instance_geometry_set_shader_parameter(_surface.get_instance(), SURFACE_PARAMETER, state)
+
+
+## Allows temporary renderer overrides while protecting instance properties stored by the editor.
+static func can_preview_weather_parameter(
+	geometry: GeometryInstance3D, property_path: StringName, restoring: bool = false,
+) -> bool:
+	if not is_instance_valid(geometry):
+		return false
+	for property in geometry.get_property_list():
+		if property.name == property_path:
+			# Stored overrides are read from the renderer during scene serialization.
+			return property.type == TYPE_VECTOR4 and (property.usage & PROPERTY_USAGE_STORAGE) == 0
+	# The renderer retains the value when a material swap removes its declaration.
+	return restoring
 
 
 ## Returns water, snow, and dust coverage as independent fractions.

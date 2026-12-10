@@ -1,0 +1,50 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://cfrsoc10k3di6"]
+
+[ext_resource type="Texture2D" uid="uid://b65qbpjt5pxj" path="res://textures/retro/str_metalflr1.bmp" id="1_albedo"]
+[ext_resource type="Script" uid="uid://6htpk1qy2hg1" path="res://addons/dynamic_sky/surfaces/deposits/surface_deposit.gd" id="2_deposit"]
+[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="3_snow_albedo"]
+[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="4_snow_normal"]
+[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="5_snow_orm"]
+[ext_resource type="Script" uid="uid://b4v3a0jfx2b12" path="res://addons/dynamic_sky/surfaces/deposits/wet_surface_deposit.gd" id="6_wet_deposit"]
+[ext_resource type="Script" uid="uid://cdg66vv66f01o" path="res://addons/dynamic_sky/surfaces/deposits/puddle_deposit.gd" id="7_puddle_deposit"]
+
+[sub_resource type="Resource" id="Resource_dust"]
+resource_name = "Playground Ground Dust"
+script = ExtResource("2_deposit")
+tint = Color(0.7537973, 0.5200405, 0.36637095, 1)
+roughness = 0.94
+normal_strength = 0.0
+pattern_scale = 2.5
+
+[sub_resource type="Resource" id="Resource_puddles"]
+resource_name = "Playground Ground Puddles"
+script = ExtResource("7_puddle_deposit")
+pattern_scale = 0.93
+cavity_bias = 0.28
+
+[sub_resource type="Resource" id="Resource_snow"]
+resource_name = "Playground Ground Snow"
+script = ExtResource("2_deposit")
+albedo_texture = ExtResource("3_snow_albedo")
+normal_texture = ExtResource("4_snow_normal")
+orm_texture = ExtResource("5_snow_orm")
+tint = Color(0.99, 0.995, 1, 1)
+normal_strength = 0.52
+
+[sub_resource type="Resource" id="Resource_wet"]
+resource_name = "Playground Ground Wet Film"
+script = ExtResource("6_wet_deposit")
+roughness = 0.35
+ripple_strength = 0.24
+
+[resource]
+resource_name = "Playground Weather Ground"
+albedo_color = Color(0.95, 0.94, 0.92, 1)
+albedo_texture = ExtResource("1_albedo")
+metallic_specular = 0.35
+uv1_scale = Vector3(1000, 1000, 1)
+texture_filter = 5
+snow_override = SubResource("Resource_snow")
+dust_override = SubResource("Resource_dust")
+wet_surface_override = SubResource("Resource_wet")
+puddles_override = SubResource("Resource_puddles")

@@ -5,9 +5,8 @@
 [resource]
 resource_name = "Sandstorm"
 script = ExtResource("1_weather")
-fog_density = 0.0242869
+fog_density = 0.0243
 fog_height_falloff = 0.002079441542
-fog_start_distance = 0.000000000
 fog_amount = 0.1
 dust = 0.97
 wind = Vector2(18, 7)

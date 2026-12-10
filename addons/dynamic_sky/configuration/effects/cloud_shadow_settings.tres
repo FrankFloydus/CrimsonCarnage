@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="DynamicSkyCloudShadowSettings" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="DynamicSkyCloudShadowSettings" format=3 uid="uid://cra8kyktjnr3l"]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.gd" id="1_settings"]
+[ext_resource type="Script" uid="uid://bc4jh45s5hh8t" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.gd" id="1_settings"]
 
 [resource]
 resource_local_to_scene = true

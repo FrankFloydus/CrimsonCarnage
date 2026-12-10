@@ -22,6 +22,7 @@ enum MarkerStyle {
 const REFERENCE_SIZE := Vector2(1920.0, 1080.0)
 const REFERENCE_MARKER_WIDTH := 423.0
 const FEATHER_PADDING_PIXELS := 24.0
+const BASE_GLOW_RADIUS_PIXELS := 16.0
 const MAX_MARKERS := 3
 const MERGE_ANGLE_DEGREES := 40.0
 
@@ -36,7 +37,7 @@ class Marker:
 @export_storage var style_textures: Array[AtlasTexture]
 
 @export_group("Editor Preview")
-## Show steady markers with HDR bloom for this editor session.
+## Show steady markers with glow for this editor session.
 @export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR) var preview_enabled: bool = false:
 	set(value):
 		preview_enabled = value
@@ -46,7 +47,7 @@ class Marker:
 	set(value):
 		preview_marker_count = clampi(value, 1, 8)
 		_request_refresh()
-## Opacity and emission multiplier for the preview markers.
+## Opacity multiplier for the preview markers and their glow.
 @export_range(0.0, 1.0, 0.01) var preview_strength: float = 1.0:
 	set(value):
 		preview_strength = value
@@ -109,30 +110,20 @@ class Marker:
 		_request_refresh()
 
 @export_group("Glow")
-## Render native HDR bloom around visible markers.
+## Draw a soft halo around visible markers.
 @export var glow_enabled: bool = true:
 	set(value):
 		glow_enabled = value
 		_request_refresh()
-## Peak linear light sent to the HDR viewport before bloom.
-@export_range(0.0, 12.0, 0.05) var emission_energy: float = 4.0:
-	set(value):
-		emission_energy = value
-		_request_refresh()
-## Brightness of the composited bloom.
+## Brightness of the halo added over the HUD. Zero draws only the marker body.
 @export_range(0.0, 2.0, 0.01) var glow_intensity: float = 0.3:
 	set(value):
 		glow_intensity = value
 		_request_refresh()
-## Weight of the wider native bloom levels. Zero keeps only the compact level.
+## Multiplies the base 16-pixel halo radius. Zero disables the halo.
 @export_range(0.0, 3.0, 0.01) var glow_spread: float = 1.0:
 	set(value):
 		glow_spread = value
-		_request_refresh()
-## HDR brightness at which the glow pass starts collecting light.
-@export_range(0.0, 4.0, 0.01) var glow_threshold: float = 0.65:
-	set(value):
-		glow_threshold = value
 		_request_refresh()
 
 var marker_texture: AtlasTexture:
@@ -145,31 +136,16 @@ var _markers: Array[Marker] = []
 var _refresh_pending: bool = false
 
 @onready var _body_material: ShaderMaterial = material as ShaderMaterial
-@onready var _bloom_viewport: SubViewport = $BloomViewport
-@onready var _bloom_composite: Control = $BloomComposite
-@onready var _emission: Node2D = $BloomViewport/Emission
-@onready var _emission_material: ShaderMaterial = _emission.material as ShaderMaterial
-@onready var _bloom_environment: Environment = ($BloomViewport/Environment as WorldEnvironment).environment
+@onready var _glow: Node2D = $Glow
+@onready var _glow_material: ShaderMaterial = _glow.material as ShaderMaterial
 
 
 func _ready() -> void:
 	set_process(false)
-	resized.connect(_resize_bloom_viewport)
+	resized.connect(_redraw_markers)
 	if Engine.is_editor_hint():
 		tree_entered.connect(_apply_configuration, CONNECT_DEFERRED)
-		tree_exiting.connect(_set_bloom_active.bind(false))
-	_resize_bloom_viewport()
 	_apply_configuration()
-
-
-func _notification(what: int) -> void:
-	if not Engine.is_editor_hint() or not is_node_ready():
-		return
-	# Save the scene with its internal bloom nodes idle, even while previewing.
-	if what == NOTIFICATION_EDITOR_PRE_SAVE:
-		_set_bloom_active(false)
-	elif what == NOTIFICATION_EDITOR_POST_SAVE:
-		_update_bloom_activity()
 
 
 ## Displays an incoming hit from a fixed world position.
@@ -194,7 +170,6 @@ func show_hit(source_position: Vector3, friendly_fire: bool = false) -> void:
 	marker.tint = friendly_tint if friendly_fire else hostile_tint
 	_markers.append(marker)
 	set_process(true)
-	_update_bloom_activity()
 	_redraw_markers()
 
 
@@ -206,27 +181,22 @@ func _process(delta: float) -> void:
 			_markers.remove_at(index)
 	if _markers.is_empty():
 		set_process(false)
-		_update_bloom_activity()
 	_redraw_markers()
 
 
 func _draw() -> void:
-	_draw_markers(self)
+	_draw_markers(self, FEATHER_PADDING_PIXELS)
 
 
-func _on_emission_draw() -> void:
-	_draw_markers(_emission)
 
-
-func _on_bloom_composite_draw() -> void:
-	if not _has_markers():
+func _on_glow_draw() -> void:
+	if not glow_enabled or glow_intensity <= 0.0 or glow_spread <= 0.0:
 		return
-	_bloom_composite.draw_texture_rect(
-		_bloom_viewport.get_texture(), Rect2(Vector2.ZERO, _bloom_composite.size), false
-	)
+	# Leave room for the diagonal blur footprint on a rotated marker.
+	_draw_markers(_glow, _glow_radius() * 1.6)
 
 
-func _draw_markers(canvas: CanvasItem) -> void:
+func _draw_markers(canvas: CanvasItem, padding_pixels: float) -> void:
 	var artwork := marker_texture
 	if not _has_markers() or artwork == null or artwork.atlas == null:
 		return
@@ -239,8 +209,7 @@ func _draw_markers(canvas: CanvasItem) -> void:
 	var art_scale := REFERENCE_MARKER_WIDTH * marker_scale / art_size.x
 	var marker_size := art_size * art_scale
 	var rect := Rect2(Vector2(-marker_size.x * 0.5, -marker_distance - marker_size.y), marker_size)
-	# Let the inward feather extend beyond the artwork crop.
-	var padding := FEATHER_PADDING_PIXELS / ui_scale
+	var padding := padding_pixels / ui_scale
 	var draw_rect := rect.grow(padding)
 	var source_rect := artwork.region.grow(padding / art_scale)
 	if Engine.is_editor_hint():
@@ -292,36 +261,18 @@ func _apply_configuration() -> void:
 	_body_material.set_shader_parameter(&"edge_softness", edge_softness)
 	_body_material.set_shader_parameter(&"feather_opacity", feather_opacity)
 	_body_material.set_shader_parameter(&"feather_length", feather_length)
-	_emission_material.set_shader_parameter(&"emission_energy", emission_energy)
-	_bloom_environment.glow_enabled = glow_enabled
-	_bloom_environment.glow_intensity = glow_intensity
-	_bloom_environment.glow_hdr_threshold = glow_threshold
-	_bloom_environment.set_glow_level(2, 0.4 * glow_spread)
-	_bloom_environment.set_glow_level(3, 0.1 * glow_spread * glow_spread)
-	_update_bloom_activity()
+	_glow_material.set_shader_parameter(&"glow_intensity", glow_intensity)
+	_glow_material.set_shader_parameter(&"glow_radius", _glow_radius())
 	_redraw_markers()
 
 
-func _update_bloom_activity() -> void:
-	var active := _has_markers() and marker_texture != null and glow_enabled and emission_energy > 0.0 and glow_intensity > 0.0
-	_set_bloom_active(active)
-
-
-func _set_bloom_active(active: bool) -> void:
-	_emission.visible = active
-	_bloom_composite.visible = active
-	_bloom_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if active else SubViewport.UPDATE_DISABLED
-	_bloom_composite.queue_redraw()
-
-
-func _resize_bloom_viewport() -> void:
-	_bloom_viewport.size = Vector2i(size.ceil()).max(Vector2i(2, 2))
-	_redraw_markers()
+func _glow_radius() -> float:
+	return clampf(glow_spread, 0.0, 3.0) * BASE_GLOW_RADIUS_PIXELS
 
 
 func _redraw_markers() -> void:
 	queue_redraw()
-	_emission.queue_redraw()
+	_glow.queue_redraw()
 
 
 func _horizontal_offset(source_position: Vector3) -> Vector2:

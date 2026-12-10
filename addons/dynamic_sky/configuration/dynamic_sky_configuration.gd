@@ -14,10 +14,19 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		time_of_day = fposmod(value, 24.0)
 		emit_changed()
 
-## Real seconds per complete simulated day. Zero stops automatic time progression.
+## Real seconds per complete simulated day when the clock uses a single cycle duration.
+## Zero pauses the single-duration clock.
 @export_range(0.0, 3600.0, 1.0, "or_greater", "suffix:s") var day_length_seconds: float = 0.0:
 	set(value):
 		day_length_seconds = maxf(value, 0.0)
+		emit_changed()
+
+## Optional timing for daylight and night, including dawn, dusk, and the simulated time speed.
+@export var clock_settings: DynamicSkyClockSettings:
+	set(value):
+		_watch_resource(clock_settings, value)
+		clock_settings = value
+		notify_property_list_changed()
 		emit_changed()
 
 ## Follows the computer clock in the editor and at runtime. Astronomy selects its UTC offset.
@@ -25,6 +34,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 @export var use_system_time: bool = false:
 	set(value):
 		use_system_time = value
+		notify_property_list_changed()
 		emit_changed()
 
 ## Geographic latitude in degrees. Positive values are north of the equator.
@@ -44,22 +54,46 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 	set(value):
 		_watch_resource(astronomy, value)
 		astronomy = value
+		notify_property_list_changed()
 		emit_changed()
 
-@export_group("Weather and Climate")
-## Startup and editor-preview weather targets. Empty uses the controller's Clear fallback.
+@export_group("Weather")
+## Registered profile for scene startup and editor preview. Empty uses Clear.
 @export var start_weather: DynamicSkyWeather:
 	set(value):
 		_watch_resource(start_weather, value)
 		start_weather = value
 		emit_changed()
 
-## Reusable weather choices exposed by this sky rig to gameplay and preview controls.
-@export var weather_presets: Array[DynamicSkyWeather] = DEFAULT_WEATHER_LIBRARY.presets.duplicate():
+## Allows this configuration to override selected fields on the starting preset.
+@export var override_start_weather: bool = false:
 	set(value):
-		weather_presets = value
+		override_start_weather = value
+		if value and start_weather_overrides == null:
+			var settings := DynamicSkyStartWeatherOverrides.new()
+			var base: DynamicSkyWeather = start_weather
+			if base == null:
+				base = preload("res://addons/dynamic_sky/presets/clear.tres")
+			settings.initialize_from(base)
+			start_weather_overrides = settings
+		notify_property_list_changed()
 		emit_changed()
 
+## Selected property values applied on top of Start Weather at startup and in the editor.
+@export var start_weather_overrides: DynamicSkyStartWeatherOverrides:
+	set(value):
+		_watch_resource(start_weather_overrides, value)
+		start_weather_overrides = value
+		emit_changed()
+
+## Reusable weather choices exposed by this sky rig to gameplay and preview controls.
+@export_storage var weather_presets: Array[DynamicSkyWeather] = DEFAULT_WEATHER_LIBRARY.presets.duplicate():
+	set(value):
+		weather_presets = value
+		notify_property_list_changed()
+		emit_changed()
+
+@export_group("Climate")
 ## Optional seasonal probability table and automatic weather-change schedule.
 @export var climate: DynamicSkyClimate:
 	set(value):
@@ -73,12 +107,7 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		radial_storm_spawning = value
 		emit_changed()
 
-## Cloud texture UV displacement per meter of horizontal wind travel.
-@export_range(0.0, 0.01, 0.0001, "or_greater") var cloud_drift_scale: float = 0.001:
-	set(value):
-		cloud_drift_scale = maxf(value, 0.0)
-		emit_changed()
-
+@export_group("Wind")
 ## Shared direction-source and gust settings consumed by the wind resolver.
 @export var wind_settings: DynamicSkyWindSettings:
 	set(value):
@@ -180,6 +209,20 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 		cloud_shadow_settings = value
 		emit_changed()
 
+@export_group("Sky and Clouds")
+## Cloud texture UV displacement per meter of horizontal wind travel.
+@export_range(0.0, 0.01, 0.0001, "or_greater") var cloud_drift_scale: float = 0.001:
+	set(value):
+		cloud_drift_scale = maxf(value, 0.0)
+		emit_changed()
+
+## Optional cloud shape, layer lighting, and motion settings shared by the active cloud modes.
+@export var cloud_settings: DynamicSkyCloudSettings:
+	set(value):
+		_watch_resource(cloud_settings, value)
+		cloud_settings = value
+		emit_changed()
+
 ## Explicit root cloud mode, or Material Default to retain the actual native material's mode.
 @export_enum("Material Default:-1", "Volumetric:0", "Static:1", "Clear:2", "Dynamic 2D:3", "Space:4") var cloud_mode: int = -1:
 	set(value):
@@ -203,6 +246,24 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 @export_range(-80.0, 60.0, 0.1, "suffix:°C") var night_temperature: float = 7.0:
 	set(value):
 		night_temperature = value
+		emit_changed()
+
+@export_group("Celestial Appearance")
+## Optional settings for the Sun and Moon paths, visible disks, and lunar phase.
+@export var celestial_settings: DynamicSkyCelestialSettings:
+	set(value):
+		_watch_resource(celestial_settings, value)
+		celestial_settings = value
+		emit_changed()
+
+## Adds up to four textured celestial disks. Each resource owns its texture, placement, tint, and size.
+@export var additional_planets: Array[DynamicSkyPlanet] = []:
+	set(value):
+		for planet in additional_planets:
+			_watch_resource(planet, null)
+		additional_planets = value.duplicate()
+		for planet in additional_planets:
+			_watch_resource(null, planet)
 		emit_changed()
 
 @export_group("Directional Lighting")
@@ -234,6 +295,14 @@ const DEFAULT_WEATHER_LIBRARY = preload("res://addons/dynamic_sky/presets/weathe
 @export var sunset_light_color: Color = Color(1.0, 0.48, 0.23):
 	set(value):
 		sunset_light_color = value
+		emit_changed()
+
+@export_group("Sky Look")
+## Optional art direction for sky color, nighttime light, and weather-driven fog brightness.
+@export var look_settings: DynamicSkyLookSettings:
+	set(value):
+		_watch_resource(look_settings, value)
+		look_settings = value
 		emit_changed()
 
 @export_group("Weather Fog")
@@ -350,6 +419,20 @@ func get_scalar_values() -> Dictionary[StringName, Variant]:
 	}
 
 
+func _validate_property(property: Dictionary) -> void:
+	if property.name == &"time_of_day" and use_system_time:
+		property.usage &= ~PROPERTY_USAGE_EDITOR
+	if property.name == &"day_length_seconds" and (
+		use_system_time or (
+			astronomy == null and clock_settings != null and clock_settings.enabled
+			and not is_zero_approx(fposmod(clock_settings.dusk_hour - clock_settings.dawn_hour, 24.0))
+		)
+	):
+		property.usage &= ~PROPERTY_USAGE_EDITOR
+	if property.name == &"start_weather_overrides" and not override_start_weather:
+		property.usage &= ~PROPERTY_USAGE_EDITOR
+
+
 func _watch_resource(previous: Resource, next: Resource) -> void:
 	if previous != null and previous.changed.is_connected(_child_changed):
 		previous.changed.disconnect(_child_changed)
@@ -358,4 +441,5 @@ func _watch_resource(previous: Resource, next: Resource) -> void:
 
 
 func _child_changed() -> void:
+	notify_property_list_changed()
 	emit_changed()

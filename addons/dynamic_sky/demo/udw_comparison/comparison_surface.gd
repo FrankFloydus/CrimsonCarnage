@@ -1,3 +1,4 @@
+@tool
 extends DynamicSkySurface
 ## Applies the DemoMap's independently authored material state to a comparison surface.
 
@@ -32,5 +33,13 @@ func apply_weather(
 
 func _update_source_uniform() -> void:
 	var state := Vector4(_wetness, _snow_cover, _dust_cover, _airborne_rain)
-	if is_instance_valid(_surface) and _surface.get_instance_shader_parameter(&"weather_surface") != state:
-		_surface.set_instance_shader_parameter(&"weather_surface", state)
+	if is_instance_valid(_surface) and _surface.get_instance_shader_parameter(SURFACE_PARAMETER) != state:
+		_surface.set_instance_shader_parameter(SURFACE_PARAMETER, state)
+
+
+func _get_preview_weather_state(profile: DynamicSkyWeather, base_temperature: float) -> Vector4:
+	var source_state: Variant = profile.get_meta(&"source_material_state", Vector3.INF)
+	if source_state is Vector3 and source_state.is_finite():
+		var coverage: Vector3 = source_state.clamp(Vector3.ZERO, Vector3.ONE)
+		return Vector4(coverage.x, coverage.y, coverage.z, clampf(profile.rain * exposure, 0.0, 1.0))
+	return super(profile, base_temperature)

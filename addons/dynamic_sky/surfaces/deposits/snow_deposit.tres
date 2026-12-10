@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DynamicSkySurfaceDeposit" format=3]
+
+[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/deposits/surface_deposit.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="3_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="4_orm"]
+
+[resource]
+resource_name = "Snow Deposit"
+script = ExtResource("1_script")
+albedo_texture = ExtResource("2_albedo")
+normal_texture = ExtResource("3_normal")
+orm_texture = ExtResource("4_orm")

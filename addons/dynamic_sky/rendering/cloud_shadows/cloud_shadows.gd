@@ -17,14 +17,14 @@ const VOLUME_PARAMETERS: Array[StringName] = [
 	&"cloud_offset", &"cloud_base_km", &"cloud_thickness_km", &"cloud_extinction", &"low_cloud_scale",
 	&"cloud_formation_texture_scale", &"cloud_formation_phase", &"cloud_formation_z_shift",
 	&"cloud_erosion_scale", &"cloud_erosion_intensity", &"cloud_high_frequency_amount",
-	&"cloud_macro_variation", &"cloud_macro_scale",
+	&"cloud_macro_variation", &"cloud_macro_scale", &"cloud_clear_base_variation", &"cloud_overcast_base_variation",
 ]
 const STATIC_PARAMETERS: Array[StringName] = [
 	&"static_cloud_altitude_km", &"static_cloud_scale", &"static_cloud_yaw_degrees", &"static_cloud_opacity",
 ]
 const DYNAMIC_2D_PARAMETERS: Array[StringName] = [
 	&"cloud_offset", &"dynamic_2d_base_km", &"dynamic_2d_scale", &"dynamic_2d_pattern_phase",
-	&"dynamic_2d_opacity",
+	&"dynamic_2d_opacity", &"dynamic_2d_lower_edge_softness",
 ]
 
 ## Projects cloud shadows in Forward+ on Godot builds with directional projectors.

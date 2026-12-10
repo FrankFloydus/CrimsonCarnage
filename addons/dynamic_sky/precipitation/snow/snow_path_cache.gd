@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Maintains the source CPU trajectory fallback in a texture sampled once by each GPU snow birth.
 
@@ -50,7 +51,7 @@ func update(
 	_request_budget += _settings.cached_paths_per_second * clampf(motion_multiplier, 1.0, 3.0) * delta
 	var requests := mini(floori(_request_budget), _settings.cached_path_count)
 	_request_budget -= requests
-	var space := world.direct_space_state
+	var space := world.direct_space_state if collision_enabled else null
 	for request in requests:
 		var start := _spawn_position(origin, forward)
 		var velocity := _specific_velocity(general_velocity, randomness)

@@ -6,6 +6,8 @@ group_uniforms Clouds_Static;
 uniform sampler2D static_cloud_dome_map : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float static_cloud_yaw_degrees : hint_range(-180.0, 180.0, 1.0) = 0.0;
 uniform float static_cloud_opacity : hint_range(0.0, 1.0, 0.01) = 1.0;
+uniform sampler2D static_overcast_texture : hint_default_white, filter_linear_mipmap, repeat_disable;
+uniform float static_overcast_strength : hint_range(0.0, 1.0, 0.01) = 0.0;
 group_uniforms;
 
 vec3 layered_cloud_lighting(
@@ -24,10 +26,12 @@ vec3 layered_cloud_lighting(
 		ambient = simple_cloud_ambient_color(sun_dir, moon_dir, lunar_illumination);
 		direct = cloud_light * simple_cloud_direct_color(sun_dir, moon_dir, lunar_illumination);
 	}
+	ambient *= cloud_fill_at(sun_dir.y);
 	vec3 light_dir = sun_visible > 0.025 ? sun_dir : moon_dir;
 	float forward_scatter = pow(clamp(dot(direction, light_dir), 0.0, 1.0), 20.0);
 	float thin_edge = (1.0 - density) * forward_scatter * 0.29;
 	vec3 radiance = ambient * ambient_scale + direct * (directional_light + thin_edge);
+	radiance += planet_weather_scattering(direction) * 0.06;
 	radiance += cloud_flash_radiance(
 		direction * distance, radiance, density, flash_in_direction(direction)
 	);
@@ -57,7 +61,8 @@ vec4 shade_dynamic_2d_cloud_sheet(
 		density, directional_light, 1.0
 	);
 	float horizon_fade = 1.0 - smoothstep(
-		CLOUD_MAX_TRACE_DISTANCE_KM * 0.72, CLOUD_MAX_TRACE_DISTANCE_KM, distance
+		CLOUD_MAX_TRACE_DISTANCE_KM * (1.0 - 0.28 * max(dynamic_2d_horizon_softness, 0.05)),
+		CLOUD_MAX_TRACE_DISTANCE_KM, distance
 	);
 	float alpha = density * horizon_fade * dynamic_2d_opacity;
 	alpha *= upper_sheet ? dynamic_2d_upper_opacity : 1.0;
@@ -70,6 +75,11 @@ vec4 shade_dynamic_2d_clouds(
 	float coverage, float lunar_illumination
 ) {
 	if (coverage <= 0.0 || dynamic_2d_opacity <= 0.0) {
+		return vec4(0.0);
+	}
+	float latitude = smoothstep(0.025, 0.9, max(direction.y, 0.0));
+	coverage = clamp(coverage * mix(dynamic_2d_horizon_density, dynamic_2d_zenith_density, latitude), 0.0, 1.0);
+	if (coverage <= 0.0) {
 		return vec4(0.0);
 	}
 	float base_distance = cloud_layer_distance(direction, dynamic_2d_base_km);
@@ -149,6 +159,12 @@ vec4 shade_static_cloud_layer(
 		vec3 smoothed = textureLod(static_cloud_dome_map, coordinates, 5.5).rgb;
 		shading = mix(shading, 0.16 + dot(smoothed, weights) * 0.28, overcast);
 		ambient_scale = mix(ambient_scale, 0.79, overcast);
+		if (static_overcast_strength > 0.0) {
+			float texture_light = texture(static_overcast_texture, coordinates).r;
+			float variation = mix(1.0, texture_light, overcast * static_overcast_strength);
+			shading *= variation;
+			ambient_scale *= variation;
+		}
 	}
 	float distance = min(static_cloud_altitude_km / max(direction.y, 0.04), 50.0);
 	vec3 radiance = layered_cloud_lighting(

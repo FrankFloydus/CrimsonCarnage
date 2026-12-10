@@ -1,3 +1,4 @@
+@tool
 extends Node3D
 ## Places weather emitters around the local camera. Emitted particles move in world space.
 
@@ -15,8 +16,10 @@ const Snowfall = preload("res://addons/dynamic_sky/precipitation/snow/snowfall.g
 @export var enable_snow_contact: bool = false:
 	set(value):
 		enable_snow_contact = value
-		if is_node_ready():
+		if is_node_ready() and (not Engine.is_editor_hint() or editor_preview):
 			_follow_camera()
+
+var editor_preview: bool = false
 
 var _rain_intensity: float = 0.0
 var _snow_intensity: float = 0.0
@@ -31,7 +34,16 @@ var _visibility_before_suppression: bool = true
 @onready var _collision_field: GPUParticlesCollisionHeightField3D = $CollisionField
 
 
+func _enter_tree() -> void:
+	if Engine.is_editor_hint() and editor_preview:
+		get_node(^"Rain").editor_preview = true
+		get_node(^"Snowfall").editor_preview = true
+
+
 func _ready() -> void:
+	if Engine.is_editor_hint() and not editor_preview:
+		set_process(false)
+		return
 	_update_particles()
 
 

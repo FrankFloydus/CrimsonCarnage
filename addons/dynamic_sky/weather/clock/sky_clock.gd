@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 ## Resolves civil wall time and reports forward clock crossings for its owning sky.
 
@@ -13,6 +14,59 @@ var _has_local_origin: bool = false
 var _started: bool = false
 var _previous_hour: float = 0.0
 var _furthest_hour: float = 0.0
+
+
+## Advances the custom simple-sun cycle without losing time at dawn, dusk, or midnight.
+func advance_simulation(absolute_hour: float, delta: float, settings: DynamicSkyClockSettings) -> float:
+	if settings == null or not settings.enabled or not is_finite(absolute_hour):
+		return absolute_hour
+	var elapsed_seconds := delta * settings.time_speed
+	var day_hours := fposmod(settings.dusk_hour - settings.dawn_hour, HOURS_PER_DAY)
+	if elapsed_seconds <= 0.0 or not is_finite(elapsed_seconds) or day_hours == 0.0:
+		return absolute_hour
+	var night_hours := HOURS_PER_DAY - day_hours
+	var phase := fposmod(absolute_hour - settings.dawn_hour, HOURS_PER_DAY)
+	var cycle_start := absolute_hour - phase
+	var day_seconds := settings.day_length_seconds
+	var night_seconds := settings.night_length_seconds
+
+	if day_seconds == 0.0 or night_seconds == 0.0:
+		# A zero-duration phase holds the time when the clock reaches its boundary.
+		var is_day := phase < day_hours
+		var duration := day_seconds if is_day else night_seconds
+		if duration == 0.0:
+			return absolute_hour
+		var span := day_hours if is_day else night_hours
+		var phase_end := day_hours if is_day else HOURS_PER_DAY
+		return cycle_start + minf(phase + elapsed_seconds / duration * span, phase_end)
+
+	var seconds_from_dawn := phase / day_hours * day_seconds if phase < day_hours else (
+		day_seconds + (phase - day_hours) / night_hours * night_seconds
+	)
+	var cycle_seconds := day_seconds + night_seconds
+	var next_seconds := seconds_from_dawn + elapsed_seconds
+	if not is_finite(next_seconds) or not is_finite(cycle_seconds):
+		return absolute_hour
+	var cycles := floorf(next_seconds / cycle_seconds)
+	var cycle_phase := fposmod(next_seconds, cycle_seconds)
+	var next_hour := cycle_phase / day_seconds * day_hours if cycle_phase < day_seconds else (
+		day_hours + (cycle_phase - day_seconds) / night_seconds * night_hours
+	)
+	return maxf(absolute_hour, cycle_start + cycles * HOURS_PER_DAY + next_hour)
+
+
+## Maps authored dawn and dusk to the simple solar arc's 06:00 and 18:00.
+func simple_sun_hour(hour: float, settings: DynamicSkyClockSettings) -> float:
+	var civil_hour := fposmod(hour, HOURS_PER_DAY)
+	if settings == null or not settings.enabled:
+		return civil_hour
+	var day_hours := fposmod(settings.dusk_hour - settings.dawn_hour, HOURS_PER_DAY)
+	if day_hours == 0.0:
+		return civil_hour
+	var phase := fposmod(civil_hour - settings.dawn_hour, HOURS_PER_DAY)
+	if phase < day_hours:
+		return 6.0 + phase / day_hours * 12.0
+	return fposmod(18.0 + (phase - day_hours) / (HOURS_PER_DAY - day_hours) * 12.0, HOURS_PER_DAY)
 
 
 ## Samples UTC plus Astronomy's fixed offset, or the operating system's local zone.

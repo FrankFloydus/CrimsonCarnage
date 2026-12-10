@@ -83,9 +83,9 @@ vec2 cloud_shell_hits(vec3 origin, vec3 direction, float height) {
 	return vec2(min(distant, close), max(distant, close));
 }
 
-vec2 cloud_shell_interval(vec3 origin, vec3 direction, float max_distance) {
-	vec2 outer = cloud_shell_hits(origin, direction, cloud_base_km + cloud_thickness_km);
-	vec2 inner = cloud_shell_hits(origin, direction, cloud_base_km);
+vec2 cloud_layer_interval(vec3 origin, vec3 direction, float max_distance, vec2 layer_height) {
+	vec2 outer = cloud_shell_hits(origin, direction, layer_height.x + layer_height.y);
+	vec2 inner = cloud_shell_hits(origin, direction, layer_height.x);
 	float start = max(outer.x, 0.0);
 	float end = min(outer.y, max_distance);
 	if (inner.y > start && inner.x < end) {
@@ -100,6 +100,10 @@ vec2 cloud_shell_interval(vec3 origin, vec3 direction, float max_distance) {
 		end = min(end, ground.x);
 	}
 	return vec2(start, end);
+}
+
+vec2 cloud_shell_interval(vec3 origin, vec3 direction, float max_distance) {
+	return cloud_layer_interval(origin, direction, max_distance, vec2(cloud_base_km, cloud_thickness_km));
 }
 
 vec3 cloud_coordinates(vec3 point) {
@@ -125,10 +129,19 @@ uniform float cloud_erosion_intensity : hint_range(0.0, 3.0, 0.05) = 1.2;
 uniform float cloud_high_frequency_amount : hint_range(0.0, 1.0, 0.01) = 0.24;
 uniform float cloud_macro_variation : hint_range(0.0, 0.5, 0.01) = 0.16;
 uniform float cloud_macro_scale : hint_range(0.2, 4.0, 0.05) = 1.3;
+uniform float cloud_clear_base_variation : hint_range(0.0, 2.0, 0.01) = 0.10;
+uniform float cloud_overcast_base_variation : hint_range(0.0, 2.0, 0.01) = 0.80;
 group_uniforms;
 
-vec4 cloud_source_field_at_coverage(vec3 point, float height, bool detail, float hf_octaves, float local_coverage) {
-	float h = (height-cloud_base_km)/cloud_thickness_km;
+vec4 cloud_layer_shape() {
+	return vec4(cloud_base_km, cloud_thickness_km, cloud_formation_texture_scale, cloud_extinction);
+}
+
+vec4 cloud_source_layer_field(
+	vec3 point, float height, bool detail, float hf_octaves, float local_coverage, vec4 layer_shape,
+	float phase_offset
+) {
+	float h = (height-layer_shape.x)/layer_shape.y;
 	if(h <= 0.0 || h >= 1.0 || local_coverage <= 0.0) {
 		return vec4(0.0);
 	}
@@ -137,14 +150,14 @@ vec4 cloud_source_field_at_coverage(vec3 point, float height, bool detail, float
 	float simplified = clamp((d-2.1)/0.2,0.0,1.0);
 	float base_coverage = clamp((d-max(0.2-d,0.0))*1.15,-0.2,3.0);
 	// Integer wind cycles keep all volume coordinates continuous across the 128 km wrap.
-	vec2 formation_uv = point.xz/(12.0*cloud_formation_texture_scale*world_scale)+cloud_offset*(10.0/128.0)+vec2(0.48,0.62);
-	vec3 formation = textureLod(cloud_formation,vec3(formation_uv,cloud_formation_phase-h*cloud_formation_z_shift),0.0).rgb;
+	vec2 formation_uv = point.xz/(12.0*layer_shape.z*world_scale)+cloud_offset*(10.0/128.0)+vec2(0.48,0.62);
+	vec3 formation = textureLod(cloud_formation,vec3(formation_uv,cloud_formation_phase+phase_offset-h*cloud_formation_z_shift),0.0).rgb;
 	float macro_scale = cloud_macro_scale*1.35;
 	float macro_amount = cloud_macro_variation*clamp(d/0.3,0.0,1.0)*(1.0-clamp((d-1.75)/0.2,0.0,1.0));
-	vec2 macro_uv = point.xz/(12.0*cloud_formation_texture_scale*world_scale*macro_scale)+cloud_offset*(6.0/128.0)+vec2(0.48,0.62)/macro_scale;
+	vec2 macro_uv = point.xz/(12.0*layer_shape.z*world_scale*macro_scale)+cloud_offset*(6.0/128.0)+vec2(0.48,0.62)/macro_scale;
 	float f = base_coverage + sin(TAU*macro_uv.x)*sin(TAU*macro_uv.y)*macro_amount*(1.0-simplified);
 	float altitude_variation_scale = mix(0.15,1.0,clamp((abs(sun_direction.y)-0.07)/0.13,0.0,1.0))*0.8;
-	float floor_variation = mix(0.1,0.8,clamp(f-1.5,0.0,1.0))*altitude_variation_scale;
+	float floor_variation = mix(cloud_clear_base_variation,cloud_overcast_base_variation,clamp(f-1.5,0.0,1.0))*altitude_variation_scale;
 	float split_height = clamp(h-formation.b*formation.b*floor_variation*(1.0-h),0.0,1.0);
 	vec2 profile_size = vec2(textureSize(cloud_profile,0));
 	vec2 profile_uv = (clamp(vec2(f/3.0,1.0-split_height),vec2(0.0),vec2(1.0))*(profile_size-1.0)+0.5)/profile_size;
@@ -177,8 +190,12 @@ vec4 cloud_source_field_at_coverage(vec3 point, float height, bool detail, float
 	float close_fade = clamp((distance_to_camera-0.05*world_scale)/world_scale,0.0,1.0);
 #endif
 	// The field returns extinction per meter; ray lengths in the sky are kilometers.
-	float sigma_m = clamp(shape*cloud_extinction/world_scale*profile.g*profile.g*profile.g*close_fade,0.0,65000.0);
+	float sigma_m = clamp(shape*layer_shape.w/world_scale*profile.g*profile.g*profile.g*close_fade,0.0,65000.0);
 	return vec4(sigma_m,split_height,max(shape,0.0),f);
+}
+
+vec4 cloud_source_field_at_coverage(vec3 point, float height, bool detail, float hf_octaves, float local_coverage) {
+	return cloud_source_layer_field(point, height, detail, hf_octaves, local_coverage, cloud_layer_shape(), 0.0);
 }
 
 vec4 cloud_source_field(vec3 point, float height, bool detail, float hf_octaves) {

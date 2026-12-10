@@ -1,0 +1,9 @@
+[gd_resource type="Resource" format=3 uid="uid://ckat4nsoi3ax6"]
+
+[ext_resource type="Script" uid="uid://85jvhmrkl2v5" path="res://scripts/player/weapon_grip_preset.gd" id="1_grip"]
+
+[resource]
+resource_name = "Prototype Sword Left Grip"
+script = ExtResource("1_grip")
+position = Vector3(0.070813596, 0.0139289275, 0.002847619)
+rotation_degrees = Vector3(-78.65972, -102.62908, 94.153915)

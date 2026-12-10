@@ -41,12 +41,14 @@ position = Vector3(4.0, 2.4, 0)
 [node name="Open" type="AudioStreamPlayer3D" parent="RainEast"]
 stream = ExtResource("rain_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -11.0
 panning_strength = 0.35
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="RainEast"]
 stream = ExtResource("rain_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -19.0
 panning_strength = 0.35
 
@@ -56,12 +58,14 @@ position = Vector3(-4.0, 2.4, 0)
 [node name="Open" type="AudioStreamPlayer3D" parent="RainWest"]
 stream = ExtResource("rain_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -11.0
 panning_strength = 0.35
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="RainWest"]
 stream = ExtResource("rain_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -19.0
 panning_strength = 0.35
 
@@ -71,12 +75,14 @@ position = Vector3(0, 2.4, 4.0)
 [node name="Open" type="AudioStreamPlayer3D" parent="RainSouth"]
 stream = ExtResource("rain_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -11.0
 panning_strength = 0.35
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="RainSouth"]
 stream = ExtResource("rain_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -19.0
 panning_strength = 0.35
 
@@ -86,12 +92,14 @@ position = Vector3(0, 2.4, -4.0)
 [node name="Open" type="AudioStreamPlayer3D" parent="RainNorth"]
 stream = ExtResource("rain_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -11.0
 panning_strength = 0.35
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="RainNorth"]
 stream = ExtResource("rain_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -19.0
 panning_strength = 0.35
 
@@ -101,12 +109,14 @@ position = Vector3(4.5, 1.2, 0)
 [node name="Open" type="AudioStreamPlayer3D" parent="WindEast"]
 stream = ExtResource("wind_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -14.0
 panning_strength = 0.6
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="WindEast"]
 stream = ExtResource("wind_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -26.0
 panning_strength = 0.6
 
@@ -116,12 +126,14 @@ position = Vector3(-4.5, 1.2, 0)
 [node name="Open" type="AudioStreamPlayer3D" parent="WindWest"]
 stream = ExtResource("wind_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -14.0
 panning_strength = 0.6
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="WindWest"]
 stream = ExtResource("wind_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -26.0
 panning_strength = 0.6
 
@@ -131,12 +143,14 @@ position = Vector3(0, 1.2, 4.5)
 [node name="Open" type="AudioStreamPlayer3D" parent="WindSouth"]
 stream = ExtResource("wind_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -14.0
 panning_strength = 0.6
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="WindSouth"]
 stream = ExtResource("wind_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -26.0
 panning_strength = 0.6
 
@@ -146,11 +160,13 @@ position = Vector3(0, 1.2, -4.5)
 [node name="Open" type="AudioStreamPlayer3D" parent="WindNorth"]
 stream = ExtResource("wind_open")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -14.0
 panning_strength = 0.6
 
 [node name="Sheltered" type="AudioStreamPlayer3D" parent="WindNorth"]
 stream = ExtResource("wind_sheltered")
 attenuation_model = 3
+attenuation_filter_db = 0.0
 volume_db = -26.0
 panning_strength = 0.6

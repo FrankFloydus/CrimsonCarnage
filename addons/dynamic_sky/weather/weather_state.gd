@@ -3,17 +3,21 @@ extends RefCounted
 ## Blends the global profile and resolves prioritized spatial overrides.
 
 const RadialStorm = preload("res://addons/dynamic_sky/weather/radial_storm.gd")
-const StylizedWeather = preload("res://addons/dynamic_sky/weather/stylized_weather.gd")
 const PRECIPITATION_CHANNELS := [&"rain", &"snow", &"lightning_rate", &"sheet_lightning_rate"]
 
 const SOURCE_FULL_WIND_SPEED := 15.0
 
 var current: Dictionary[StringName, Variant]
 var view: Dictionary[StringName, Variant]
+## Blend of preset modifiers resolved at the same observer as view.
+var view_modifier_weights: Dictionary[DynamicSkyModifier, float]
+var _current_modifier_weights: Dictionary[DynamicSkyModifier, float]
 var _zones: Array[DynamicSkyWeatherZone]
 var _transition_from: Dictionary[StringName, Variant]
 var _transition_to: Dictionary[StringName, Variant]
+var _transition_from_modifier_weights: Dictionary[DynamicSkyModifier, float]
 var _transition_profile: DynamicSkyWeather
+var _transition_to_modifier: DynamicSkyModifier
 var _transition_elapsed: float = 0.0
 var _transition_seconds: float = 0.0
 
@@ -24,15 +28,19 @@ static func source_wind_strength(base_wind: Vector2) -> float:
 
 
 func apply(profile: DynamicSkyWeather) -> void:
-	_transition_profile = null
+	_clear_transition()
 	current = profile.sample()
 	view = current
+	_current_modifier_weights = _single_modifier(profile.sky_modifier)
+	view_modifier_weights = _current_modifier_weights
 
 
 func blend_to(profile: DynamicSkyWeather, seconds: float) -> void:
 	_transition_from = current.duplicate()
 	_transition_to = profile.sample()
+	_transition_from_modifier_weights = _current_modifier_weights
 	_transition_profile = profile
+	_transition_to_modifier = profile.sky_modifier
 	_transition_elapsed = 0.0
 	_transition_seconds = seconds
 
@@ -46,11 +54,14 @@ func advance(delta: float) -> DynamicSkyWeather:
 		var weight := smoothstep(0.0, 1.0, progress)
 		for channel in current:
 			current[channel] = lerp(_transition_from[channel], _transition_to[channel], weight)
+		_current_modifier_weights = _transition_from_modifier_weights.duplicate()
+		_blend_modifier_weights(_current_modifier_weights, _transition_to_modifier, weight)
 		return null
 
 	var completed_profile := _transition_profile
 	current = _transition_to
-	_transition_profile = null
+	_current_modifier_weights = _single_modifier(_transition_to_modifier)
+	_clear_transition()
 	return completed_profile
 
 
@@ -59,6 +70,8 @@ func capture_into(snapshot: DynamicSkySnapshot) -> void:
 	if snapshot == null:
 		return
 	snapshot.current_weather = null if current.is_empty() else _make_profile(current)
+	snapshot.current_modifier_weights = _current_modifier_weights.duplicate()
+	snapshot.transition_from_modifier_weights = _transition_from_modifier_weights.duplicate()
 	if _transition_profile == null:
 		snapshot.transition_from = null
 		snapshot.transition_to = null
@@ -66,7 +79,7 @@ func capture_into(snapshot: DynamicSkySnapshot) -> void:
 		snapshot.transition_seconds = 0.0
 		return
 	snapshot.transition_from = _make_profile(_transition_from)
-	snapshot.transition_to = _make_profile(_transition_to, _transition_profile.resource_name)
+	snapshot.transition_to = _make_profile(_transition_to, _transition_profile.resource_name, _transition_to_modifier)
 	snapshot.transition_elapsed = _transition_elapsed
 	snapshot.transition_seconds = _transition_seconds
 
@@ -80,6 +93,8 @@ func restore_from(snapshot: DynamicSkySnapshot) -> bool:
 	var duration := snapshot.transition_seconds
 	if (
 		not _has_finite_channels(restored_current)
+		or not _valid_modifier_weights(snapshot.current_modifier_weights)
+		or not _valid_modifier_weights(snapshot.transition_from_modifier_weights)
 		or not is_finite(elapsed) or elapsed < 0.0
 		or not is_finite(duration) or duration < 0.0
 	):
@@ -95,15 +110,19 @@ func restore_from(snapshot: DynamicSkySnapshot) -> bool:
 		restored_to = snapshot.transition_to.sample()
 		if not _has_finite_channels(restored_from) or not _has_finite_channels(restored_to):
 			return false
-		restored_profile = _make_profile(restored_to, snapshot.transition_to.resource_name)
+		restored_profile = _make_profile(restored_to, snapshot.transition_to.resource_name, snapshot.transition_to.sky_modifier)
 	elif elapsed != 0.0 or snapshot.transition_from != null or snapshot.transition_to != null:
 		return false
 
 	current = restored_current
 	view = current
+	_current_modifier_weights = _snapshot_weights(snapshot.current_modifier_weights, snapshot.current_weather)
+	view_modifier_weights = _current_modifier_weights
 	_transition_from = restored_from
 	_transition_to = restored_to
+	_transition_from_modifier_weights = _snapshot_weights(snapshot.transition_from_modifier_weights, snapshot.transition_from)
 	_transition_profile = restored_profile
+	_transition_to_modifier = null if restored_profile == null else restored_profile.sky_modifier
 	_transition_elapsed = elapsed
 	_transition_seconds = duration
 	return true
@@ -114,17 +133,15 @@ func refresh_view(
 ) -> void:
 	collect_zones(world, tree)
 	view = current if camera == null else sample_at(camera.global_position, preserve_radial_cloud_coverage)
+	view_modifier_weights = (
+		_current_modifier_weights if camera == null or _zones.is_empty() else sample_modifier_weights(camera.global_position)
+	)
 
 
 func collect_zones(world: World3D, tree: SceneTree) -> void:
 	_zones.clear()
-	var stylized := current.has(&"sky_zenith_tint")
 	for zone: DynamicSkyWeatherZone in tree.get_nodes_in_group(DynamicSkyWeatherZone.GROUP):
-		if (
-			zone.get_world_3d() == world and zone.enabled and zone.weather != null
-			and (zone.weather is StylizedWeather) == stylized
-			and (not stylized or not zone is RadialStorm)
-		):
+		if zone.get_world_3d() == world and zone.enabled:
 			_zones.append(zone)
 	_zones.sort_custom(_zone_has_lower_priority)
 
@@ -139,6 +156,18 @@ func get_radial_storms() -> Array[RadialStorm]:
 		if storm != null and storm.get_effective_alpha() > 0.0:
 			storms.append(storm)
 	return storms
+
+
+## Blends preset modifiers through the same prioritized weather-zone footprints as the numeric channels.
+func sample_modifier_weights(world_position: Vector3) -> Dictionary[DynamicSkyModifier, float]:
+	var resolved := _current_modifier_weights.duplicate()
+	for zone in _zones:
+		if not is_instance_valid(zone) or not zone.is_inside_tree() or zone.weather == null:
+			continue
+		var weight := zone.get_weather_weight(world_position)
+		if weight > 0.0:
+			_blend_modifier_weights(resolved, zone.weather.sky_modifier, weight)
+	return resolved
 
 
 ## Blends local zones. Volumetric cloud rendering applies radial coverage separately at world positions.
@@ -188,12 +217,64 @@ func _zone_has_lower_priority(first: DynamicSkyWeatherZone, second: DynamicSkyWe
 	return first.priority < second.priority
 
 
-func _make_profile(channels: Dictionary[StringName, Variant], profile_name: String = "") -> DynamicSkyWeather:
-	var profile: DynamicSkyWeather = StylizedWeather.new() if channels.has(&"sky_zenith_tint") else DynamicSkyWeather.new()
+func _make_profile(
+	channels: Dictionary[StringName, Variant], profile_name: String = "", sky_modifier: DynamicSkyModifier = null,
+) -> DynamicSkyWeather:
+	var profile := DynamicSkyWeather.new()
 	profile.resource_name = profile_name
 	for channel in channels:
 		profile.set(channel, channels[channel])
+	profile.sky_modifier = sky_modifier
 	return profile
+
+
+func _clear_transition() -> void:
+	_transition_profile = null
+	_transition_to_modifier = null
+	_transition_from = {}
+	_transition_to = {}
+	_transition_from_modifier_weights = {}
+	_transition_elapsed = 0.0
+	_transition_seconds = 0.0
+
+
+static func _single_modifier(modifier: DynamicSkyModifier) -> Dictionary[DynamicSkyModifier, float]:
+	var result: Dictionary[DynamicSkyModifier, float]
+	if modifier != null:
+		result[modifier] = 1.0
+	return result
+
+
+static func _blend_modifier_weights(
+	weights: Dictionary[DynamicSkyModifier, float], modifier: DynamicSkyModifier, incoming_weight: float,
+) -> void:
+	var retained := 1.0 - incoming_weight
+	for existing in weights.keys():
+		var weight := weights[existing] * retained
+		if weight <= 0.0:
+			weights.erase(existing)
+		else:
+			weights[existing] = weight
+	if modifier != null and incoming_weight > 0.0:
+		weights[modifier] = weights.get(modifier, 0.0) + incoming_weight
+
+
+static func _snapshot_weights(
+	weights: Dictionary[DynamicSkyModifier, float], profile: DynamicSkyWeather,
+) -> Dictionary[DynamicSkyModifier, float]:
+	if weights.is_empty() and profile != null:
+		return _single_modifier(profile.sky_modifier)
+	return weights.duplicate()
+
+
+static func _valid_modifier_weights(weights: Dictionary[DynamicSkyModifier, float]) -> bool:
+	var total := 0.0
+	for modifier in weights:
+		var weight := weights[modifier]
+		if modifier == null or not is_finite(weight) or weight <= 0.0 or weight > 1.0:
+			return false
+		total += weight
+	return total <= 1.0 + 0.000001
 
 
 func _has_finite_channels(channels: Dictionary[StringName, Variant]) -> bool:
@@ -201,7 +282,5 @@ func _has_finite_channels(channels: Dictionary[StringName, Variant]) -> bool:
 		if value is float and not is_finite(value):
 			return false
 		if value is Vector2 and not value.is_finite():
-			return false
-		if value is Color and not Vector4(value.r, value.g, value.b, value.a).is_finite():
 			return false
 	return true

@@ -12,6 +12,151 @@ border_width_right = 1
 border_width_bottom = 1
 border_color = Color(0.2117647, 0.2117647, 0.2235294, 1)
 
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_focus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.14901961, 0.73333335, 1, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_panel"]
+content_margin_left = 1.0
+content_margin_top = 1.0
+content_margin_right = 1.0
+content_margin_bottom = 1.0
+bg_color = Color(0.10196079, 0.10196079, 0.10196079, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.21960784, 0.21960784, 0.21960784, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_foldout_hover"]
+content_margin_left = 5.0
+content_margin_top = 4.0
+content_margin_right = 5.0
+content_margin_bottom = 4.0
+bg_color = Color(0.25490198, 0.25490198, 0.25490198, 1)
+border_width_bottom = 1
+border_color = Color(0.05882353, 0.05882353, 0.05882353, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_foldout"]
+content_margin_left = 5.0
+content_margin_top = 4.0
+content_margin_right = 5.0
+content_margin_bottom = 4.0
+bg_color = Color(0.18431373, 0.18431373, 0.18431373, 1)
+border_width_bottom = 1
+border_color = Color(0.05882353, 0.05882353, 0.05882353, 1)
+
+[sub_resource type="StyleBoxEmpty" id="StyleBox_authoring_button"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_button_hover"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.21960784, 0.21960784, 0.21960784, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_input"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.05882353, 0.05882353, 0.05882353, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.21960784, 0.21960784, 0.21960784, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_row_hover"]
+bg_color = Color(0.18431373, 0.18431373, 0.18431373, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_inactive_selection"]
+bg_color = Color(0.2509804, 0.34117648, 0.43529412, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_selection"]
+bg_color = Color(0, 0.4392157, 0.8784314, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_primary_hover"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0.05490196, 0.5254902, 1, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_primary"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0.4392157, 0.8784314, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_button_pressed"]
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+bg_color = Color(0, 0.3137255, 0.627451, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_header"]
+content_margin_left = 5.0
+content_margin_top = 3.0
+content_margin_right = 5.0
+content_margin_bottom = 3.0
+bg_color = Color(0.14117648, 0.14117648, 0.14117648, 1)
+border_width_bottom = 1
+border_color = Color(0.21960784, 0.21960784, 0.21960784, 1)
+
+[sub_resource type="DPITexture" id="Icon_authoring_end"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path fill=\"#fff\" d=\"M13 3h-1.5v10H13zM3.5 3v10l7-5z\"/></svg>"
+
+[sub_resource type="DPITexture" id="Icon_authoring_next_key"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path fill=\"#fff\" d=\"M14 8l-5-3.5v7zM6 8 4 6 2 8l2 2z\"/></svg>"
+
+[sub_resource type="DPITexture" id="Icon_authoring_previous_key"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path fill=\"#fff\" d=\"M2 8l5-3.5v7zm8 0 2-2 2 2-2 2z\"/></svg>"
+
+[sub_resource type="DPITexture" id="Icon_authoring_start"]
+_source = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path fill=\"#fff\" d=\"M3 3h1.5v10H3zm9.5 0v10L5.5 8z\"/></svg>"
+
+[sub_resource type="StyleBoxFlat" id="StyleBox_authoring_window"]
+content_margin_left = 2.0
+content_margin_top = 2.0
+content_margin_right = 2.0
+content_margin_bottom = 2.0
+bg_color = Color(0.08235294, 0.08235294, 0.08235294, 1)
+
 [sub_resource type="StyleBoxFlat" id="StyleBox_disabled"]
 content_margin_left = 10.0
 content_margin_top = 4.0
@@ -515,6 +660,82 @@ corner_radius_bottom_left = 8
 default_font = SubResource("SystemFont_ui")
 default_font_size = 13
 AcceptDialog/styles/panel = SubResource("StyleBox_dialog")
+AuthoringFoldout/base_type = &"TweakerFoldSection"
+AuthoringFoldout/styles/focus = SubResource("StyleBox_authoring_focus")
+AuthoringFoldout/styles/panel = SubResource("StyleBox_authoring_panel")
+AuthoringFoldout/styles/title_collapsed_hover_panel = SubResource("StyleBox_authoring_foldout_hover")
+AuthoringFoldout/styles/title_collapsed_panel = SubResource("StyleBox_authoring_foldout")
+AuthoringFoldout/styles/title_hover_panel = SubResource("StyleBox_authoring_foldout_hover")
+AuthoringFoldout/styles/title_panel = SubResource("StyleBox_authoring_foldout")
+AuthoringHeading/base_type = &"TweakerHeading"
+AuthoringHeading/colors/font_color = Color(0.78431374, 0.78431374, 0.78431374, 1)
+AuthoringOptionButton/base_type = &"OptionButton"
+AuthoringOptionButton/styles/disabled = SubResource("StyleBox_authoring_button")
+AuthoringOptionButton/styles/disabled_mirrored = SubResource("StyleBox_authoring_button")
+AuthoringOptionButton/styles/focus = SubResource("StyleBox_authoring_focus")
+AuthoringOptionButton/styles/hover = SubResource("StyleBox_authoring_button_hover")
+AuthoringOptionButton/styles/hover_mirrored = SubResource("StyleBox_authoring_button_hover")
+AuthoringOptionButton/styles/hover_pressed = SubResource("StyleBox_authoring_button_hover")
+AuthoringOptionButton/styles/normal = SubResource("StyleBox_authoring_input")
+AuthoringOptionButton/styles/normal_mirrored = SubResource("StyleBox_authoring_input")
+AuthoringOptionButton/styles/pressed = SubResource("StyleBox_authoring_button_hover")
+AuthoringOptionButton/styles/pressed_mirrored = SubResource("StyleBox_authoring_button_hover")
+AuthoringOutliner/base_type = &"Tree"
+AuthoringOutliner/colors/children_hl_line_color = Color(0.2509804, 0.34117648, 0.43529412, 1)
+AuthoringOutliner/colors/font_color = Color(0.7529412, 0.7529412, 0.7529412, 1)
+AuthoringOutliner/colors/font_selected_color = Color(1, 1, 1, 1)
+AuthoringOutliner/colors/guide_color = Color(0.18431373, 0.18431373, 0.18431373, 1)
+AuthoringOutliner/colors/parent_hl_line_color = Color(0.28235295, 0.28235295, 0.28235295, 1)
+AuthoringOutliner/constants/draw_guides = 1
+AuthoringOutliner/constants/v_separation = 2
+AuthoringOutliner/styles/focus = SubResource("StyleBox_authoring_focus")
+AuthoringOutliner/styles/hovered = SubResource("StyleBox_authoring_row_hover")
+AuthoringOutliner/styles/hovered_selected = SubResource("StyleBox_authoring_inactive_selection")
+AuthoringOutliner/styles/hovered_selected_focus = SubResource("StyleBox_authoring_selection")
+AuthoringOutliner/styles/panel = SubResource("StyleBox_authoring_panel")
+AuthoringOutliner/styles/selected = SubResource("StyleBox_authoring_inactive_selection")
+AuthoringOutliner/styles/selected_focus = SubResource("StyleBox_authoring_selection")
+AuthoringPanel/base_type = &"PanelContainer"
+AuthoringPanel/styles/panel = SubResource("StyleBox_authoring_panel")
+AuthoringPrimaryButton/base_type = &"AuthoringToolButton"
+AuthoringPrimaryButton/colors/font_color = Color(1, 1, 1, 1)
+AuthoringPrimaryButton/styles/hover = SubResource("StyleBox_authoring_primary_hover")
+AuthoringPrimaryButton/styles/normal = SubResource("StyleBox_authoring_primary")
+AuthoringTimeReadout/base_type = &"TweakerTimeReadout"
+AuthoringTimeReadout/colors/font_color = Color(0.78431374, 0.78431374, 0.78431374, 1)
+AuthoringTimeline/base_type = &"WeaponTimeline"
+AuthoringTimeline/colors/key = Color(0.8980392, 0.8980392, 0.8980392, 1)
+AuthoringTimeline/colors/playhead = Color(1, 0.2509804, 0.2509804, 1)
+AuthoringTimeline/colors/range_end = Color(0.8862745, 0.29411766, 0.29411766, 1)
+AuthoringTimeline/colors/range_start = Color(0.42745098, 0.7411765, 0.30588236, 1)
+AuthoringTimeline/colors/selected_key = Color(1, 0.8627451, 0.10196079, 1)
+AuthoringTimeline/colors/text = Color(0.7529412, 0.7529412, 0.7529412, 1)
+AuthoringTimeline/colors/tick_major = Color(0.4509804, 0.4509804, 0.4509804, 1)
+AuthoringTimeline/colors/tick_minor = Color(0.25490198, 0.25490198, 0.25490198, 1)
+AuthoringTimeline/colors/track = Color(0.10196079, 0.10196079, 0.10196079, 1)
+AuthoringTimeline/styles/focus = SubResource("StyleBox_authoring_focus")
+AuthoringTimeline/styles/normal = SubResource("StyleBox_authoring_panel")
+AuthoringToolButton/base_type = &"Button"
+AuthoringToolButton/colors/font_color = Color(0.7529412, 0.7529412, 0.7529412, 1)
+AuthoringToolButton/colors/font_focus_color = Color(1, 1, 1, 1)
+AuthoringToolButton/colors/font_hover_color = Color(1, 1, 1, 1)
+AuthoringToolButton/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+AuthoringToolButton/colors/font_pressed_color = Color(1, 1, 1, 1)
+AuthoringToolButton/styles/disabled = SubResource("StyleBox_authoring_button")
+AuthoringToolButton/styles/focus = SubResource("StyleBox_authoring_focus")
+AuthoringToolButton/styles/hover = SubResource("StyleBox_authoring_button_hover")
+AuthoringToolButton/styles/hover_pressed = SubResource("StyleBox_authoring_primary")
+AuthoringToolButton/styles/normal = SubResource("StyleBox_authoring_button")
+AuthoringToolButton/styles/pressed = SubResource("StyleBox_authoring_button_pressed")
+AuthoringToolbar/base_type = &"PanelContainer"
+AuthoringToolbar/styles/panel = SubResource("StyleBox_authoring_header")
+AuthoringTransport/base_type = &"AuthoringToolbar"
+AuthoringTransport/icons/end = SubResource("Icon_authoring_end")
+AuthoringTransport/icons/next_key = SubResource("Icon_authoring_next_key")
+AuthoringTransport/icons/previous_key = SubResource("Icon_authoring_previous_key")
+AuthoringTransport/icons/start = SubResource("Icon_authoring_start")
+AuthoringWorkspace/base_type = &"PanelContainer"
+AuthoringWorkspace/styles/panel = SubResource("StyleBox_authoring_window")
 Button/colors/font_color = Color(0.9098039, 0.90588236, 0.91764706, 1)
 Button/colors/font_disabled_color = Color(0.4627451, 0.4627451, 0.49019608, 1)
 Button/colors/font_focus_color = Color(0.9098039, 0.90588236, 0.91764706, 1)

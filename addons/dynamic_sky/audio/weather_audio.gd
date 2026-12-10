@@ -14,10 +14,10 @@ const RAY_SAMPLES: Array[float] = [0.0, -1.0, 1.0]
 ## Overrides where weather audio is sampled. Empty uses the viewport's audio listener or camera.
 @export var listener_override: Node3D
 
-## Physics layers that block the path from outdoor sound to the listener. Zero ignores shelter.
+## Physics layers that can block outdoor sound. Zero bypasses geometry probes.
 @export_flags_3d_physics var occlusion_mask: int = 1
 
-## Enables directional Rain and Wind beds and a 48-ray shelter sample every 0.55 seconds.
+## Enables the four directional Rain and Wind pairs and close Rain and whistle cues.
 @export var use_cardinal_occlusion: bool = false:
 	set(value):
 		if use_cardinal_occlusion == value:
@@ -26,14 +26,14 @@ const RAY_SAMPLES: Array[float] = [0.0, -1.0, 1.0]
 		_probe_remaining = 0.0
 		_cardinal_mix_initialized = false
 
-## How far the default roof and upwind rays search for shelter, in meters.
+## Search distance in meters for the overhead and surrounding probes in the default mix.
 @export_range(1.0, 100.0, 0.5, "suffix:m") var cover_probe_distance: float = 24.0
 
-## Spacing of neighboring cover rays, in meters. Larger values soften the transition at edges.
+## Spacing of neighboring overhead and thunder rays. Larger values soften transitions at edges.
 @export_range(0.1, 3.0, 0.05, "suffix:m") var cover_probe_spread: float = 0.55
 
-## Real seconds between samples in the default roof and upwind mode.
-@export_range(0.05, 1.0, 0.01, "suffix:s") var cover_sample_interval: float = 0.12
+## Real seconds between shelter samples in the default mix.
+@export_range(0.05, 1.0, 0.01, "suffix:s") var cover_sample_interval: float = CardinalOcclusion.UPDATE_PERIOD
 
 ## Real seconds for weather and shelter changes to settle in the mix.
 @export_range(0.05, 2.0, 0.01, "suffix:s") var mix_response_seconds: float = 0.32
@@ -54,6 +54,7 @@ class PortalOpenings:
 
 
 var _wind: Vector2 = Vector2.ZERO
+var _shelter_wind: Vector2 = Vector2.ZERO
 var _source_wind_strength: float = 0.0
 var _wind_gust: float = 1.0
 var _intensity: Vector4 = Vector4.ZERO
@@ -122,6 +123,7 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var upwind := Vector3(-_wind.x, 0.0, -_wind.y).normalized()
+	var shelter_upwind := Vector3(-_shelter_wind.x, 0.0, -_shelter_wind.y).normalized()
 	_ambience.global_position = listener.global_position
 	_emitters[2].position = _directional_position(_upwind_offset[2], upwind)
 	_emitters[3].position = _directional_position(_upwind_offset[3], upwind)
@@ -135,7 +137,7 @@ func _physics_process(delta: float) -> void:
 	elif _intensity != Vector4.ZERO or _mixed_intensity.length_squared() > AUDIBLE_INTENSITY:
 		_probe_remaining -= delta
 		if _probe_remaining <= 0.0 or new_listener:
-			_target_cover = _sample_cover(listener, upwind)
+			_target_cover = _sample_cover(listener, shelter_upwind)
 			var snap := new_listener or _mixed_intensity.is_zero_approx()
 			if snap:
 				_cover = _target_cover
@@ -160,11 +162,13 @@ func _physics_process(delta: float) -> void:
 
 
 ## Sets rain, snow and dust intensity from zero to one, and horizontal wind velocity in m/s.
-## Optional source strength (0–10) and longitudinal gust keep global wind cues independent of turbulence.
+## The mean wind sets shelter direction when supplied. Gusts still drive the audible wind.
 func apply_weather(
 	rain: float, snow: float, dust: float, wind: Vector2, source_strength: float = -1.0, gust: float = 1.0,
+	mean_wind: Vector2 = Vector2.INF,
 ) -> void:
 	_wind = wind
+	_shelter_wind = mean_wind if mean_wind.is_finite() else wind
 	_source_wind_strength = clampf(source_strength, 0.0, 10.0) if source_strength >= 0.0 else WeatherState.source_wind_strength(wind)
 	_wind_gust = maxf(gust, 0.0)
 	_intensity = Vector4(
@@ -237,23 +241,22 @@ func _sample_cover(listener: Node3D, upwind: Vector3) -> Vector2:
 		return Vector2.ZERO
 	var origin := listener.global_position
 	var exclude := _listener_colliders(listener)
+	if _cardinal_sampler == null:
+		_cardinal_sampler = CardinalOcclusion.new()
+	var distance := CardinalOcclusion.TRACE_DISTANCE if use_cardinal_occlusion else cover_probe_distance
+	var openness := _cardinal_sampler.sample(get_world_3d().direct_space_state, origin, occlusion_mask, exclude, distance)
+	var cover := Vector2(1.0 - openness.upward, 1.0 - openness.in_direction(upwind))
 	if use_cardinal_occlusion:
-		if _cardinal_sampler == null:
-			_cardinal_sampler = CardinalOcclusion.new()
-		var openness := _cardinal_sampler.sample(get_world_3d().direct_space_state, origin, occlusion_mask, exclude)
-		var cover := Vector2(1.0 - openness.upward, 1.0 - openness.in_direction(upwind))
 		var openings := _sample_portal_openings(origin, upwind, exclude)
 		_target_cardinal_cover = (Vector4.ONE - openness.cardinal - openings.cardinal).clamp(Vector4.ZERO, Vector4.ONE)
 		_target_rain_portal_openness = minf(openings.legacy.x, 1.0)
 		var global_openness := maxf(openness.global_open + openings.legacy.x, minf(openness.upward, 0.7))
 		_target_close_rain_cover = 1.0 - minf(global_openness, 1.0)
 		return (cover - openings.legacy).clamp(Vector2.ZERO, Vector2.ONE)
+	# Keep narrow overhangs effective even when most of the hemisphere remains open.
 	var roof := _blocked_fraction(origin, origin + Vector3.UP * cover_probe_distance, exclude)
-	var wind_cover := roof * 0.5
-	if not upwind.is_zero_approx():
-		var end := origin + upwind * cover_probe_distance + Vector3.UP
-		wind_cover = maxf(wind_cover, _blocked_fraction(origin, end, exclude))
-	var cover := Vector2(roof, wind_cover)
+	cover.x = maxf(cover.x, roof)
+	cover.y = maxf(cover.y, roof * 0.5)
 	if not cover.is_zero_approx():
 		cover -= _sample_portal_openings(origin, upwind, exclude).legacy
 	return cover.clamp(Vector2.ZERO, Vector2.ONE)

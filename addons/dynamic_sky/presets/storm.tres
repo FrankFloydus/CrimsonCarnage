@@ -6,7 +6,7 @@
 resource_name = "Storm"
 script = ExtResource("1_weather")
 cloud_coverage = 1.0
-fog_density = 0.0098
+fog_density = 0.0188
 fog_height_falloff = 0.001888826067
 fog_start_distance = 3.319276139
 fog_amount = 0.65

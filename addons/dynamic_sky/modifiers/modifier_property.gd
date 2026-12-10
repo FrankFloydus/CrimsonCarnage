@@ -25,12 +25,23 @@ enum ValueType {
 
 const SKY_FLOATS := [
 	"atmosphere_exposure", "simple_sky_exposure", "simple_moon_strength", "star_brightness",
+	"sky_look_intensity", "sky_look_contrast", "sky_look_saturation", "sky_look_night_brightness",
+	"sky_look_night_lighting_scale", "celestial_sun_disk_intensity", "celestial_sun_disk_softness",
+	"celestial_sun_glow_strength", "celestial_sun_glow_scale", "celestial_moon_disk_softness",
+	"celestial_moon_day_intensity", "celestial_moon_night_intensity", "celestial_moon_glow_strength",
+	"celestial_moon_glow_scale", "celestial_moon_phase_contrast", "celestial_moon_dark_side_brightness",
 	"sun_angular_radius", "moon_angular_radius", "cloud_coverage", "cloud_base_km",
 	"cloud_thickness_km", "cloud_extinction", "low_cloud_scale", "high_cloud_amount",
-	"high_cloud_scale", "static_cloud_opacity", "dynamic_2d_opacity", "aurora_intensity",
+	"high_cloud_scale", "cloud_formation_texture_scale", "cloud_formation_z_shift", "cloud_erosion_scale",
+	"cloud_erosion_intensity", "cloud_high_frequency_amount", "cloud_macro_variation", "cloud_macro_scale",
+	"static_cloud_opacity", "static_overcast_strength", "dynamic_2d_opacity", "dynamic_2d_upper_opacity",
+	"dynamic_2d_lower_edge_softness", "dynamic_2d_upper_edge_softness", "dynamic_2d_horizon_softness",
+	"dynamic_2d_horizon_density", "dynamic_2d_zenith_density", "aurora_intensity",
 ]
 const SKY_COLORS := [
 	"sky_zenith", "sky_horizon", "sky_ground", "cloud_light", "cloud_shadow",
+	"cloud_fill_day", "cloud_fill_twilight", "cloud_fill_night",
+	"celestial_sun_disk_tint", "celestial_moon_disk_tint",
 	"simple_day_sky_tint", "simple_twilight_sky_tint", "simple_night_sky_tint",
 	"simple_dust_tint", "simple_cloud_day_tint", "simple_cloud_twilight_tint",
 	"simple_cloud_night_tint", "simple_cloud_day_ambient", "simple_cloud_twilight_ambient",

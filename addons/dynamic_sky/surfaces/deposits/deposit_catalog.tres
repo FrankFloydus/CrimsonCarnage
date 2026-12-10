@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DynamicSkyDepositCatalog" format=3]
+
+[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/deposits/weather_deposit_catalog.gd" id="1_script"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/snow_deposit.tres" id="2_snow"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/dust_deposit.tres" id="3_dust"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/wet_surface_deposit.tres" id="4_wet"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/deposits/puddle_deposit.tres" id="5_puddles"]
+
+[resource]
+resource_name = "Deposit Catalog"
+script = ExtResource("1_script")
+snow = ExtResource("2_snow")
+dust = ExtResource("3_dust")
+wet_surface = ExtResource("4_wet")
+puddles = ExtResource("5_puddles")

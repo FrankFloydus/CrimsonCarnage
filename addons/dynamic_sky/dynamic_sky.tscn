@@ -4,7 +4,6 @@
 [ext_resource type="Shader" uid="uid://di76ut38qwnkc" path="res://addons/dynamic_sky/rendering/dynamic_sky.gdshader" id="2_shader"]
 [ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_otm1v"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/precipitation.tscn" id="3_precipitation"]
-[ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/stylized/stylized_precipitation.tscn" id="stylized_precipitation"]
 [ext_resource type="Resource" uid="uid://bmt7ebvnv2sd1" path="res://addons/dynamic_sky/presets/clear.tres" id="4_clear"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="4_laj2a"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/lightning/lightning.tscn" id="5_lightning"]
@@ -52,6 +51,10 @@
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_settings.tres" id="authoring_rain"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/cloud_shadow_settings.tres" id="authoring_cloud_shadow"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/radial_storm_spawning.tres" id="radial_storm_spawning"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/clock/clock_settings.tres" id="authoring_clock"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/astronomy/celestial_settings.tres" id="authoring_celestial"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/cloud_modes/cloud_settings.tres" id="authoring_cloud"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/rendering/sky_look_settings.tres" id="authoring_look"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 resource_local_to_scene = true
@@ -74,7 +77,7 @@ shader_parameter/sky_zenith = Color(0.16, 0.39, 0.68, 1)
 shader_parameter/sky_horizon = Color(0.68, 0.79, 0.91, 1)
 shader_parameter/sky_ground = Color(0.29, 0.33, 0.39, 1)
 shader_parameter/sun_angular_radius = 0.27
-shader_parameter/moon_angular_radius = 0.45
+shader_parameter/moon_angular_radius = 0.95
 shader_parameter/star_brightness = 1.0
 shader_parameter/volumetric_quality = 1
 shader_parameter/cloud_light = Color(0.93, 0.95, 0.98, 1)
@@ -183,15 +186,19 @@ volumetric_fog_sky_affect = 0.15
 volumetric_fog_temporal_reprojection_amount = 0.72
 
 [node name="DynamicSky" type="Node3D" unique_id=516336137]
-inspector_exposed_nodes = Array[NodePath]([NodePath("WorldEnvironment")])
-_inspector_override_nodes = Array[NodePath]([NodePath("WorldEnvironment")])
+inspector_exposed_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
+_inspector_override_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
 script = ExtResource("1_sky")
+clock_settings = ExtResource("authoring_clock")
 start_weather = ExtResource("4_clear")
 weather_presets = Array[ExtResource("3_otm1v")]([ExtResource("4_clear"), ExtResource("4_laj2a"), ExtResource("5_pnr7m"), ExtResource("6_qm54g"), ExtResource("7_qnkwh"), ExtResource("8_spfla"), ExtResource("9_af33j"), ExtResource("10_ec45c"), ExtResource("11_djdwj"), ExtResource("12_pin6p"), ExtResource("13_ug4vc"), ExtResource("14_qwul5"), ExtResource("15_psm5t")])
 drive_height_fog_from_weather = true
 rainbow_settings = ExtResource("rainbow_defaults")
 rain_settings = ExtResource("authoring_rain")
 cloud_shadow_settings = ExtResource("authoring_cloud_shadow")
+cloud_settings = ExtResource("authoring_cloud")
+celestial_settings = ExtResource("authoring_celestial")
+look_settings = ExtResource("authoring_look")
 radial_storm_spawning = ExtResource("radial_storm_spawning")
 material_weather_settings = ExtResource("authoring_material_weather")
 screen_settings = ExtResource("authoring_screen_settings")
@@ -248,5 +255,3 @@ enabled = true
 process_priority = 100
 
 [node name="WeatherExposure" parent="." unique_id=218389024 instance=ExtResource("21_exposure")]
-
-[node name="StylizedPrecipitation" parent="." instance=ExtResource("stylized_precipitation")]

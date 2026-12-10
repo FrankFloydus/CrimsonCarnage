@@ -1,0 +1,19 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://dy111toln0bbl"]
+
+[ext_resource type="Texture2D" uid="uid://luy7smd2jtel" path="res://scenes/enemies/bonesworn_guardian/textures/bonesworn_guardian_sword_albedo.png" id="1"]
+[ext_resource type="Texture2D" uid="uid://dg6acfuvm3y54" path="res://scenes/enemies/bonesworn_guardian/textures/bonesworn_guardian_sword_normal.png" id="2"]
+[ext_resource type="Texture2D" uid="uid://ydkdrd22ysw6" path="res://scenes/enemies/bonesworn_guardian/textures/bonesworn_guardian_sword_metallic_roughness.png" id="3"]
+
+[resource]
+resource_name = "GuardianSword"
+cull_mode = 2
+albedo_texture = ExtResource("1")
+metallic = 1.0
+metallic_texture = ExtResource("3")
+metallic_texture_channel = 2
+roughness = 0.74
+roughness_texture = ExtResource("3")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 1.43
+normal_texture = ExtResource("2")

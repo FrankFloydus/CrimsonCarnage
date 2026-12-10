@@ -62,3 +62,5 @@ peak_opacity = 1.0
 fade_time = 1.0
 low_health_pulse_enabled = true
 low_health_pulse_threshold = 100.0
+low_health_pulse_color = Color(0.25230777, 0, 0.0077416147, 1)
+low_health_pulse_speed = 0.9

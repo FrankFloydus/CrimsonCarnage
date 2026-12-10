@@ -18,6 +18,15 @@ extends Resource
 ## Shader-space offset accumulated by cloud movement.
 @export var cloud_offset: Vector2 = Vector2.ZERO
 
+## Elapsed seconds of authored cloud formation and static dome motion.
+@export var cloud_motion_seconds: float = 0.0
+
+## Elapsed civil hours accumulated for clock-driven cloud motion.
+@export var cloud_clock_hours: float = 0.0
+
+## Generated starting offsets for volumetric phase, 2D motion, and the static dome.
+@export var cloud_startup_offsets: Vector3 = Vector3.ZERO
+
 ## Phase of the local wind gust pattern, in radians.
 @export var wind_phase: float = 0.0
 
@@ -47,3 +56,9 @@ extends Resource
 
 ## Total real seconds of the running transition. Zero indicates no transition.
 @export_range(0.0, 3600.0, 0.01, "or_greater", "suffix:s") var transition_seconds: float = 0.0
+
+## Global sky modifier weights at the instant of capture.
+@export_storage var current_modifier_weights: Dictionary[DynamicSkyModifier, float] = {}
+
+## Global sky modifier weights at the start of the active blend, including any interrupted blend.
+@export_storage var transition_from_modifier_weights: Dictionary[DynamicSkyModifier, float] = {}

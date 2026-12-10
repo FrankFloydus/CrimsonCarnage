@@ -12,10 +12,15 @@ uniform vec2 droplet_travel = vec2(0.0);
 uniform float horizon = 0.5;
 uniform float droplet_scale = 1.0;
 uniform float droplet_refraction = 0.00833;
-uniform float frost_opacity = 0.67;
-uniform float frost_scale = 1.2;
-uniform float frost_refraction = 0.00194;
-uniform vec4 frost_tint : source_color = vec4(0.79, 0.86, 0.92, 1.0);
+uniform float frost_opacity = 0.175;
+uniform float frost_scale = 3.0;
+uniform float frost_refraction = 0.01111;
+uniform float frost_distortion_alpha = 0.85;
+uniform vec4 frost_tint : source_color = vec4(0.751819, 0.779023, 0.794025, 1.0);
+uniform vec4 frost_falloff = vec4(0.5, 1.35, 0.0, 1.0);
+uniform float frost_scatter = 2.0;
+uniform float frost_sharpness = 12.0;
+uniform vec2 frost_texture_offset = vec2(0.0);
 uniform float heat_refraction = 0.0024;
 uniform float heat_horizon_width = 0.24;
 
@@ -116,6 +121,72 @@ vec3 apply_night_grade(vec3 color) {
 }
 
 
+vec3 frost_lens(vec2 screen_uv, vec2 scene_uv, vec2 pixel_size, float aspect, float scene_blur, vec3 color) {
+	vec2 from_center = screen_uv - vec2(0.5);
+	vec2 axes = abs(from_center);
+	float rectangular = 2.0 * max(axes.x, axes.y);
+	float radial = 1.5 * length(from_center);
+	float edge = pow(mix(rectangular, radial, frost_falloff.x), frost_falloff.y);
+	float envelope = mix(frost_falloff.z, frost_falloff.w, edge);
+	float threshold = mix(1.65, 0.80, frost);
+	// Compute the footprint before the screen-space mask branches.
+	vec2 scatter_uv = screen_uv / pixel_size * (frost_scale / 4096.0) + frost_texture_offset;
+	vec2 ice_uv = scatter_uv * 2.4 + vec2(0.431, 0.613);
+	vec2 uv_dx = dFdx(ice_uv);
+	vec2 uv_dy = dFdy(ice_uv);
+	if (envelope * (1.0 + frost_scatter * 0.47) < threshold - (0.03 + 0.5 / frost_sharpness)) {
+		return color;
+	}
+
+	float crystalline = textureGrad(frost_texture, ice_uv, uv_dx, uv_dy).r;
+	float clusters = index_gradient(scatter_uv * 10.1 + vec2(5.2, 1.7)).x;
+	float fractures = index_gradient(scatter_uv * 44.6 + vec2(8.7, 3.1)).x;
+	vec3 grain = index_gradient(scatter_uv * 203.1 + vec2(9.6, 3.9));
+	float fragments = index_gradient(scatter_uv * 411.7 + vec2(2.4, 8.3)).x;
+	float grain_detail = index_gradient(scatter_uv * 719.3 + vec2(11.9, 2.8)).x;
+	float scatter = 0.451 + crystalline * 0.16 + (clusters - 0.5) * 0.23 + (fractures - 0.5) * 0.095
+		+ (grain.x - 0.5) * 0.14 + (fragments - 0.5) * 0.13 + (grain_detail - 0.5) * 0.11;
+	float front = envelope * (1.0 + (scatter - 0.5) * frost_scatter) - threshold;
+	float covered = clamp(front * frost_sharpness + 0.5, 0.0, 1.0);
+	float mask = clamp((front + 0.03) * frost_sharpness + 0.5, 0.0, 1.0);
+	if (mask < 0.001) {
+		return color;
+	}
+
+	vec2 delta = max(1.0 / vec2(textureSize(frost_texture, 0)), vec2(length(uv_dx), length(uv_dy)) * 0.82);
+	vec2 du = vec2(delta.x, 0.0);
+	vec2 dv = vec2(0.0, delta.y);
+	vec2 normal = vec2(
+		textureGrad(frost_texture, ice_uv + du, uv_dx, uv_dy).r - textureGrad(frost_texture, ice_uv - du, uv_dx, uv_dy).r,
+		textureGrad(frost_texture, ice_uv + dv, uv_dx, uv_dy).r - textureGrad(frost_texture, ice_uv - dv, uv_dx, uv_dy).r
+	);
+	normal += grain.yz * 0.072;
+	vec2 offset = normal * frost_refraction * vec2(1.0 / aspect, 1.0);
+	vec2 lower = pixel_size * 0.5;
+	vec2 upper = 1.0 - lower;
+	vec3 first = textureLod(scene_color, clamp(scene_uv + offset, lower, upper), scene_blur).rgb;
+	vec3 second = textureLod(scene_color, clamp(scene_uv + offset * vec2(-1.0, 1.0), lower, upper), scene_blur).rgb;
+	vec3 third = textureLod(scene_color, clamp(scene_uv + offset * vec2(1.0, -1.0), lower, upper), scene_blur).rgb;
+	vec3 tint = frost_tint.rgb;
+	if (!night_grade_linear_buffer) {
+		color = decode_display_rgb(color);
+		first = decode_display_rgb(first);
+		second = decode_display_rgb(second);
+		third = decode_display_rgb(third);
+		tint = decode_display_rgb(tint);
+	}
+	vec3 refracted = (first + second + third) * (1.15 / 3.0);
+	color = mix(color, refracted, mask * frost_distortion_alpha);
+	float radial_shade = pow(clamp(0.5 + 0.5 * dot(normal, normalize(from_center + vec2(0.00001))), 0.0, 1.0), 1.5);
+	float halo = 1.0 + (mask - covered) * mix(3.0, 11.0, grain_detail);
+	float variation = mix(0.80, 1.20, clusters);
+	// Match the source's pre-bloom frost contrast in the display-referred canvas pass.
+	float reflectance = radial_shade * halo * variation * mix(1.75, 3.2, smoothstep(0.83, 0.945, rectangular));
+	color = mix(color, tint * reflectance, mask * frost_opacity);
+	return night_grade_linear_buffer ? color : encode_display_rgb(color);
+}
+
+
 void fragment() {
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 	vec2 lens = (SCREEN_UV - vec2(0.5)) * vec2(aspect, 1.0);
@@ -141,29 +212,13 @@ void fragment() {
 		offset += gradient * vec2(0.52, 1.0) * heat * heat_refraction * layer;
 	}
 
-	float ice_mask = 0.0;
-	float ice_blur = 0.0;
-	if (frost > 0.001 && textureSize(frost_texture, 0).x > 4) {
-		vec2 ice_uv = lens * (1.30 / frost_scale) + vec2(0.43, 0.61);
-		float density = texture(frost_texture, ice_uv).r;
-		vec2 edge = min(SCREEN_UV, 1.0 - SCREEN_UV);
-		float edge_distance = min(edge.x, edge.y);
-		float growth = smoothstep(-0.06, 0.16, frost - edge_distance * 1.78);
-		ice_mask = smoothstep(0.012, 0.32, density) * growth * frost_opacity;
-		vec2 texel = 1.0 / vec2(textureSize(frost_texture, 0));
-		vec2 gradient = vec2(
-			texture(frost_texture, ice_uv + vec2(texel.x, 0.0)).r
-				- texture(frost_texture, ice_uv - vec2(texel.x, 0.0)).r,
-			texture(frost_texture, ice_uv + vec2(0.0, texel.y)).r
-				- texture(frost_texture, ice_uv - vec2(0.0, texel.y)).r
-		);
-		offset += gradient * frost_refraction * growth;
-		ice_blur = ice_mask * 2.7;
-	}
 	offset.x /= aspect;
 	vec2 sample_uv = clamp(SCREEN_UV + offset, SCREEN_PIXEL_SIZE * 0.5, 1.0 - SCREEN_PIXEL_SIZE * 0.5);
-	float blur = max(ice_blur, water_dome * 0.75);
+	float blur = water_dome * 0.75;
 	vec3 color = textureLod(scene_color, sample_uv, blur).rgb;
+	if (frost > 0.001 && textureSize(frost_texture, 0).x > 4) {
+		color = frost_lens(SCREEN_UV, sample_uv, SCREEN_PIXEL_SIZE, aspect, blur, color);
+	}
 	if (night_grade.x > 0.001) {
 		color = apply_night_grade(color);
 	}
@@ -171,10 +226,6 @@ void fragment() {
 		float rim = water_mask * (1.0 - water_dome) * (1.0 - water_dome);
 		float brightness = dot(color, vec3(0.2126, 0.7152, 0.0722));
 		color += vec3(brightness * 0.038) * rim;
-	}
-	if (ice_mask > 0.0) {
-		float illumination = clamp(dot(color, vec3(0.2126, 0.7152, 0.0722)) * 0.75 + 0.22, 0.08, 0.92);
-		color = mix(color, frost_tint.rgb * illumination, ice_mask * 0.71);
 	}
 	COLOR = vec4(color, 1.0);
 }

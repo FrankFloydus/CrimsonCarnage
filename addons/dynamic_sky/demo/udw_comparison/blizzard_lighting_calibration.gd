@@ -178,8 +178,6 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if not is_instance_valid(rig):
 		_restore()
-	elif rig.weather_style != DynamicSky.WeatherStyle.REALISTIC:
-		_restore()
 	elif rig.is_processing():
 		_update()
 
@@ -189,8 +187,6 @@ func _exit_tree() -> void:
 
 
 func _update() -> void:
-	if not is_instance_valid(rig) or rig.weather_style != DynamicSky.WeatherStyle.REALISTIC:
-		return
 	if rig != _active_rig:
 		_restore()
 		_active_rig = rig

@@ -1,6 +1,7 @@
+@tool
 class_name DynamicSkyExposureSettings
 extends Resource
-## Local observer response to cloud height, water surfaces, and nighttime weather.
+## Local observer response to cloud height, water surfaces, and weather exposure.
 
 const NightStormSettings := preload("res://addons/dynamic_sky/weather/exposure/night_storm_settings.gd")
 
@@ -8,6 +9,43 @@ const NightStormSettings := preload("res://addons/dynamic_sky/weather/exposure/n
 @export var enabled: bool = true
 ## Scales native fog extinction inside volumetric clouds. Zero disables local cloud fog.
 @export_range(0.0, 1.0, 0.01) var cloud_interior_fog_strength: float = 0.06
+
+@export_group("Exposure Bias")
+## Daytime exposure offset in stops. One stop doubles the scene's exposure.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_day: float = 0.0:
+	set(value):
+		exposure_bias_day = clampf(value, -8.0, 8.0)
+		emit_changed()
+
+## Exposure offset in stops when the sun is near the horizon at dawn or dusk.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_dusk: float = 0.0:
+	set(value):
+		exposure_bias_dusk = clampf(value, -8.0, 8.0)
+		emit_changed()
+
+## Nighttime exposure offset in stops, blended in after sunset.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_night: float = 0.0:
+	set(value):
+		exposure_bias_night = clampf(value, -8.0, 8.0)
+		emit_changed()
+
+## Adds this many stops to the time-of-day exposure as clouds become overcast.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_cloudy: float = 0.0:
+	set(value):
+		exposure_bias_cloudy = clampf(value, -8.0, 8.0)
+		emit_changed()
+
+## Adds this many stops at high Fog Amount, including when a weather profile blends into fog.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_foggy: float = 0.0:
+	set(value):
+		exposure_bias_foggy = clampf(value, -8.0, 8.0)
+		emit_changed()
+
+## Adds this many stops at high airborne dust concentration.
+@export_range(-8.0, 8.0, 0.1, "suffix:EV") var exposure_bias_dusty: float = 0.0:
+	set(value):
+		exposure_bias_dusty = clampf(value, -8.0, 8.0)
+		emit_changed()
 
 @export_group("Nighttime Dust")
 ## Bounded auto exposure for heavy dust after sunset. An empty resource disables it.
@@ -53,3 +91,16 @@ const NightStormSettings := preload("res://addons/dynamic_sky/weather/exposure/n
 @export var wet_screen_on_emerge: bool = true
 ## Minimum runtime before an emerging observer wets the lens. This excludes startup teleports.
 @export_range(0.0, 30.0, 0.1, "suffix:s") var emerging_runtime_delay_seconds: float = 1.0
+
+
+## Blends the three time-of-day exposure offsets, then adds independent weather offsets.
+func get_exposure_bias(sun_elevation: float, cloud_coverage: float, fog_amount: float, dust: float) -> float:
+	var daylight := smoothstep(0.0, 0.35, sun_elevation)
+	var night := 1.0 - smoothstep(-0.25, 0.0, sun_elevation)
+	var twilight := 1.0 - daylight - night
+	return (
+		exposure_bias_day * daylight + exposure_bias_dusk * twilight + exposure_bias_night * night
+		+ exposure_bias_cloudy * smoothstep(0.55, 1.0, cloud_coverage)
+		+ exposure_bias_foggy * smoothstep(0.10, 1.0, fog_amount)
+		+ exposure_bias_dusty * smoothstep(0.30, 1.0, dust)
+	)

@@ -44,11 +44,11 @@ gameplay_attributes/sets={
 }],
 "version": 1
 }
-weapon_animation/play_scene="res://scenes/levels/playground.tscn"
-weapon_animation/preview_stage="res://addons/weapon_animation_tweaker/preview_reference.tscn"
 
 [display]
 
+window/size/window_width_override=1920
+window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -61,6 +61,12 @@ enabled=PackedStringArray("res://addons/dynamic_sky/plugin.cfg", "res://addons/p
 folder_colors={
 "res://data/": "green"
 }
+
+[navigation]
+
+3d/default_cell_size=0.2
+3d/default_cell_height=0.05
+3d/merge_rasterizer_cell_scale=0.04
 
 [physics]
 

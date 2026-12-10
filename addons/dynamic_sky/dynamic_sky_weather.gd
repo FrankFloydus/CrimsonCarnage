@@ -97,6 +97,18 @@ extends Resource
 		temperature_offset = clampf(value, -70.0, 70.0)
 		emit_changed()
 
+## Optional sky adjustments blended by this preset's global or local weather influence.
+@export var sky_modifier: DynamicSkyModifier:
+	set(value):
+		if sky_modifier == value:
+			return
+		if sky_modifier != null:
+			sky_modifier.changed.disconnect(emit_changed)
+		sky_modifier = value
+		if sky_modifier != null:
+			sky_modifier.changed.connect(emit_changed)
+		emit_changed()
+
 
 func sample() -> Dictionary[StringName, Variant]:
 	return {

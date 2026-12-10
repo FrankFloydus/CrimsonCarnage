@@ -5,6 +5,10 @@ extends VBoxContainer
 signal edit_requested(operation: StringName, args: Dictionary)
 signal seek_requested(time: float)
 signal status_requested(message: String)
+signal pose_blend_started
+signal pose_blend_changed(amount: float)
+signal pose_blend_ended(amount: float)
+signal pose_blend_cancelled
 
 const ClipTracks := preload("clip_tracks.gd")
 const RichCurve := preload("rich_float_curve.gd")
@@ -68,6 +72,11 @@ var _presets: CurvePresets
 var _blend_source: RichCurve
 var _blend_track := -1
 var _blend_keys := PackedInt32Array()
+var _pose_blend_available := false
+var _pose_blending := false
+var _blend_dragging := false
+var _blend_drag_cancelled := false
+var _frame_rate := 0
 
 @onready var _toolbar: Control = %TrackToolbar
 @onready var _add: MenuButton = %AddTrack
@@ -119,6 +128,10 @@ func _ready() -> void:
 	_blend.drag_started.connect(_begin_neighbor_blend)
 	_blend.drag_ended.connect(_end_neighbor_blend)
 	_blend.value_changed.connect(_update_neighbor_blend)
+	_blend.focus_exited.connect(_cancel_neighbor_blend)
+	_blend.visibility_changed.connect(_on_blend_visibility_changed)
+	get_window().focus_exited.connect(_cancel_neighbor_blend)
+	set_process_input(false)
 	_menu.id_pressed.connect(_on_menu_action)
 	_item_name.text_submitted.connect(_commit_name.unbind(1))
 	_item_name.focus_exited.connect(_commit_name)
@@ -153,6 +166,22 @@ func bind_ruler(ruler: Timeline) -> void:
 		_bind_canvas()
 
 
+## Display and edit whole frames while emitting track operations in seconds. Zero uses seconds.
+func set_edit_frame_rate(frame_rate: int) -> void:
+	_frame_rate = maxi(frame_rate, 0)
+	_canvas.set_edit_frame_rate(_frame_rate)
+	_filling_details = true
+	var step := 1.0 if _frame_rate > 0 else 0.000001
+	var suffix := "f" if _frame_rate > 0 else "s"
+	for field in [_item_time, _item_end]:
+		field.step = step
+		field.suffix = suffix
+	_item_time.accessibility_name = "Track item frame" if _frame_rate > 0 else "Track item time in seconds"
+	_item_end.accessibility_name = "Notify state end frame" if _frame_rate > 0 else "Notify state end in seconds"
+	_filling_details = false
+	_fill_selection()
+
+
 ## Replace the selected clip's display data. A null clip closes the authoring panel.
 func set_clip(tracks: ClipTracks, duration: float) -> void:
 	if _tracks == tracks and _duration == duration:
@@ -160,8 +189,17 @@ func set_clip(tracks: ClipTracks, duration: float) -> void:
 	_tracks = tracks
 	_duration = duration
 	if is_node_ready():
-		_reset_neighbor_blend()
+		_cancel_neighbor_blend()
 		_refresh_clip()
+
+
+## Allow the workspace to blend pose keys when the float graph has no selected keys.
+func set_pose_blend_available(available: bool) -> void:
+	if _pose_blend_available == available:
+		return
+	_pose_blend_available = available
+	if is_node_ready():
+		_update_neighbor_blend_availability()
 
 
 ## Update the window shading and curve readouts during playback or scrubbing.
@@ -196,6 +234,12 @@ func select_marker(entry: int) -> void:
 ## Insert a named marker at the visible playhead and focus its name.
 func add_marker_at_playhead() -> void:
 	_add_marker(_playhead)
+
+
+## Add a float curve independently of the track menu.
+func add_curve_track() -> void:
+	if _tracks != null:
+		edit_requested.emit(&"add_curve_track", {"name": _new_track_name(true)})
 
 
 ## Consume Delete for the focused timeline before the editor's scene shortcut.
@@ -280,7 +324,7 @@ func _fill_details() -> void:
 		_canvas.set_selection(_is_curve, _track, _entry)
 		_key_mode.disabled = true
 		_move_axis.disabled = true
-		_blend.editable = false
+		_update_neighbor_blend_availability()
 		return
 	var row := rows[_track]
 	var curve := _tracks.curve_at(_track) if _is_curve else null
@@ -292,19 +336,19 @@ func _fill_details() -> void:
 	var has_keys := not keys.is_empty()
 	_key_mode.disabled = not has_keys
 	_move_axis.disabled = not _is_curve
-	_blend.editable = has_keys and count > 1
+	_update_neighbor_blend_availability()
 	_name_row.show()
 	_time_row.visible = _entry >= 0 and keys.size() <= 1
 	_end_row.hide()
-	_time_label.text = "Time"
+	_time_label.text = "Frame" if _frame_rate > 0 else "Time"
 	_value_row.visible = has_keys and keys.size() == 1
 	_interpolation_row.visible = has_keys
 	_weighted_row.visible = has_keys
 	_color_row.visible = _is_curve or _entry >= 0
 	_item_time.min_value = 0.0
-	_item_time.max_value = _duration
+	_item_time.max_value = _max_time_input()
 	_item_end.min_value = 0.0
-	_item_end.max_value = _duration
+	_item_end.max_value = _max_time_input()
 	if _is_curve:
 		_item_name.text = row.name
 		_set_picker_color(row.get("color", _default_color(true)))
@@ -313,7 +357,7 @@ func _fill_details() -> void:
 		_item_name.text = row.name
 	elif _is_curve:
 		_selection_type.text = "Curve Key" if keys.size() == 1 else "%d Curve Keys" % keys.size()
-		_item_time.set_value_no_signal(curve.get_key_phase(_entry) * _duration)
+		_item_time.set_value_no_signal(_seconds_to_input(curve.get_key_phase(_entry) * _duration))
 		_item_value.set_value_no_signal(curve.get_key_value(_entry))
 		_fill_key_modes(curve, keys)
 	else:
@@ -323,13 +367,15 @@ func _fill_details() -> void:
 		if item.get("kind", ClipTracks.GENERIC_NOTIFY) == ClipTracks.MELEE_TRACE:
 			_selection_type.text = "MeleeTrace"
 		_item_name.text = item.name
-		_item_time.set_value_no_signal(item.time)
+		_item_time.set_value_no_signal(_seconds_to_input(item.time))
 		_set_picker_color(item.get("color", _default_color(false)))
 		if _end_row.visible:
 			_time_label.text = "Start"
-			_item_time.max_value = maxf(item.end_time - _item_time.step, item.time)
-			_item_end.min_value = minf(item.time + _item_end.step, item.end_time)
-			_item_end.set_value_no_signal(item.end_time)
+			var start := _seconds_to_input(item.time)
+			var end := _seconds_to_input(item.end_time)
+			_item_time.max_value = maxf(end - _item_time.step, start)
+			_item_end.min_value = minf(start + _item_end.step, end)
+			_item_end.set_value_no_signal(end)
 
 
 func _has_marker() -> bool:
@@ -344,7 +390,7 @@ func _fill_marker_details() -> void:
 	_empty.visible = not valid
 	_key_mode.disabled = true
 	_move_axis.disabled = true
-	_blend.editable = false
+	_update_neighbor_blend_availability()
 	if not valid:
 		return
 	var marker := _tracks.markers[_marker_entry]
@@ -356,17 +402,17 @@ func _fill_marker_details() -> void:
 	_interpolation_row.hide()
 	_weighted_row.hide()
 	_color_row.show()
-	_time_label.text = "Time"
+	_time_label.text = "Frame" if _frame_rate > 0 else "Time"
 	_item_name.text = marker.name
 	_item_time.min_value = 0.0
-	_item_time.max_value = _duration
-	_item_time.set_value_no_signal(marker.time)
+	_item_time.max_value = _max_time_input()
+	_item_time.set_value_no_signal(_seconds_to_input(marker.time))
 	_set_picker_color(marker.get("color", _default_color(true)))
 
 
 func _open_marker_menu(entry: int, time: float) -> void:
 	_menu.clear()
-	_menu_time = time
+	_menu_time = _snap_edit_time(time)
 	_menu.add_item("Add Marker", ADD_CLIP_MARKER)
 	if entry >= 0:
 		_menu.add_item("Rename Marker", RENAME_CLIP_MARKER)
@@ -391,11 +437,11 @@ func _open_menu(is_curve: bool, track: int, entry: int, time: float, value: floa
 		_menu.add_separator()
 		_menu.add_item("Rename Track", RENAME_TRACK)
 		_menu.add_item("Remove Track", REMOVE_TRACK)
-	_menu_time = time
+	_menu_time = _snap_edit_time(time)
 	_menu_value = value
 	if is_curve and on_header:
 		var curve := _tracks.curve_at(track)
-		_menu_value = curve.sample(time / _duration)
+		_menu_value = curve.sample(_menu_time / _duration)
 	_show_menu()
 
 
@@ -428,18 +474,12 @@ func _on_menu_action(id: int) -> void:
 		ADD_NOTIFY_TRACK:
 			edit_requested.emit(&"add_notify_track", {"name": _new_track_name(false)})
 		ADD_CURVE_TRACK:
-			edit_requested.emit(&"add_curve_track", {"name": _new_track_name(true)})
+			add_curve_track()
 		ADD_NOTIFY:
 			edit_requested.emit(&"add_notify", {"track": _track, "name": "Notify",
 				"time": _menu_time, "end_time": ClipTracks.ONE_SHOT})
 		ADD_STATE, ADD_MELEE_TRACE:
-			var length := _duration * 0.10
-			var start := minf(_menu_time, _duration - length)
-			var melee := id == ADD_MELEE_TRACE
-			edit_requested.emit(&"add_notify", {"track": _track,
-				"name": "MeleeTrace" if melee else "Notify State",
-				"kind": ClipTracks.MELEE_TRACE if melee else ClipTracks.GENERIC_NOTIFY,
-				"time": start, "end_time": start + length})
+			_add_notify_state(id == ADD_MELEE_TRACE)
 		ADD_CURVE_KEY:
 			_canvas.set_curve_expanded(_track, true)
 			edit_requested.emit(&"add_curve_key", {"track": _track,
@@ -509,6 +549,7 @@ func _commit_name() -> void:
 func _commit_time(time: float) -> void:
 	if _filling_details:
 		return
+	time = _input_to_seconds(time)
 	if _has_marker():
 		_edit_marker({"time": time})
 		return
@@ -522,7 +563,42 @@ func _commit_time(time: float) -> void:
 
 func _commit_end(time: float) -> void:
 	if not _filling_details and _entry >= 0 and not _is_curve:
-		_edit_notify({"end_time": time})
+		_edit_notify({"end_time": _input_to_seconds(time)})
+
+
+func _max_time_input() -> float:
+	return floorf(_duration * _frame_rate + 0.00001) if _frame_rate > 0 else _duration
+
+
+func _seconds_to_input(seconds: float) -> float:
+	return clampf(roundf(seconds * _frame_rate), 0.0, _max_time_input()) if _frame_rate > 0 else seconds
+
+
+func _input_to_seconds(value: float) -> float:
+	return roundf(value) / _frame_rate if _frame_rate > 0 else value
+
+
+func _snap_edit_time(time: float) -> float:
+	return _input_to_seconds(_seconds_to_input(time))
+
+
+func _add_notify_state(melee: bool) -> void:
+	var length := _duration * 0.10
+	var start := minf(_menu_time, _duration - length)
+	var end := start + length
+	if _frame_rate > 0:
+		var last_frame := int(_max_time_input())
+		if last_frame < 1:
+			status_requested.emit("A notify state requires at least one frame.")
+			return
+		var frames := clampi(roundi(length * _frame_rate), 1, last_frame)
+		var first := mini(roundi(_menu_time * _frame_rate), last_frame - frames)
+		start = _input_to_seconds(first)
+		end = _input_to_seconds(first + frames)
+	edit_requested.emit(&"add_notify", {"track": _track,
+		"name": "MeleeTrace" if melee else "Notify State",
+		"kind": ClipTracks.MELEE_TRACE if melee else ClipTracks.GENERIC_NOTIFY,
+		"time": start, "end_time": end})
 
 
 func _commit_value(value: float) -> void:
@@ -589,34 +665,60 @@ func _on_move_axis_selected(index: int) -> void:
 
 
 func _begin_neighbor_blend() -> void:
+	_blend_dragging = true
+	_blend_drag_cancelled = not _start_neighbor_blend()
+	set_process_input(not _blend_drag_cancelled)
+
+
+func _start_neighbor_blend() -> bool:
 	_blend_keys = _curve_keys()
-	if _blend_keys.is_empty():
-		return
-	_blend_track = _track
-	_blend_source = _tracks.curve_at(_track)
+	if not _blend_keys.is_empty():
+		_blend_track = _track
+		_blend_source = _tracks.curve_at(_track)
+		return _blend_source != null and _blend_source.point_count > 1
+	if _pose_blend_available:
+		_pose_blending = true
+		pose_blend_started.emit()
+	return _pose_blending
 
 
 func _update_neighbor_blend(amount: float) -> void:
-	_blend_readout.text = "%.2f" % amount
-	if _blend_source == null:
-		if not is_zero_approx(amount):
-			var keys := _curve_keys()
-			_reset_neighbor_blend()
-			_commit_neighbor_blend(_track, keys, amount)
+	if _blend_dragging and _blend_drag_cancelled:
+		_blend.set_value_no_signal(0.0)
 		return
-	var preview := _blend_source.duplicate(true) as RichCurve
-	if preview.blend_neighbor(_blend_keys, amount):
-		_canvas.set_blend_preview(_blend_track, preview)
-	else:
-		_canvas.set_blend_preview(-1, null)
+	var single_step := not _blend_dragging
+	if single_step and (is_zero_approx(amount) or not _start_neighbor_blend()):
+		_reset_neighbor_blend()
+		return
+	_blend_readout.text = "%.2f" % amount
+	if _pose_blending:
+		pose_blend_changed.emit(amount)
+	elif _blend_source != null:
+		var preview := _blend_source.duplicate(true) as RichCurve
+		_canvas.set_blend_preview(_blend_track, preview if preview.blend_neighbor(_blend_keys, amount) else null)
+	if single_step:
+		_finish_neighbor_blend(true)
 
 
 func _end_neighbor_blend(changed: bool) -> void:
+	_blend_dragging = false
+	set_process_input(false)
+	if _blend_drag_cancelled:
+		_blend_drag_cancelled = false
+		_reset_neighbor_blend()
+	else:
+		_finish_neighbor_blend(changed)
+
+
+func _finish_neighbor_blend(changed: bool) -> void:
 	var track := _blend_track
 	var keys := _blend_keys
 	var amount := _blend.value
+	var blended_pose := _pose_blending
 	_reset_neighbor_blend()
-	if changed:
+	if blended_pose:
+		pose_blend_ended.emit(amount if changed else 0.0)
+	elif changed:
 		_commit_neighbor_blend(track, keys, amount)
 
 
@@ -626,12 +728,46 @@ func _commit_neighbor_blend(track: int, keys: PackedInt32Array, amount: float) -
 
 
 func _reset_neighbor_blend() -> void:
+	_pose_blending = false
 	_blend_source = null
 	_blend_track = -1
 	_blend_keys = PackedInt32Array()
 	_blend.set_value_no_signal(0.0)
 	_blend_readout.text = "0.00"
 	_canvas.set_blend_preview(-1, null)
+
+
+func _cancel_neighbor_blend() -> void:
+	var blended_pose := _pose_blending
+	_blend_drag_cancelled = _blend_dragging
+	set_process_input(false)
+	_reset_neighbor_blend()
+	if blended_pose:
+		pose_blend_cancelled.emit()
+
+
+func _update_neighbor_blend_availability() -> void:
+	var curve_keys_selected := not _curve_keys().is_empty()
+	if curve_keys_selected:
+		var curve := _tracks.curve_at(_track)
+		_blend.editable = curve != null and curve.point_count > 1
+		_blend.tooltip_text = "Blend selected curve keys toward their previous or next neighbor."
+	else:
+		_blend.editable = _pose_blend_available
+		_blend.tooltip_text = "Blend selected pose keys toward their previous or next neighbor."
+	if _pose_blending and (curve_keys_selected or not _pose_blend_available):
+		_cancel_neighbor_blend()
+
+
+func _on_blend_visibility_changed() -> void:
+	if not _blend.is_visible_in_tree():
+		_cancel_neighbor_blend()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE and _blend_dragging:
+		_cancel_neighbor_blend()
+		get_viewport().set_input_as_handled()
 
 
 func _fill_add_menu() -> void:
@@ -704,7 +840,7 @@ func _add_marker(time: float) -> void:
 	while _tracks.marker_index(StringName(name)) >= 0:
 		name = "Marker %d" % suffix
 		suffix += 1
-	edit_requested.emit(&"add_marker", {"name": name, "time": time})
+	edit_requested.emit(&"add_marker", {"name": name, "time": _snap_edit_time(time)})
 	_focus_marker_name()
 
 

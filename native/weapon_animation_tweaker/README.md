@@ -1,18 +1,16 @@
 <!-- Copyright Francesco Di Blasi 2026 - All Rights Reserved -->
 
-# Native Weapon Animation Tweaker
+# Weapon animation resource extension
 
-Open Carnage's [player scene](../../scenes/player/player.tscn), select its `AnimationPlayer`, and choose **Project → Tools → Weapon Animation (Native)**. The saved scene has a trackless `sword/idle` placeholder. Use **Import Clips** to add Viewer clips with first-person pose tracks. **Play Scene** runs the configured Playground.
+Carnage installs the [GDExtension](../../addons/weapon_animation_native/weapon_animation_tweaker.gdextension) to register its native clip, track, and combo resource classes. Author first-person animations in **Project → Tools → Weapon Animation Tweaker**, supplied by the [GDScript addon](../../addons/weapon_animation_tweaker/plugin.cfg).
 
-Carnage installs the native [GDExtension addon](../../addons/weapon_animation_native/weapon_animation_tweaker.gdextension). It registers the editor menu and the runtime clip, track, and combo classes independently of Crimson Framework. The original GDScript [Weapon Animation Tweaker](../../addons/weapon_animation_tweaker/plugin.cfg) is also enabled and has its own editor dock. Its resource scripts keep previously authored files loadable.
-
-[Authoring guide](src/modules/weapon_animation/editor/README.md) · [Runtime clip API](../../docs/weapon_animation_clip_api.md) · [Clip and combo resources](src/modules/weapon_animation/README.md)
+[Runtime clip API](../../docs/weapon_animation_clip_api.md) · [Clip and combo resources](src/modules/weapon_animation/README.md)
 
 ## Build and install on Windows
 
 Use a Windows x86-64 MSVC and CMake toolchain with Python. Run the commands from this directory. Point `GODOT_CPP_DIR` at a godot-cpp source checkout that supplies the pinned Godot 4.7 API. This checkout was verified at `507ed9d840c01a3c5b2a39af8bb4000bfac30bf5`.
 
-Build each target in its own build directory. Install both into the same addon directory. The debug target supplies the editor window. The release target keeps native animation resources readable in exported games.
+Build each target in its own build directory. Install both into the same addon directory. The debug target supplies native resources in the editor and adds their Help entries. The release target supplies the native resources in exported games.
 
 ```powershell
 $sdk = 'C:/path/to/godot-cpp'

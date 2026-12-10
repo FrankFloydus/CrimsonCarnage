@@ -3,10 +3,25 @@ class_name DynamicSkyMaterialWeatherSettings
 extends Resource
 ## Response shared by compatible custom shaders discovered by the DynamicSky root.
 
+const DEFAULT_DEPOSIT_CATALOG = preload("res://addons/dynamic_sky/surfaces/deposits/deposit_catalog.tres")
+
 ## Automatically drives geometry whose shader includes the Dynamic Sky weather layer.
 @export var enabled: bool = true:
 	set(value):
 		enabled = value
+		emit_changed()
+
+## Shared appearance of settled snow, dust, wet surfaces, and puddles for Weather Standard materials.
+## Empty uses the stock catalog. Individual materials can replace any one of its four layers.
+@export var deposit_catalog: DynamicSkyDepositCatalog:
+	set(value):
+		if deposit_catalog == value:
+			return
+		if deposit_catalog != null and deposit_catalog.changed.is_connected(emit_changed):
+			deposit_catalog.changed.disconnect(emit_changed)
+		deposit_catalog = value
+		if deposit_catalog != null:
+			deposit_catalog.changed.connect(emit_changed)
 		emit_changed()
 
 ## Fraction of precipitation reaching automatically managed surfaces.
@@ -50,3 +65,8 @@ extends Resource
 	set(value):
 		wash_seconds = maxf(value, 0.1)
 		emit_changed()
+
+
+## Returns the authored shared deposit appearance, with the stock catalog as fallback.
+func get_deposit_catalog() -> DynamicSkyDepositCatalog:
+	return deposit_catalog if deposit_catalog != null else DEFAULT_DEPOSIT_CATALOG

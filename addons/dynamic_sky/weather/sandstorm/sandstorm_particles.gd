@@ -1,3 +1,4 @@
+@tool
 class_name DynamicSkySandstormParticles
 extends Node3D
 ## Simulates suspended sand, ground saltation, and large drifting dust gusts.

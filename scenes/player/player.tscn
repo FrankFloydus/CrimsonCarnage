@@ -5,110 +5,43 @@
 [ext_resource type="InputLayout" uid="uid://cbg4h73h2tlu7" path="res://data/player/default_input_layout.tres" id="4_input_layout"]
 [ext_resource type="InputAction" uid="uid://div22xqm82l0p" path="res://data/player/crouch_action.tres" id="5_crouch_action"]
 [ext_resource type="MoverCrouchSettings" uid="uid://t406r5ht26s5" path="res://data/player/default_crouch_settings.tres" id="7_crouch_settings"]
-[ext_resource type="Script" uid="uid://d2f5hidbivb0r" path="res://scripts/melee/first_person_melee.gd" id="9_melee"]
-[ext_resource type="Resource" uid="uid://dkwwtewr2t2va" path="res://data/melee/bob_styles/heavy_braced.tres" id="11_lgqa7"]
-[ext_resource type="Resource" uid="uid://cq5mly5bqouu8" path="res://data/melee/slash_reach.tres" id="11_slash_reach"]
+[ext_resource type="Script" uid="uid://brtpct4kr7e4o" path="res://scripts/melee/weapon_motion.gd" id="9_weapon_motion"]
+[ext_resource type="Resource" uid="uid://dthst53al0nhj" path="res://data/player/default_weapon_motion.tres" id="10_weapon_motion_settings"]
 [ext_resource type="Script" uid="uid://3lmnaunhmirq" path="res://scripts/player/first_person_camera_effects.gd" id="12_camera_effects"]
-[ext_resource type="PackedScene" path="res://scenes/player/player_presentation.tscn" id="13_presentation"]
-[ext_resource type="Script" uid="uid://cd2a2axlawtxo" path="res://scripts/melee/weapon_sway_settings.gd" id="18_sway_settings"]
-[ext_resource type="Script" uid="uid://diovui4407aq0" path="res://scripts/melee/weapon_air_motion.gd" id="19_air_motion"]
+[ext_resource type="PackedScene" uid="uid://mw7w01k3gq2x" path="res://scenes/player/player_presentation.tscn" id="13_presentation"]
+[ext_resource type="PackedScene" uid="uid://bi7j1n78arokq" path="res://scenes/player/player_arms.tscn" id="14_ugbui"]
+[ext_resource type="Shader" uid="uid://b3wjntgt086w2" path="res://materials/player/metahuman_arms_skin.gdshader" id="15_lgqa7"]
+[ext_resource type="Texture2D" uid="uid://cc8k5tm1qnoio" path="res://materials/player/textures/metahuman/arm_side_mask.png" id="16_8ydkj"]
+[ext_resource type="Texture2D" uid="uid://ds62v5phreecm" path="res://materials/player/textures/metahuman/arms_detail_base_color.png" id="17_3j4b4"]
+[ext_resource type="Texture2D" uid="uid://dokb22kcifw46" path="res://materials/player/textures/metahuman/arms_detail_normal.png" id="18_yj68g"]
+[ext_resource type="Texture2D" uid="uid://cyhcyj5q55hlv" path="res://materials/player/textures/metahuman/arms_detail_srmf.png" id="19_ioxgp"]
 [ext_resource type="Script" uid="uid://ococdmow5nrl" path="res://scripts/player/player_stats.gd" id="20_stats"]
-[ext_resource type="PackedScene" uid="uid://csog8u2twlnld" path="res://scenes/weapons/prototype_dual_sword.tscn" id="21_preview_sword"]
+[ext_resource type="Script" uid="uid://bbh2jpn1wtnl3" path="res://scripts/melee/melee_sweep_3d.gd" id="21_sword_sweep"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
 height = 1.8
 
-[sub_resource type="Curve" id="Curve_run_step"]
-resource_name = "Run Step"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.11, -1), 0.0, 0.0, 0, 0, Vector2(0.27, -0.62), 3.0, 3.0, 0, 0, Vector2(0.63, 0.32), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 5
-
-[sub_resource type="Curve" id="Curve_walk_step"]
-resource_name = "Walk Step"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.19, -0.72), 0.0, 0.0, 0, 0, Vector2(0.61, 0.42), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 4
-
-[sub_resource type="Curve" id="Curve_idle_breath"]
-resource_name = "Inhale and Exhale"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.34, 1), 0.0, 0.0, 0, 0, Vector2(0.82, -0.22), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 4
-
-[sub_resource type="Curve" id="Curve_landing_motion"]
-resource_name = "Absorb and Settle"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.17, 1), 0.0, 0.0, 0, 0, Vector2(0.33539602, 0.8229666), -2.7, -2.7, 0, 0, Vector2(0.6101485, -0.06698561), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 5
-
-[sub_resource type="Resource" id="AirMotion_landing"]
-resource_name = "Landing Compression"
-script = ExtResource("19_air_motion")
-duration = 0.4
-envelope = SubResource("Curve_landing_motion")
-position = Vector3(0, -0.048, 0)
-rotation_degrees = Vector3(-2.4, 0, 0)
-
-[sub_resource type="Curve" id="Curve_takeoff_motion"]
-resource_name = "Takeoff Grip Lag"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 2.0, 0, 0, Vector2(0.16, 1), 0.0, 0.0, 0, 0, Vector2(0.39, 0.45), -3.1, -3.1, 0, 0, Vector2(0.69, -0.13), 0.0, 0.0, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 5
-
-[sub_resource type="Curve" id="Curve_takeoff_wrist"]
-resource_name = "Takeoff Wrist Follow"
-_limits = [-1.0, 1.0, 0.0, 1.0]
-_data = [Vector2(0, 0), 0.0, 0.0, 0, 0, Vector2(0.1, 0.09), 2.4, 2.4, 0, 0, Vector2(0.27, 1), 0.0, 0.0, 0, 0, Vector2(0.63, 0.21), -2.1, -2.1, 0, 0, Vector2(1, 0), 0.0, 0.0, 0, 0]
-point_count = 5
-
-[sub_resource type="Resource" id="AirMotion_takeoff"]
-resource_name = "Jump Weight Lag"
-script = ExtResource("19_air_motion")
-duration = 0.4
-envelope = SubResource("Curve_takeoff_motion")
-rotation_envelope = SubResource("Curve_takeoff_wrist")
-position = Vector3(0, -0.023, 0)
-rotation_degrees = Vector3(-1.2, 0, 0)
-
-[sub_resource type="Resource" id="Resource_weapon_sway"]
-script = ExtResource("18_sway_settings")
-look_response_time = 0.105
-inward_position = Vector3(-0.01, -0.003, 0.002)
-inward_rotation = Vector3(0, 2.8, 1.2)
-outward_position = Vector3(0.006, -0.002, -0.004)
-outward_rotation = Vector3(0, -2.1, -0.7)
-up_position = Vector3(0, 0.007, -0.005)
-up_rotation = Vector3(2.2, 0, 0)
-down_position = Vector3(0, -0.006, 0.002)
-down_rotation = Vector3(-1.8, 0, 0)
-directional_carry_forward_position = Vector3(0.001, -0.002, -0.008)
-directional_carry_forward_rotation = Vector3(-0.32, 0, 0)
-directional_carry_backward_position = Vector3(-0.004, 0.002, 0.012)
-directional_carry_backward_rotation = Vector3(0.36, -0.12, 0.06)
-directional_carry_leading_position = Vector3(0.009, -0.003, -0.007)
-directional_carry_leading_rotation = Vector3(-0.12, 0.28, -0.24)
-directional_carry_trailing_position = Vector3(-0.005, 0.001, 0.007)
-directional_carry_trailing_rotation = Vector3(0.1, -0.1, 0.12)
-bob_style = ExtResource("11_lgqa7")
-bob_walk_step = SubResource("Curve_walk_step")
-bob_run_step = SubResource("Curve_run_step")
-breath_curve = SubResource("Curve_idle_breath")
-breath_period = 3.0
-takeoff_motion = SubResource("AirMotion_takeoff")
-landing_motion = SubResource("AirMotion_landing")
-landing_full_speed = 10.0
-
-[sub_resource type="Animation" id="Animation_ugbui"]
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_fcs02"]
-_data = {
-&"idle": SubResource("Animation_ugbui")
-}
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cnsyf"]
+resource_name = "MetaHuman Body Skin"
+render_priority = 0
+shader = ExtResource("15_lgqa7")
+shader_parameter/body_base_color = ExtResource("17_3j4b4")
+shader_parameter/body_normal = ExtResource("18_yj68g")
+shader_parameter/body_srmf = ExtResource("19_ioxgp")
+shader_parameter/skin_normal_strength = 1.0
+shader_parameter/skin_roughness_strength = 1.0
+shader_parameter/fuzz_strength = 0.16
+shader_parameter/subsurface_strength = 0.12
+shader_parameter/arm_side_mask = ExtResource("16_8ydkj")
+shader_parameter/left_grime_tint = Color(0.26, 0.195, 0.135, 1)
+shader_parameter/left_grime_strength = 0.0
+shader_parameter/right_grime_tint = Color(0.26, 0.195, 0.135, 1)
+shader_parameter/right_grime_strength = 0.0
 
 [node name="Player" type="CharacterBody3D" unique_id=223682386]
 process_physics_priority = -10
+collision_mask = 3
 max_slides = 8
 floor_snap_length = 0.3
 script = ExtResource("1_controller")
@@ -142,6 +75,34 @@ crouch_input_action = ExtResource("5_crouch_action")
 stick_look_action = &""
 capture_pointer_on_boot = true
 
+[node name="WeaponMotion" type="Node" parent="." unique_id=1404845870 node_paths=PackedStringArray("camera", "viewmodel", "grip_ik")]
+process_physics_priority = 101
+script = ExtResource("9_weapon_motion")
+camera = NodePath("../Look/Camera3D")
+viewmodel = NodePath("../Look/Camera3D/PlayerArms")
+grip_ik = NodePath("../Look/Camera3D/PlayerArms/MetaHumanSkeleton/Skeleton3D/ProceduralGripIK")
+sway_settings = ExtResource("10_weapon_motion_settings")
+
+[node name="RightBladeSweep" type="Node3D" parent="WeaponMotion" unique_id=614410398 node_paths=PackedStringArray("sweep_start", "sweep_end")]
+script = ExtResource("21_sword_sweep")
+width = 0.06
+height = 0.035
+collision_mask = 5
+sweep_start = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R/PrototypeSword/Visual/DamageRoot")
+sweep_end = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R/PrototypeSword/Visual/DamageTip")
+show_editor_preview = false
+show_sweeps = false
+
+[node name="LeftBladeSweep" type="Node3D" parent="WeaponMotion" unique_id=1586229581 node_paths=PackedStringArray("sweep_start", "sweep_end")]
+script = ExtResource("21_sword_sweep")
+width = 0.06
+height = 0.035
+collision_mask = 5
+sweep_start = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L/PrototypeSword/Visual/DamageRoot")
+sweep_end = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L/PrototypeSword/Visual/DamageTip")
+show_editor_preview = false
+show_sweeps = false
+
 [node name="Look" type="Node3D" parent="." unique_id=794868390 node_paths=PackedStringArray("body")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
 script = ExtResource("3_look")
@@ -149,32 +110,21 @@ body = NodePath("..")
 
 [node name="Camera3D" type="Camera3D" parent="Look" unique_id=897164582]
 current = true
-fov = 55.0
+fov = 50.0
 script = ExtResource("12_camera_effects")
 tilt_response = 3.0
 movement_fov_forward_offset = 1.5
 movement_fov_backward_offset = -0.09999999999999964
 movement_fov_response_time = 0.24
 
-[node name="WeaponControl" type="Node3D" parent="Look/Camera3D" unique_id=1988381765 node_paths=PackedStringArray("animation_player")]
-process_physics_priority = 101
-transform = Transform3D(0.30781263, 0.0005453072, -0.95144665, 0.13011448, 0.9905817, 0.0426625, 0.9425075, -0.1369294, 0.30484244, 0.20948291, -0.3654045, -0.34529334)
-script = ExtResource("9_melee")
-animation_player = NodePath("../../../AnimationPlayer")
-slash_reach = ExtResource("11_slash_reach")
-contact_direction_fallback = Vector3(0, 0, 0)
-sway_settings = SubResource("Resource_weapon_sway")
+[node name="PlayerArms" parent="Look/Camera3D" unique_id=464023249 instance=ExtResource("14_ugbui")]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -1.6088765, 0)
+skin_material = SubResource("ShaderMaterial_cnsyf")
 
-[node name="PrototypeSwordR" parent="Look/Camera3D/WeaponControl" unique_id=2065525541 instance=ExtResource("21_preview_sword")]
-transform = Transform3D(1.0000001, 0, 0, 0, 0.724518, 0, 0, 0, 1, 0, 0, 0)
+[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=265319096]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7044914, -0.41955376)
+light_color = Color(0.85844076, 0.7342687, 0.5461461, 1)
+light_energy = 0.195
+omni_range = 15.122998
 
-[node name="LeftWeaponControl" type="Node3D" parent="Look/Camera3D" unique_id=1748731221]
-transform = Transform3D(0.18953371, 0.005186747, 0.98186064, -0.18027982, 0.9831705, 0.029606752, -0.96518165, -0.18262118, 0.18727908, -0.22717153, -0.32185745, -0.34731647)
-
-[node name="PrototypeSwordR2" parent="Look/Camera3D/LeftWeaponControl" unique_id=1805089810 instance=ExtResource("21_preview_sword")]
-transform = Transform3D(0.9999992, 0, 0, 0, 0.72451824, 0, 0, 0, 1.0000002, 0, 0, 0)
-
-[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=104067665]
-libraries/sword = SubResource("AnimationLibrary_fcs02")
-
-[connection signal="mouse_turned" from="Look" to="Look/Camera3D/WeaponControl" method="add_look_turn"]
+[connection signal="mouse_turned" from="Look" to="WeaponMotion" method="add_look_turn"]

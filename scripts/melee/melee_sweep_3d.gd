@@ -25,6 +25,10 @@ const BOX_EDGES := [
 @export_range(0.001, 2.0, 0.001, "or_greater", "suffix:m") var height: float = 0.05
 ## Physics body layers queried for world contacts.
 @export_flags_3d_physics var collision_mask: int = 1
+## Optional start marker on an existing blade. Empty uses the SweepStart child.
+@export var sweep_start: Marker3D
+## Optional end marker on an existing blade. Empty uses the SweepEnd child.
+@export var sweep_end: Marker3D
 
 @export_group("Debug")
 ## Draws the blade volume in the 3D editor, with any attack reach applied while posing or scrubbing.
@@ -36,6 +40,8 @@ const BOX_EDGES := [
 
 ## Attack reach supplied by the scene that previews this weapon in the editor.
 var preview_reach: MeleeAttackReach
+## Disable automatic receivers when the caller must validate surface contacts before applying a hit.
+var dispatch_hit_receivers := true
 
 var _native_solver: RefCounted
 var _contacted: Dictionary[int, bool] = {}
@@ -52,8 +58,8 @@ var _draw_dirty := false
 var _preview_pose := Transform3D.IDENTITY
 var _preview_size := Vector3.ZERO
 
-@onready var _start := get_node_or_null(^"SweepStart") as Marker3D
-@onready var _end := get_node_or_null(^"SweepEnd") as Marker3D
+@onready var _start := sweep_start if sweep_start != null else get_node_or_null(^"SweepStart") as Marker3D
+@onready var _end := sweep_end if sweep_end != null else get_node_or_null(^"SweepEnd") as Marker3D
 @onready var _blood_motion := get_node_or_null(^"BloodMotion") as Marker3D
 
 
@@ -299,6 +305,8 @@ func _report_surface_contact(
 
 
 func _find_hit_receivers(body: CollisionObject3D) -> Array[Node]:
+	if not dispatch_hit_receivers:
+		return []
 	var receiver: Node
 	var blood: BloodComponent
 	var node: Node = body

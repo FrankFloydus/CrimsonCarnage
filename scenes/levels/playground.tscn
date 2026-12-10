@@ -1,28 +1,51 @@
-[gd_scene format=4 uid="uid://dnp0mab635kx4"]
+[gd_scene format=3 uid="uid://dnp0mab635kx4"]
 
-[ext_resource type="Material" uid="uid://b2islhbhxuylt" path="res://materials/prototype/prototype_grid.tres" id="1_grid"]
 [ext_resource type="PackedScene" uid="uid://2fbk60pr8twj" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="2_0obgs"]
 [ext_resource type="PackedScene" uid="uid://bx6r2r5geskx" path="res://scenes/player/player.tscn" id="2_player"]
-[ext_resource type="Resource" uid="uid://chkoxsjxpy0di" path="res://addons/dynamic_sky/presets/storm.tres" id="3_1soop"]
-[ext_resource type="Material" uid="uid://ccdvkxtwftcuj" path="res://materials/prototype/parkour_grid.tres" id="3_parkour_grid"]
+[ext_resource type="Resource" uid="uid://ovkowvnw0n3f" path="res://addons/dynamic_sky/presets/sandstorm.tres" id="3_2li26"]
+[ext_resource type="Script" uid="uid://1ph6llatqnyg" path="res://addons/dynamic_sky/rendering/sky_planet.gd" id="3_b3j4y"]
 [ext_resource type="Script" uid="uid://b0thy0f3wu642" path="res://addons/dynamic_sky/rendering/atmospheric_optics/rainbow_settings.gd" id="4_1soop"]
-[ext_resource type="PackedScene" path="res://scenes/levels/parkour_stairs.tscn" id="4_stairs"]
-[ext_resource type="Shader" uid="uid://di76ut38qwnkc" path="res://addons/dynamic_sky/rendering/dynamic_sky.gdshader" id="5_e6tnd"]
-[ext_resource type="PackedScene" path="res://scenes/levels/high_parkour_stairs.tscn" id="5_high_stairs"]
-[ext_resource type="Texture2D" uid="uid://d016jgp22smmq" path="res://addons/dynamic_sky/rendering/atmosphere_transmittance.png" id="6_0obgs"]
-[ext_resource type="Material" uid="uid://da386k8oui4l0" path="res://materials/prototype/arena_wall_grid.tres" id="6_wall_grid"]
-[ext_resource type="PackedScene" path="res://scenes/levels/crouch_tunnels.tscn" id="7_crouch_tunnels"]
-[ext_resource type="CompressedTexture3D" uid="uid://dfdfkdivt7cfo" path="res://addons/dynamic_sky/rendering/atmosphere_view.png" id="7_q3yie"]
-[ext_resource type="CompressedTexture3D" uid="uid://c0ycajjqsal2o" path="res://addons/dynamic_sky/rendering/cloud_formation.png" id="8_b2wub"]
-[ext_resource type="CompressedTexture3D" uid="uid://dtc75rrue2tif" path="res://addons/dynamic_sky/rendering/cloud_noise.png" id="9_j0x21"]
-[ext_resource type="PackedScene" uid="uid://dvselcect811b" path="res://scenes/characters/blood_test_target.tscn" id="10_blood_target"]
-[ext_resource type="Texture2D" uid="uid://ouigrcst8ni5" path="res://addons/dynamic_sky/rendering/cloud_weather.png" id="10_l66j3"]
-[ext_resource type="Texture2D" uid="uid://xcdhi2gls3ig" path="res://addons/dynamic_sky/rendering/cloud_modes/dynamic_2d_cloud_map.png" id="11_35ntd"]
+[ext_resource type="PackedScene" uid="uid://bhbk8ldl6k7k5" path="res://scenes/levels/parkour_stairs.tscn" id="4_stairs"]
+[ext_resource type="Script" uid="uid://d0gonlpv8fdpy" path="res://addons/dynamic_sky/weather/start_weather_overrides.gd" id="5_0lbta"]
+[ext_resource type="PackedScene" uid="uid://db35xhw4vlv8" path="res://scenes/levels/high_parkour_stairs.tscn" id="5_high_stairs"]
+[ext_resource type="PackedScene" uid="uid://06pbseq3x36" path="res://scenes/levels/crouch_tunnels.tscn" id="7_crouch_tunnels"]
 [ext_resource type="Script" uid="uid://c4akrcwbxpgtq" path="res://scripts/effects/blood_component.gd" id="12_p5pig"]
-[ext_resource type="CompressedTexture3D" uid="uid://rhaxo3d81ve3" path="res://addons/dynamic_sky/rendering/color_modes/simple_moon_color.png" id="12_ptf2i"]
-[ext_resource type="CompressedTexture3D" uid="uid://bgelm4xvgsb4g" path="res://addons/dynamic_sky/rendering/color_modes/simple_sun_color.png" id="13_ghqvo"]
 [ext_resource type="Script" uid="uid://c7bow0nlk628q" path="res://scripts/levels/playground.gd" id="13_playground"]
-[ext_resource type="Texture2D" uid="uid://cy287dfv7p53w" path="res://addons/dynamic_sky/rendering/cloud_modes/static_cloud_dome_lighting.png" id="14_882tv"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/bonesworn_guardian/bonesworn_guardian.tscn" id="14_guardian"]
+[ext_resource type="Material" path="res://materials/prototype/playground_weather_metal.tres" id="16_1soop"]
+[ext_resource type="ArrayMesh" path="res://meshes/levels/playground_dunes.res" id="17_dunes"]
+[ext_resource type="Shape3D" path="res://meshes/levels/playground_dunes_collision.res" id="18_dune_collision"]
+[ext_resource type="NavigationMesh" uid="uid://bp5afqmjapwp6" path="res://data/navigation/playground_navigation.tres" id="19_navigation"]
+[ext_resource type="PackedScene" path="res://scenes/levels/weather_test_buildings.tscn" id="20_weather_test_buildings"]
+[ext_resource type="Material" uid="uid://cfrsoc10k3di6" path="res://materials/prototype/playground_weather_ground.tres" id="21_ground_material"]
+
+[sub_resource type="Resource" id="Resource_kgokd"]
+script = ExtResource("3_b3j4y")
+enabled = false
+placement = 1
+azimuth_degrees = 64.7
+elevation_degrees = 35.599999999999994
+relative_target = 2
+azimuth_offset_degrees = 10.0
+elevation_offset_degrees = 5.0
+radius_degrees = 1.6
+color = Color(0.611028, 0.28514457, 0.19835347, 1)
+disk_softness = 0.24
+glow_strength = 0.55
+glow_scale = 1.4500000000000002
+light_color = Color(0, 0, 0, 1)
+light_energy = 0.0
+weather_lighting = 0.0
+
+[sub_resource type="Resource" id="Resource_wlfxu"]
+script = ExtResource("5_0lbta")
+fog_density = 0.0243
+fog_height_falloff = 0.002079441542
+fog_amount = 0.1
+dust = 0.97
+wind = Vector2(18, 7)
+gustiness = 0.78
+temperature_offset = 7.0
 
 [sub_resource type="Resource" id="Resource_kfa7q"]
 script = ExtResource("4_1soop")
@@ -30,242 +53,75 @@ enabled = true
 max_strength = 0.58
 metadata/_custom_type_script = "uid://b0thy0f3wu642"
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_cwva6"]
-resource_local_to_scene = true
-shader = ExtResource("5_e6tnd")
-shader_parameter/sun_direction = Vector3(-0.5, 0.7094065, 0.49673176)
-shader_parameter/moon_direction = Vector3(0.5, -0.7094065, -0.49673176)
-shader_parameter/moon_phase = 0.5
-shader_parameter/star_rotation = Basis(1, 0, 0, 0, 1, 0, 0, 0, 1)
-shader_parameter/cloud_observer_position_km = Vector3(0, 0.00167, 0.017)
-shader_parameter/night_storm_irradiance = 1.0
-shader_parameter/daylight_cloud_transport = 0.0
-shader_parameter/daylight_cloud_distant_sky = Vector3(0.06722303, 0.12187913, 0.22772019)
-shader_parameter/lightning_flash = 0.0
-shader_parameter/lightning_direction = Vector3(0, 0, 0)
-shader_parameter/lightning_position_km = Vector3(0, 0, 0)
-shader_parameter/lightning_radius_km = 0.41
-shader_parameter/lightning_cloud_strength = 0.78
-shader_parameter/dust_density = 0.0
-shader_parameter/daylight_dust_scattering_scale = 1.0
-shader_parameter/moonlit_dust_fog_radiance = Vector3(0, 0, 0)
-shader_parameter/moonlit_dust_fog_weight = 0.0
-shader_parameter/horizon_fog_radiance = Vector3(0.12151636, 0.15682903, 0.21990901)
-shader_parameter/horizon_fog_strength = 0.94
-shader_parameter/horizon_fog_direction_y_range = Vector2(0.19, 0.58)
-shader_parameter/daylight_visibility_haze_weight = 0.0
-shader_parameter/daylight_visibility_horizon_radiance = Vector3(0.3, 0.39, 0.57)
-shader_parameter/daylight_visibility_zenith_radiance = Vector3(0.28, 0.36, 0.54)
-shader_parameter/atmosphere_view = ExtResource("7_q3yie")
-shader_parameter/atmosphere_transmittance = ExtResource("6_0obgs")
-shader_parameter/atmosphere_exposure = 0.52
-shader_parameter/sky_zenith = Color(0.16, 0.39, 0.68, 1)
-shader_parameter/sky_horizon = Color(0.68, 0.79, 0.91, 1)
-shader_parameter/sky_ground = Color(0.29, 0.33, 0.39, 1)
-shader_parameter/sun_angular_radius = 0.27
-shader_parameter/moon_angular_radius = 0.45
-shader_parameter/star_brightness = 1.0
-shader_parameter/volumetric_quality = 1
-shader_parameter/cloud_light = Color(0.93, 0.95, 0.98, 1)
-shader_parameter/cloud_shadow = Color(0.34, 0.4, 0.48, 1)
-shader_parameter/cloud_steps = 64
-shader_parameter/high_cloud_scale = 3.0
-shader_parameter/high_cloud_amount = 0.0
-shader_parameter/cloud_formation = ExtResource("8_b2wub")
-shader_parameter/cloud_noise = ExtResource("9_j0x21")
-shader_parameter/cloud_weather = ExtResource("10_l66j3")
-shader_parameter/cloud_coverage = 1.0
-shader_parameter/cloud_offset = Vector2(0, 0)
-shader_parameter/cloud_base_km = 0.6
-shader_parameter/cloud_thickness_km = 0.7
-shader_parameter/cloud_extinction = 10.0
-shader_parameter/low_cloud_scale = 2.4
-shader_parameter/radial_cloud_cell_count = 0
-shader_parameter/radial_cloud_cells = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-shader_parameter/radial_cloud_cell_values = PackedVector4Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-shader_parameter/cloud_formation_texture_scale = 1.0
-shader_parameter/cloud_formation_phase = 0.37
-shader_parameter/cloud_formation_z_shift = 0.0
-shader_parameter/cloud_erosion_scale = 0.9
-shader_parameter/cloud_erosion_intensity = 1.2
-shader_parameter/cloud_high_frequency_amount = 0.24
-shader_parameter/cloud_macro_variation = 0.16
-shader_parameter/cloud_macro_scale = 1.3
-shader_parameter/aurora_intensity = 0.0
-shader_parameter/aurora_azimuth_degrees = 0.0
-shader_parameter/aurora_distance_km = 480.0
-shader_parameter/aurora_scroll = 0.0
-shader_parameter/aurora_green = Color(0.14, 1, 0.49, 1)
-shader_parameter/aurora_red = Color(0.98, 0.21, 0.25, 1)
-shader_parameter/aurora_violet = Color(0.44, 0.33, 1, 1)
-shader_parameter/celestial_mode = 0
-shader_parameter/space_backdrop_on_earth = false
-shader_parameter/space_background_strength = 0.16
-shader_parameter/use_space_panorama = false
-shader_parameter/planet_direction = Vector3(0.35, 0.26, -0.9)
-shader_parameter/planet_radius_degrees = 0.0
-shader_parameter/planet_color = Color(0.85, 0.63, 0.42, 1)
-shader_parameter/planet_ring_tilt = 24.0
-shader_parameter/planet_ring_opacity = 0.68
-shader_parameter/cloud_mode = 3
-shader_parameter/static_cloud_altitude_km = 1.25
-shader_parameter/static_cloud_scale = 1.0
-shader_parameter/sky_color_mode = 0
-shader_parameter/simple_sun_lut = ExtResource("13_ghqvo")
-shader_parameter/simple_moon_lut = ExtResource("12_ptf2i")
-shader_parameter/simple_sky_exposure = 1.0
-shader_parameter/simple_moon_strength = 1.0
-shader_parameter/simple_day_sky_tint = Color(1, 1, 1, 1)
-shader_parameter/simple_twilight_sky_tint = Color(1, 1, 1, 1)
-shader_parameter/simple_night_sky_tint = Color(1, 1, 1, 1)
-shader_parameter/simple_dust_tint = Color(0.54, 0.35, 0.2, 1)
-shader_parameter/simple_cloud_day_tint = Color(1, 0.93, 0.81, 1)
-shader_parameter/simple_cloud_twilight_tint = Color(1, 0.53, 0.26, 1)
-shader_parameter/simple_cloud_night_tint = Color(0.43, 0.56, 0.87, 1)
-shader_parameter/simple_cloud_day_ambient = Color(0.34, 0.43, 0.58, 1)
-shader_parameter/simple_cloud_twilight_ambient = Color(0.16, 0.18, 0.32, 1)
-shader_parameter/simple_cloud_night_ambient = Color(0.012, 0.02, 0.044, 1)
-shader_parameter/rainbow_enabled = true
-shader_parameter/rainbow_strength = 0.02990625064820051
-shader_parameter/rainbow_cloud_transmission = 0.0
-shader_parameter/rainbow_exposure = 1.0
-shader_parameter/rainbow_primary_angle_degrees = 42.0
-shader_parameter/rainbow_primary_width_degrees = 2.0
-shader_parameter/rainbow_secondary_strength = 0.28
-shader_parameter/rainbow_secondary_angle_degrees = 51.0
-shader_parameter/rainbow_secondary_width_degrees = 2.5
-shader_parameter/stylized_weather_enabled = false
-shader_parameter/stylized_day_zenith = Vector3(0, 0, 0)
-shader_parameter/stylized_day_horizon = Vector3(0, 0, 0)
-shader_parameter/stylized_night_zenith = Vector3(0, 0, 0)
-shader_parameter/stylized_night_horizon = Vector3(0, 0, 0)
-shader_parameter/stylized_twilight = Vector3(0, 0, 0)
-shader_parameter/stylized_cloud_shade = Vector3(0, 0, 0)
-shader_parameter/stylized_cloud_light = Vector3(0, 0, 0)
-shader_parameter/stylized_aurora_strength = 0.0
-shader_parameter/stylized_aurora_azimuth = 0.0
-shader_parameter/stylized_aurora_scroll = 0.0
-shader_parameter/dynamic_2d_cloud_map = ExtResource("11_35ntd")
-shader_parameter/dynamic_2d_base_km = 1.25
-shader_parameter/dynamic_2d_scale = 1.25
-shader_parameter/dynamic_2d_pattern_phase = Vector2(0.12, 0.756)
-shader_parameter/dynamic_2d_opacity = 1.0
-shader_parameter/dynamic_2d_upper_separation_km = 1.6
-shader_parameter/dynamic_2d_upper_opacity = 0.24
-shader_parameter/static_cloud_dome_map = ExtResource("14_882tv")
-shader_parameter/static_cloud_yaw_degrees = 0.0
-shader_parameter/static_cloud_opacity = 1.0
-shader_parameter/clear_wisp_amount = 0.0
-
-[sub_resource type="Sky" id="Sky_sf41h"]
-resource_local_to_scene = true
-sky_material = SubResource("ShaderMaterial_cwva6")
-process_mode = 2
-radiance_size = 1
-
-[sub_resource type="Environment" id="Environment_rqaut"]
-resource_local_to_scene = true
-background_mode = 2
-sky = SubResource("Sky_sf41h")
-tonemap_mode = 3
-ssr_enabled = true
-ssao_enabled = true
-ssil_enabled = true
-sdfgi_enabled = true
-glow_enabled = true
-glow_intensity = 0.23
-fog_enabled = true
-fog_light_color = Color(0.38337955, 0.43254364, 0.50628966, 1)
-fog_density = 0.0098
-fog_aerial_perspective = 0.28
-fog_sky_affect = 0.65680534
-volumetric_fog_enabled = true
-volumetric_fog_density = 0.00035
-volumetric_fog_gi_inject = 0.0
-volumetric_fog_length = 1400.0
-volumetric_fog_ambient_inject = 0.7
-volumetric_fog_sky_affect = 0.15
-volumetric_fog_temporal_reprojection_amount = 0.72
-
-[sub_resource type="BoxMesh" id="BoxMesh_ground"]
-material = ExtResource("1_grid")
-size = Vector3(1000, 1, 1000)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
-size = Vector3(1000, 1, 1000)
-
 [sub_resource type="BoxMesh" id="BoxMesh_step_01"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(3, 2, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_01"]
 size = Vector3(3, 2, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_02"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 2.5, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_02"]
 size = Vector3(2.5, 2.5, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_03"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 3, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_03"]
 size = Vector3(2.5, 3, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_04"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 3.5, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_04"]
 size = Vector3(2.5, 3.5, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_05"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
+size = Vector3(2.5, 4, 2.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_5gmqu"]
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 4, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_05"]
 size = Vector3(2.5, 4, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_06"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 4.5, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_06"]
 size = Vector3(2.5, 4.5, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_07"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(2.5, 5, 2.5)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_07"]
 size = Vector3(2.5, 5, 2.5)
 
 [sub_resource type="BoxMesh" id="BoxMesh_step_08"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(3, 5.5, 3)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_step_08"]
 size = Vector3(3, 5.5, 3)
 
 [sub_resource type="BoxMesh" id="BoxMesh_finish"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 size = Vector3(5, 6, 4)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_finish"]
 size = Vector3(5, 6, 4)
 
-[sub_resource type="BoxMesh" id="BoxMesh_blood_backstop"]
-material = ExtResource("6_wall_grid")
-size = Vector3(0.24, 2.3, 3.2)
-
-[sub_resource type="BoxShape3D" id="BoxShape3D_blood_backstop"]
-size = Vector3(0.24, 2.3, 3.2)
-
 [sub_resource type="CylinderMesh" id="CylinderMesh_hwsr1"]
-material = ExtResource("3_parkour_grid")
+material = ExtResource("16_1soop")
 top_radius = 0.4
 bottom_radius = 0.4
 height = 1.2
@@ -274,157 +130,204 @@ radial_segments = 12
 [sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_dlivn"]
 data = PackedVector3Array(0, 0.59999996, 0.39999998, 0.19999999, 0.59999996, 0.3464, 0, 0.35999998, 0.39999998, 0.19999999, 0.59999996, 0.3464, 0.19999999, 0.35999998, 0.3464, 0, 0.35999998, 0.39999998, 0.19999999, 0.59999996, 0.3464, 0.3464, 0.59999996, 0.19999999, 0.19999999, 0.35999998, 0.3464, 0.3464, 0.59999996, 0.19999999, 0.3464, 0.35999998, 0.19999999, 0.19999999, 0.35999998, 0.3464, 0.3464, 0.59999996, 0.19999999, 0.39999998, 0.59999996, 0, 0.3464, 0.35999998, 0.19999999, 0.39999998, 0.59999996, 0, 0.39999998, 0.35999998, 0, 0.3464, 0.35999998, 0.19999999, 0.39999998, 0.59999996, 0, 0.3464, 0.59999996, -0.19999999, 0.39999998, 0.35999998, 0, 0.3464, 0.59999996, -0.19999999, 0.3464, 0.35999998, -0.19999999, 0.39999998, 0.35999998, 0, 0.3464, 0.59999996, -0.19999999, 0.19999999, 0.59999996, -0.3464, 0.3464, 0.35999998, -0.19999999, 0.19999999, 0.59999996, -0.3464, 0.19999999, 0.35999998, -0.3464, 0.3464, 0.35999998, -0.19999999, 0.19999999, 0.59999996, -0.3464, 0, 0.59999996, -0.39999998, 0.19999999, 0.35999998, -0.3464, 0, 0.59999996, -0.39999998, 0, 0.35999998, -0.39999998, 0.19999999, 0.35999998, -0.3464, 0, 0.59999996, -0.39999998, -0.19999999, 0.59999996, -0.3464, 0, 0.35999998, -0.39999998, -0.19999999, 0.59999996, -0.3464, -0.19999999, 0.35999998, -0.3464, 0, 0.35999998, -0.39999998, -0.19999999, 0.59999996, -0.3464, -0.3464, 0.59999996, -0.19999999, -0.19999999, 0.35999998, -0.3464, -0.3464, 0.59999996, -0.19999999, -0.3464, 0.35999998, -0.19999999, -0.19999999, 0.35999998, -0.3464, -0.3464, 0.59999996, -0.19999999, -0.39999998, 0.59999996, 0, -0.3464, 0.35999998, -0.19999999, -0.39999998, 0.59999996, 0, -0.39999998, 0.35999998, 0, -0.3464, 0.35999998, -0.19999999, -0.39999998, 0.59999996, 0, -0.3464, 0.59999996, 0.19999999, -0.39999998, 0.35999998, 0, -0.3464, 0.59999996, 0.19999999, -0.3464, 0.35999998, 0.19999999, -0.39999998, 0.35999998, 0, -0.3464, 0.59999996, 0.19999999, -0.19999999, 0.59999996, 0.3464, -0.3464, 0.35999998, 0.19999999, -0.19999999, 0.59999996, 0.3464, -0.19999999, 0.35999998, 0.3464, -0.3464, 0.35999998, 0.19999999, -0.19999999, 0.59999996, 0.3464, 0, 0.59999996, 0.39999998, -0.19999999, 0.35999998, 0.3464, 0, 0.59999996, 0.39999998, 0, 0.35999998, 0.39999998, -0.19999999, 0.35999998, 0.3464, 0, 0.35999998, 0.39999998, 0.19999999, 0.35999998, 0.3464, 0, 0.12, 0.39999998, 0.19999999, 0.35999998, 0.3464, 0.19999999, 0.12, 0.3464, 0, 0.12, 0.39999998, 0.19999999, 0.35999998, 0.3464, 0.3464, 0.35999998, 0.19999999, 0.19999999, 0.12, 0.3464, 0.3464, 0.35999998, 0.19999999, 0.3464, 0.12, 0.19999999, 0.19999999, 0.12, 0.3464, 0.3464, 0.35999998, 0.19999999, 0.39999998, 0.35999998, 0, 0.3464, 0.12, 0.19999999, 0.39999998, 0.35999998, 0, 0.39999998, 0.12, 0, 0.3464, 0.12, 0.19999999, 0.39999998, 0.35999998, 0, 0.3464, 0.35999998, -0.19999999, 0.39999998, 0.12, 0, 0.3464, 0.35999998, -0.19999999, 0.3464, 0.12, -0.19999999, 0.39999998, 0.12, 0, 0.3464, 0.35999998, -0.19999999, 0.19999999, 0.35999998, -0.3464, 0.3464, 0.12, -0.19999999, 0.19999999, 0.35999998, -0.3464, 0.19999999, 0.12, -0.3464, 0.3464, 0.12, -0.19999999, 0.19999999, 0.35999998, -0.3464, 0, 0.35999998, -0.39999998, 0.19999999, 0.12, -0.3464, 0, 0.35999998, -0.39999998, 0, 0.12, -0.39999998, 0.19999999, 0.12, -0.3464, 0, 0.35999998, -0.39999998, -0.19999999, 0.35999998, -0.3464, 0, 0.12, -0.39999998, -0.19999999, 0.35999998, -0.3464, -0.19999999, 0.12, -0.3464, 0, 0.12, -0.39999998, -0.19999999, 0.35999998, -0.3464, -0.3464, 0.35999998, -0.19999999, -0.19999999, 0.12, -0.3464, -0.3464, 0.35999998, -0.19999999, -0.3464, 0.12, -0.19999999, -0.19999999, 0.12, -0.3464, -0.3464, 0.35999998, -0.19999999, -0.39999998, 0.35999998, 0, -0.3464, 0.12, -0.19999999, -0.39999998, 0.35999998, 0, -0.39999998, 0.12, 0, -0.3464, 0.12, -0.19999999, -0.39999998, 0.35999998, 0, -0.3464, 0.35999998, 0.19999999, -0.39999998, 0.12, 0, -0.3464, 0.35999998, 0.19999999, -0.3464, 0.12, 0.19999999, -0.39999998, 0.12, 0, -0.3464, 0.35999998, 0.19999999, -0.19999999, 0.35999998, 0.3464, -0.3464, 0.12, 0.19999999, -0.19999999, 0.35999998, 0.3464, -0.19999999, 0.12, 0.3464, -0.3464, 0.12, 0.19999999, -0.19999999, 0.35999998, 0.3464, 0, 0.35999998, 0.39999998, -0.19999999, 0.12, 0.3464, 0, 0.35999998, 0.39999998, 0, 0.12, 0.39999998, -0.19999999, 0.12, 0.3464, 0, 0.12, 0.39999998, 0.19999999, 0.12, 0.3464, 0, -0.12, 0.39999998, 0.19999999, 0.12, 0.3464, 0.19999999, -0.12, 0.3464, 0, -0.12, 0.39999998, 0.19999999, 0.12, 0.3464, 0.3464, 0.12, 0.19999999, 0.19999999, -0.12, 0.3464, 0.3464, 0.12, 0.19999999, 0.3464, -0.12, 0.19999999, 0.19999999, -0.12, 0.3464, 0.3464, 0.12, 0.19999999, 0.39999998, 0.12, 0, 0.3464, -0.12, 0.19999999, 0.39999998, 0.12, 0, 0.39999998, -0.12, 0, 0.3464, -0.12, 0.19999999, 0.39999998, 0.12, 0, 0.3464, 0.12, -0.19999999, 0.39999998, -0.12, 0, 0.3464, 0.12, -0.19999999, 0.3464, -0.12, -0.19999999, 0.39999998, -0.12, 0, 0.3464, 0.12, -0.19999999, 0.19999999, 0.12, -0.3464, 0.3464, -0.12, -0.19999999, 0.19999999, 0.12, -0.3464, 0.19999999, -0.12, -0.3464, 0.3464, -0.12, -0.19999999, 0.19999999, 0.12, -0.3464, 0, 0.12, -0.39999998, 0.19999999, -0.12, -0.3464, 0, 0.12, -0.39999998, 0, -0.12, -0.39999998, 0.19999999, -0.12, -0.3464, 0, 0.12, -0.39999998, -0.19999999, 0.12, -0.3464, 0, -0.12, -0.39999998, -0.19999999, 0.12, -0.3464, -0.19999999, -0.12, -0.3464, 0, -0.12, -0.39999998, -0.19999999, 0.12, -0.3464, -0.3464, 0.12, -0.19999999, -0.19999999, -0.12, -0.3464, -0.3464, 0.12, -0.19999999, -0.3464, -0.12, -0.19999999, -0.19999999, -0.12, -0.3464, -0.3464, 0.12, -0.19999999, -0.39999998, 0.12, 0, -0.3464, -0.12, -0.19999999, -0.39999998, 0.12, 0, -0.39999998, -0.12, 0, -0.3464, -0.12, -0.19999999, -0.39999998, 0.12, 0, -0.3464, 0.12, 0.19999999, -0.39999998, -0.12, 0, -0.3464, 0.12, 0.19999999, -0.3464, -0.12, 0.19999999, -0.39999998, -0.12, 0, -0.3464, 0.12, 0.19999999, -0.19999999, 0.12, 0.3464, -0.3464, -0.12, 0.19999999, -0.19999999, 0.12, 0.3464, -0.19999999, -0.12, 0.3464, -0.3464, -0.12, 0.19999999, -0.19999999, 0.12, 0.3464, 0, 0.12, 0.39999998, -0.19999999, -0.12, 0.3464, 0, 0.12, 0.39999998, 0, -0.12, 0.39999998, -0.19999999, -0.12, 0.3464, 0, -0.12, 0.39999998, 0.19999999, -0.12, 0.3464, 0, -0.35999998, 0.39999998, 0.19999999, -0.12, 0.3464, 0.19999999, -0.35999998, 0.3464, 0, -0.35999998, 0.39999998, 0.19999999, -0.12, 0.3464, 0.3464, -0.12, 0.19999999, 0.19999999, -0.35999998, 0.3464, 0.3464, -0.12, 0.19999999, 0.3464, -0.35999998, 0.19999999, 0.19999999, -0.35999998, 0.3464, 0.3464, -0.12, 0.19999999, 0.39999998, -0.12, 0, 0.3464, -0.35999998, 0.19999999, 0.39999998, -0.12, 0, 0.39999998, -0.35999998, 0, 0.3464, -0.35999998, 0.19999999, 0.39999998, -0.12, 0, 0.3464, -0.12, -0.19999999, 0.39999998, -0.35999998, 0, 0.3464, -0.12, -0.19999999, 0.3464, -0.35999998, -0.19999999, 0.39999998, -0.35999998, 0, 0.3464, -0.12, -0.19999999, 0.19999999, -0.12, -0.3464, 0.3464, -0.35999998, -0.19999999, 0.19999999, -0.12, -0.3464, 0.19999999, -0.35999998, -0.3464, 0.3464, -0.35999998, -0.19999999, 0.19999999, -0.12, -0.3464, 0, -0.12, -0.39999998, 0.19999999, -0.35999998, -0.3464, 0, -0.12, -0.39999998, 0, -0.35999998, -0.39999998, 0.19999999, -0.35999998, -0.3464, 0, -0.12, -0.39999998, -0.19999999, -0.12, -0.3464, 0, -0.35999998, -0.39999998, -0.19999999, -0.12, -0.3464, -0.19999999, -0.35999998, -0.3464, 0, -0.35999998, -0.39999998, -0.19999999, -0.12, -0.3464, -0.3464, -0.12, -0.19999999, -0.19999999, -0.35999998, -0.3464, -0.3464, -0.12, -0.19999999, -0.3464, -0.35999998, -0.19999999, -0.19999999, -0.35999998, -0.3464, -0.3464, -0.12, -0.19999999, -0.39999998, -0.12, 0, -0.3464, -0.35999998, -0.19999999, -0.39999998, -0.12, 0, -0.39999998, -0.35999998, 0, -0.3464, -0.35999998, -0.19999999, -0.39999998, -0.12, 0, -0.3464, -0.12, 0.19999999, -0.39999998, -0.35999998, 0, -0.3464, -0.12, 0.19999999, -0.3464, -0.35999998, 0.19999999, -0.39999998, -0.35999998, 0, -0.3464, -0.12, 0.19999999, -0.19999999, -0.12, 0.3464, -0.3464, -0.35999998, 0.19999999, -0.19999999, -0.12, 0.3464, -0.19999999, -0.35999998, 0.3464, -0.3464, -0.35999998, 0.19999999, -0.19999999, -0.12, 0.3464, 0, -0.12, 0.39999998, -0.19999999, -0.35999998, 0.3464, 0, -0.12, 0.39999998, 0, -0.35999998, 0.39999998, -0.19999999, -0.35999998, 0.3464, 0, -0.35999998, 0.39999998, 0.19999999, -0.35999998, 0.3464, 0, -0.59999996, 0.39999998, 0.19999999, -0.35999998, 0.3464, 0.19999999, -0.59999996, 0.3464, 0, -0.59999996, 0.39999998, 0.19999999, -0.35999998, 0.3464, 0.3464, -0.35999998, 0.19999999, 0.19999999, -0.59999996, 0.3464, 0.3464, -0.35999998, 0.19999999, 0.3464, -0.59999996, 0.19999999, 0.19999999, -0.59999996, 0.3464, 0.3464, -0.35999998, 0.19999999, 0.39999998, -0.35999998, 0, 0.3464, -0.59999996, 0.19999999, 0.39999998, -0.35999998, 0, 0.39999998, -0.59999996, 0, 0.3464, -0.59999996, 0.19999999, 0.39999998, -0.35999998, 0, 0.3464, -0.35999998, -0.19999999, 0.39999998, -0.59999996, 0, 0.3464, -0.35999998, -0.19999999, 0.3464, -0.59999996, -0.19999999, 0.39999998, -0.59999996, 0, 0.3464, -0.35999998, -0.19999999, 0.19999999, -0.35999998, -0.3464, 0.3464, -0.59999996, -0.19999999, 0.19999999, -0.35999998, -0.3464, 0.19999999, -0.59999996, -0.3464, 0.3464, -0.59999996, -0.19999999, 0.19999999, -0.35999998, -0.3464, 0, -0.35999998, -0.39999998, 0.19999999, -0.59999996, -0.3464, 0, -0.35999998, -0.39999998, 0, -0.59999996, -0.39999998, 0.19999999, -0.59999996, -0.3464, 0, -0.35999998, -0.39999998, -0.19999999, -0.35999998, -0.3464, 0, -0.59999996, -0.39999998, -0.19999999, -0.35999998, -0.3464, -0.19999999, -0.59999996, -0.3464, 0, -0.59999996, -0.39999998, -0.19999999, -0.35999998, -0.3464, -0.3464, -0.35999998, -0.19999999, -0.19999999, -0.59999996, -0.3464, -0.3464, -0.35999998, -0.19999999, -0.3464, -0.59999996, -0.19999999, -0.19999999, -0.59999996, -0.3464, -0.3464, -0.35999998, -0.19999999, -0.39999998, -0.35999998, 0, -0.3464, -0.59999996, -0.19999999, -0.39999998, -0.35999998, 0, -0.39999998, -0.59999996, 0, -0.3464, -0.59999996, -0.19999999, -0.39999998, -0.35999998, 0, -0.3464, -0.35999998, 0.19999999, -0.39999998, -0.59999996, 0, -0.3464, -0.35999998, 0.19999999, -0.3464, -0.59999996, 0.19999999, -0.39999998, -0.59999996, 0, -0.3464, -0.35999998, 0.19999999, -0.19999999, -0.35999998, 0.3464, -0.3464, -0.59999996, 0.19999999, -0.19999999, -0.35999998, 0.3464, -0.19999999, -0.59999996, 0.3464, -0.3464, -0.59999996, 0.19999999, -0.19999999, -0.35999998, 0.3464, 0, -0.35999998, 0.39999998, -0.19999999, -0.59999996, 0.3464, 0, -0.35999998, 0.39999998, 0, -0.59999996, 0.39999998, -0.19999999, -0.59999996, 0.3464, 0, 0.59999996, 0, 0.19999999, 0.59999996, 0.3464, 0, 0.59999996, 0.39999998, 0, 0.59999996, 0, 0.3464, 0.59999996, 0.19999999, 0.19999999, 0.59999996, 0.3464, 0, 0.59999996, 0, 0.39999998, 0.59999996, 0, 0.3464, 0.59999996, 0.19999999, 0, 0.59999996, 0, 0.3464, 0.59999996, -0.19999999, 0.39999998, 0.59999996, 0, 0, 0.59999996, 0, 0.19999999, 0.59999996, -0.3464, 0.3464, 0.59999996, -0.19999999, 0, 0.59999996, 0, 0, 0.59999996, -0.39999998, 0.19999999, 0.59999996, -0.3464, 0, 0.59999996, 0, -0.19999999, 0.59999996, -0.3464, 0, 0.59999996, -0.39999998, 0, 0.59999996, 0, -0.3464, 0.59999996, -0.19999999, -0.19999999, 0.59999996, -0.3464, 0, 0.59999996, 0, -0.39999998, 0.59999996, 0, -0.3464, 0.59999996, -0.19999999, 0, 0.59999996, 0, -0.3464, 0.59999996, 0.19999999, -0.39999998, 0.59999996, 0, 0, 0.59999996, 0, -0.19999999, 0.59999996, 0.3464, -0.3464, 0.59999996, 0.19999999, 0, 0.59999996, 0, 0, 0.59999996, 0.39999998, -0.19999999, 0.59999996, 0.3464, 0, -0.59999996, 0, 0, -0.59999996, 0.39999998, 0.19999999, -0.59999996, 0.3464, 0, -0.59999996, 0, 0.19999999, -0.59999996, 0.3464, 0.3464, -0.59999996, 0.19999999, 0, -0.59999996, 0, 0.3464, -0.59999996, 0.19999999, 0.39999998, -0.59999996, 0, 0, -0.59999996, 0, 0.39999998, -0.59999996, 0, 0.3464, -0.59999996, -0.19999999, 0, -0.59999996, 0, 0.3464, -0.59999996, -0.19999999, 0.19999999, -0.59999996, -0.3464, 0, -0.59999996, 0, 0.19999999, -0.59999996, -0.3464, 0, -0.59999996, -0.39999998, 0, -0.59999996, 0, 0, -0.59999996, -0.39999998, -0.19999999, -0.59999996, -0.3464, 0, -0.59999996, 0, -0.19999999, -0.59999996, -0.3464, -0.3464, -0.59999996, -0.19999999, 0, -0.59999996, 0, -0.3464, -0.59999996, -0.19999999, -0.39999998, -0.59999996, 0, 0, -0.59999996, 0, -0.39999998, -0.59999996, 0, -0.3464, -0.59999996, 0.19999999, 0, -0.59999996, 0, -0.3464, -0.59999996, 0.19999999, -0.19999999, -0.59999996, 0.3464, 0, -0.59999996, 0, -0.19999999, -0.59999996, 0.3464, 0, -0.59999996, 0.39999998)
 
-[node name="Playground" type="Node3D" unique_id=1151024986]
+[sub_resource type="MotionRule" id="MotionRule_stairs"]
+grounded = true
+acceleration = 1000.0
+deceleration = 1000.0
+ground_friction = 100.0
+air_control = 0.0
+jump_speed = 0.0
+max_step_height = 0.35
+
+[node name="Playground" type="Node3D" unique_id=1151024986 groups=["playground_navigation_source"]]
 script = ExtResource("13_playground")
 
 [node name="DynamicSky" parent="." unique_id=516336137 instance=ExtResource("2_0obgs")]
-start_weather = ExtResource("3_1soop")
-stylized_weather_library = null
+time_of_day = 17.74
+additional_planets = Array[ExtResource("3_b3j4y")]([SubResource("Resource_kgokd")])
+start_weather = ExtResource("3_2li26")
+start_weather_overrides = SubResource("Resource_wlfxu")
 cloud_mode = 3
 volumetric_quality = 1
 rainbow_settings = SubResource("Resource_kfa7q")
 snow_settings = null
-precipitation_surface_collision = false
 snow_contact_enabled = false
 airborne_settings = null
 wind_fog_settings = null
 screen_settings = null
 wind_shake_settings = null
-wind_debris_settings = null
 weather_audio_settings = null
 lightning_settings = null
 
-[node name="WorldEnvironment" parent="DynamicSky" index="0" unique_id=1677835470]
-environment = SubResource("Environment_rqaut")
+[node name="Sun" parent="DynamicSky" index="1" unique_id=1146701177]
+transform = Transform3D(0.039072655, 0.055672318, -0.9976843, 0, 0.99844676, 0.055714864, 0.99923635, -0.0021769276, 0.039011966, 0, 0, 0)
+light_color = Color(1, 0.5096431, 0.26995376, 1)
+light_energy = 0.0051887003
 
-[node name="Ground" type="StaticBody3D" parent="." unique_id=368391055]
+[node name="Moon" parent="DynamicSky" index="2" unique_id=1070462989]
+transform = Transform3D(-0.039072655, 0.055672318, 0.9976843, 0, 0.99844676, -0.055714864, -0.99923635, -0.0021769276, -0.039011966, 0, 0, 0)
+
+[node name="NavigationRegion3D" type="NavigationRegion3D" parent="." unique_id=1993011168]
+navigation_mesh = ExtResource("19_navigation")
+
+[node name="Ground" type="StaticBody3D" parent="NavigationRegion3D" unique_id=368391055]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Ground" unique_id=1677245101]
-mesh = SubResource("BoxMesh_ground")
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Ground" unique_id=1677245101]
+mesh = ExtResource("17_dunes")
+surface_material_override/0 = ExtResource("21_ground_material")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=467625816]
-shape = SubResource("BoxShape3D_ground")
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Ground" unique_id=467625816]
+shape = ExtResource("18_dune_collision")
 
-[node name="Parkour" type="Node3D" parent="." unique_id=284220014]
+[node name="Parkour" type="Node3D" parent="NavigationRegion3D" unique_id=284220014]
 
-[node name="Step01" type="StaticBody3D" parent="Parkour" unique_id=1630585601]
+[node name="Step01" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=1630585601]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 1, 8)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step01" unique_id=1709097992]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step01" unique_id=1709097992]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_01")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step01" unique_id=602721460]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step01" unique_id=602721460]
 shape = SubResource("BoxShape3D_step_01")
 
-[node name="Step02" type="StaticBody3D" parent="Parkour" unique_id=2113659750]
+[node name="Step02" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=2113659750]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 1.25, 5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step02" unique_id=1245574327]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step02" unique_id=1245574327]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_02")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step02" unique_id=612730442]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step02" unique_id=612730442]
 shape = SubResource("BoxShape3D_step_02")
 
-[node name="Step03" type="StaticBody3D" parent="Parkour" unique_id=1609600119]
+[node name="Step03" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=1609600119]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 1.5, 5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step03" unique_id=1756871638]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step03" unique_id=1756871638]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_03")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step03" unique_id=1134726234]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step03" unique_id=1134726234]
 shape = SubResource("BoxShape3D_step_03")
 
-[node name="Step04" type="StaticBody3D" parent="Parkour" unique_id=2122279107]
+[node name="Step04" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=2122279107]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 1.75, 8)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step04" unique_id=1429173604]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step04" unique_id=1429173604]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_04")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step04" unique_id=62674496]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step04" unique_id=62674496]
 shape = SubResource("BoxShape3D_step_04")
 
-[node name="Step05" type="StaticBody3D" parent="Parkour" unique_id=1446227940]
+[node name="Step05" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=1446227940]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2, 8)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step05" unique_id=104112156]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step05" unique_id=104112156]
 mesh = SubResource("BoxMesh_step_05")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step05" unique_id=1184103374]
+[node name="MeshInstance3D2" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step05" unique_id=653913170]
+transform = Transform3D(0.95442605, 2.9117622, 0, -0.2984475, 9.311728, 0, 0, 0, 1, 12.062662, 3.8161778, -90.58899)
+mesh = SubResource("BoxMesh_5gmqu")
+
+[node name="MeshInstance3D3" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step05" unique_id=720429490]
+transform = Transform3D(0.98756933, -1.4445914, 0.052754596, 0.15718383, 9.076214, -0.33145154, 0, 3.2744656, 0.9419962, 9.290197, 2.437435, -91.38418)
+mesh = SubResource("BoxMesh_5gmqu")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step05" unique_id=1184103374]
 shape = SubResource("BoxShape3D_step_05")
 
-[node name="Step06" type="StaticBody3D" parent="Parkour" unique_id=519438275]
+[node name="Step06" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=519438275]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.25, 5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step06" unique_id=1621917974]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step06" unique_id=1621917974]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_06")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step06" unique_id=904382429]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step06" unique_id=904382429]
 shape = SubResource("BoxShape3D_step_06")
 
-[node name="Step07" type="StaticBody3D" parent="Parkour" unique_id=1598271386]
+[node name="Step07" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=1598271386]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 2.5, 1.5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step07" unique_id=990674299]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step07" unique_id=990674299]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_07")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step07" unique_id=200056991]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step07" unique_id=200056991]
 shape = SubResource("BoxShape3D_step_07")
 
-[node name="Step08" type="StaticBody3D" parent="Parkour" unique_id=134390539]
+[node name="Step08" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=134390539]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.75, -1.5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Step08" unique_id=705143786]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Step08" unique_id=705143786]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_step_08")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Step08" unique_id=580920657]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Step08" unique_id=580920657]
 shape = SubResource("BoxShape3D_step_08")
 
-[node name="Finish" type="StaticBody3D" parent="Parkour" unique_id=39996831]
+[node name="Finish" type="StaticBody3D" parent="NavigationRegion3D/Parkour" unique_id=39996831]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 3, -1.5)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Parkour/Finish" unique_id=492092731]
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D/Parkour/Finish" unique_id=492092731]
+material_override = ExtResource("16_1soop")
 mesh = SubResource("BoxMesh_finish")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Parkour/Finish" unique_id=504238880]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/Parkour/Finish" unique_id=504238880]
 shape = SubResource("BoxShape3D_finish")
+
+[node name="LowStairs" parent="NavigationRegion3D" unique_id=745807070 instance=ExtResource("4_stairs")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 15)
+
+[node name="HighStairs" parent="NavigationRegion3D" unique_id=477711219 instance=ExtResource("5_high_stairs")]
+transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -18, 0, -5)
+
+[node name="HighStairs2" parent="NavigationRegion3D" unique_id=1955374037 instance=ExtResource("5_high_stairs")]
+transform = Transform3D(0.2378293, -0.22650726, -0.9445272, 0.055307545, 0.97400945, -0.21965112, 0.96973103, -5.8759646e-09, 0.24417554, -17.999996, 3.393032, -79.09541)
+
+[node name="CrouchTunnels" parent="NavigationRegion3D" unique_id=905863008 instance=ExtResource("7_crouch_tunnels")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 13)
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="NavigationRegion3D" unique_id=332998998]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9977708, 0.5895046, 10.632828)
+material_override = ExtResource("16_1soop")
+mesh = SubResource("CylinderMesh_hwsr1")
+
+[node name="StaticBody3D" type="StaticBody3D" parent="NavigationRegion3D/MeshInstance3D" unique_id=346560632]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="NavigationRegion3D/MeshInstance3D/StaticBody3D" unique_id=945341756]
+shape = SubResource("ConcavePolygonShape3D_dlivn")
+
+[node name="BloodComponent" type="Node3D" parent="NavigationRegion3D/MeshInstance3D" unique_id=1846823203]
+script = ExtResource("12_p5pig")
+metadata/_custom_type_script = "uid://c4akrcwbxpgtq"
+
+[node name="WeatherTestBuildings" parent="." unique_id=2009756965 instance=ExtResource("20_weather_test_buildings")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 17)
 
 [node name="Player" parent="." unique_id=1186664376 instance=ExtResource("2_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 17)
 max_slides = 6
 floor_snap_length = 0.2
 
-[node name="LowStairs" parent="." unique_id=745807070 instance=ExtResource("4_stairs")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13, 0, 15)
+[node name="BoneswornGuardian" parent="." unique_id=207016778 node_paths=PackedStringArray("target") instance=ExtResource("14_guardian")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.1, 0.05, 11.8)
+floor_constant_speed = false
+target = NodePath("../Player")
+ground_motion = SubResource("MotionRule_stairs")
 
-[node name="HighStairs" parent="." unique_id=477711219 instance=ExtResource("5_high_stairs")]
-transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -18, 0, -5)
+[node name="BoneswornGuardian2" parent="." unique_id=719782251 node_paths=PackedStringArray("target") instance=ExtResource("14_guardian")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 3.8530223, 0.05, 11.8)
+floor_constant_speed = false
+target = NodePath("../Player")
+ground_motion = SubResource("MotionRule_stairs")
 
-[node name="CrouchTunnels" parent="." unique_id=905863008 instance=ExtResource("7_crouch_tunnels")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 13)
-
-[node name="BloodTestTarget" parent="." unique_id=344074496 instance=ExtResource("10_blood_target")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0, 14.5)
-
-[node name="BloodTestBackstop" type="StaticBody3D" parent="." unique_id=1901051455]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.45, 1.15, 13.1)
-
-[node name="Mesh" type="MeshInstance3D" parent="BloodTestBackstop" unique_id=1630023611]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.1639919)
-mesh = SubResource("BoxMesh_blood_backstop")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="BloodTestBackstop" unique_id=738782656]
-shape = SubResource("BoxShape3D_blood_backstop")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=332998998]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9977708, 0.5895046, 10.632828)
-mesh = SubResource("CylinderMesh_hwsr1")
-
-[node name="StaticBody3D" type="StaticBody3D" parent="MeshInstance3D" unique_id=346560632]
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshInstance3D/StaticBody3D" unique_id=945341756]
-shape = SubResource("ConcavePolygonShape3D_dlivn")
-
-[node name="BloodComponent" type="Node3D" parent="MeshInstance3D" unique_id=1846823203]
-script = ExtResource("12_p5pig")
-metadata/_custom_type_script = "uid://c4akrcwbxpgtq"
+[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=155690336]
+transform = Transform3D(0.99326515, 0, 0.115863204, 0, 1, 0, -0.115863204, 0, 0.99326515, 0.35381335, 7.7679143, 8.241146)
+light_color = Color(0.8914522, 0.6727784, 0.4394795, 1)
+light_energy = 4.593
+shadow_enabled = true
+omni_range = 30.15353

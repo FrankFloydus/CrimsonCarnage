@@ -38,8 +38,6 @@ func _process(delta: float) -> void:
 	if (
 		camera == null or _sky == null or _sky.get_cloud_mode() != DynamicSky.CloudMode.VOLUMETRIC
 		or _sky.is_space_mode() or _sky._observer_underwater
-		or _sky.weather_style != DynamicSky.WeatherStyle.REALISTIC
-		or not _sky.accepts_weather_profile(_storm.weather)
 	):
 		_deactivate()
 		return

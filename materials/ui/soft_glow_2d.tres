@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" uid="uid://tclsri6mneme" path="res://shaders/ui/soft_glow_2d.gdshader" id="1_glow"]
+
+[resource]
+resource_local_to_scene = true
+shader = ExtResource("1_glow")
+shader_parameter/glow_color = Color(1, 1, 1, 1)
+shader_parameter/glow_intensity = 0.65
+shader_parameter/glow_radius = 16.0
+shader_parameter/glow_only = false

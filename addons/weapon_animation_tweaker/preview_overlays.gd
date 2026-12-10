@@ -9,8 +9,10 @@ const KEY_DOT_SHADER := """
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, fog_disabled;
 
+uniform float point_size = 5.0;
+
 void vertex() {
-	POINT_SIZE = 5.0;
+	POINT_SIZE = point_size;
 }
 
 void fragment() {
@@ -32,6 +34,40 @@ var _markers: Array[MeshInstance3D] = []
 var _paths: Array[MeshInstance3D] = []
 var _line_material: StandardMaterial3D
 var _dot_material: ShaderMaterial
+
+
+## Build a socket trail with screen-sized timing dots.
+static func make_socket_path(
+	points: PackedVector3Array, dot_points: PackedVector3Array, color: Color, dot_size := 5.0
+) -> ImmediateMesh:
+	var path := ImmediateMesh.new()
+	if points.size() > 1:
+		var line := StandardMaterial3D.new()
+		line.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		line.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		line.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		line.no_depth_test = true
+		line.disable_fog = true
+		line.albedo_color = color
+		line.render_priority = 126
+		path.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, line)
+		for point in points:
+			path.surface_add_vertex(point)
+		path.surface_end()
+
+	if not dot_points.is_empty():
+		var shader := Shader.new()
+		shader.code = KEY_DOT_SHADER
+		var dots := ShaderMaterial.new()
+		dots.shader = shader
+		dots.set_shader_parameter("point_size", dot_size)
+		dots.render_priority = 127
+		path.surface_begin(Mesh.PRIMITIVE_POINTS, dots)
+		for index in dot_points.size():
+			path.surface_set_color(color.lightened(0.55) if index == 0 else color)
+			path.surface_add_vertex(dot_points[index])
+		path.surface_end()
+	return path
 
 
 ## Bind to the private player and its draft with paths relative to the player's root.

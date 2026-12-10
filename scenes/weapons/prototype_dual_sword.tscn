@@ -9,19 +9,18 @@
 [sub_resource type="StandardMaterial3D" id="Material_Fittings"]
 resource_name = "Dark Forged Guard and Pommel"
 albedo_color = Color(0.31, 0.315, 0.32, 1)
-metallic = 0.85
-roughness = 0.38
+metallic = 1.0
+metallic_specular = 0.0
 
 [sub_resource type="StandardMaterial3D" id="Material_Bands"]
 resource_name = "Patinated Brass"
 albedo_color = Color(0.48, 0.29, 0.12, 1)
-metallic = 0.79
-roughness = 0.44
+metallic_specular = 0.0
 
 [sub_resource type="StandardMaterial3D" id="Material_Wrap"]
 resource_name = "Dark Brown Leather Wrap"
 albedo_color = Color(0.13, 0.061, 0.035, 1)
-roughness = 0.78
+metallic_specular = 0.0
 
 [node name="PrototypeDualSword" type="Node3D" unique_id=216141024]
 

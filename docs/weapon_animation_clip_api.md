@@ -40,7 +40,7 @@ A missing marker or curve info lookup returns an empty dictionary. An unknown cu
 
 Marker names are unique within the clip. They are authored separately from Godot's built-in Animation markers. Notify dictionaries contain `name`, `kind`, `time`, `track_name`, `track_index`, `entry_index`, and optional `color`. A state adds `end_time`. A state is active on `[time, end_time)`. Generic notifies use an empty `kind`, and a MeleeTrace state uses `&"MeleeTrace"`. Use the lane and entry indices to distinguish multiple notifies with the same name in a snapshot.
 
-Carnage's sword playback uses the built-in `HitStart` and `HitEnd` Animation markers for contact checks. `MeleeTrace` is available as authored metadata through the snapshot API. The API returns records for callers to handle.
+`MeleeTrace` is available as authored metadata through the snapshot API. The API returns records for callers to handle.
 
 ## Query events between samples
 
@@ -65,4 +65,4 @@ Use `get_loop_events_crossed(previous, current, loop_start = 0.0, loop_end = -1.
 
 `WeaponAnimationClip` remains available to scripts that preload the original reader. It exposes `CurveMode`, `MELEE_TRACE`, and `EventType`. Preserve existing resource scripts when a saved track or combo references them. The native reader accepts compatible metadata saved by the original GDScript editor.
 
-[Native class reference](../native/weapon_animation_tweaker/src/modules/weapon_animation/doc_classes/CrimsonWeaponAnimationClip.xml) · [Original GDScript reader](../addons/weapon_animation_tweaker/weapon_animation_clip.gd) · [Native authoring guide](../native/weapon_animation_tweaker/src/modules/weapon_animation/editor/README.md)
+[Native class reference](../native/weapon_animation_tweaker/src/modules/weapon_animation/doc_classes/CrimsonWeaponAnimationClip.xml) · [GDScript reader](../addons/weapon_animation_tweaker/weapon_animation_clip.gd)

@@ -1,19 +1,22 @@
 [gd_resource type="ShaderMaterial" format=3 uid="uid://cdxx6eqioi03l"]
 
-[ext_resource type="Shader" uid="uid://foyi74qybvme" path="res://shaders/effects/post_processing.gdshader" id="1_shader"]
+[ext_resource type="Shader" uid="uid://rsucui0lmbph" path="res://materials/shader_retro.gdshader" id="1_s42hc"]
 
 [resource]
 resource_name = "Post Processing"
-shader = ExtResource("1_shader")
-shader_parameter/painterly_strength = 0.0
-shader_parameter/brush_radius = 2.5
-shader_parameter/brush_stroke_strength = 0.70999998413008
-shader_parameter/edge_sharpness = 0.73999998345952
-shader_parameter/paper_grain_strength = 0.11999999731776
-shader_parameter/vignette_strength = 0.71999998390656
-shader_parameter/vignette_start = 0.75999998301248
-shader_parameter/vignette_feather = 0.62999998591824
-shader_parameter/posterization_strength = 0.0
-shader_parameter/posterization_levels = 16
-shader_parameter/dither_strength = 0.0
-shader_parameter/dither_pixel_size = 1
+shader = ExtResource("1_s42hc")
+shader_parameter/pixel_size = 350.0000165775
+shader_parameter/color_depth = 6
+shader_parameter/use_custom_palette = false
+shader_parameter/palette_size = 256
+shader_parameter/palette_columns = 16
+shader_parameter/use_single_row = false
+shader_parameter/palette_row = 0
+shader_parameter/merge_threshold = 0.0
+shader_parameter/hue_shift_range = 0.0
+shader_parameter/contrast_threshold = 0.0
+shader_parameter/dither_strength = 0.01
+shader_parameter/jitter_intensity = 0.0
+shader_parameter/vignette_intensity = 0.3970000188575
+shader_parameter/vignette_opacity = 0.917
+shader_parameter/aberration_strength = 0.10000000475
