@@ -2,9 +2,16 @@
 
 These instructions apply throughout this Godot project. Follow the user's current instructions and keep all work within the requested scope.
 
-Crimson Carnage is checked out at `C:\Users\Drako\Desktop\_CRIMSON_CARNAGE_DEV\CrimsonCarnage`. It uses a custom Godot 4.8 beta editor built from the sibling Godot checkout and bundles native extensions for Crimson Framework and animation resources. The Playground exercises first-person movement, the sword and Spellcaster resource loop, fall damage, and presentation effects. Use the [README](README.md) for controls and the [architecture](docs/architecture.md) for scene wiring and responsibilities. Resolve the intended `project.godot` before editing when more than one checkout is available.
+Dread Origin is checked out at `C:\Users\Drako\Desktop\Dread Origin Dev\DreadOrigin`. It uses a custom Godot 4.8 beta editor built from the sibling Godot checkout. The engine includes Terrain, Foliage, Caves, Rivers, Dynamic Sky, and the post-processing preview. Scenes, materials, and presets are authored in the project. Desert Dunes is the main scene. The Playground provides a second environment for checking weather around shelters. Use the [README](README.md) for controls and [architecture](docs/architecture.md) for scene wiring and responsibilities. Resolve the intended `project.godot` before editing when more than one checkout is available.
 
-The project can modify and rebuild the engine in `C:\Users\Drako\Desktop\_CRIMSON_CARNAGE_DEV\godot`. Make needed engine changes in that checkout. After verification, always install the rebuilt editor as `C:\Users\Drako\Desktop\_CRIMSON_CARNAGE_DEV\Godot_RPG.exe`, replacing the existing launch executable. Verify this root executable as well as the build output. A successful build left only in `godot\bin` does not complete engine delivery. The Dynamic Sky parity goal includes authorization for the engine changes it needs. [Engine conventions](docs/godot_conventions.md#engine-references)
+The project can modify and rebuild the engine in `C:\Users\Drako\Desktop\Dread Origin Dev\godot`. Make needed engine changes in that checkout. After verification, always install the rebuilt editor as `C:\Users\Drako\Desktop\Dread Origin Dev\Godot_RPG.exe`, replacing the existing launch executable. Verify this root executable as well as the build output. A successful build left only in `godot\bin` does not complete engine delivery. The Dynamic Sky parity goal includes authorization for the engine changes it needs. [Engine conventions](docs/godot_conventions.md#engine-references)
+
+## Creation Kit and world authoring
+
+- The tracked [Creation Kit](CreationKit/README.md) is a standalone Windows C++/Qt app under `CreationKit/`. Follow its [scoped instructions](CreationKit/AGENTS.md). `CreationKit/.gdignore` keeps authoring sources and output outside the Godot editor and game asset inventory. Keep `CreationKit/build/` and `CreationKit/bin/` local.
+- The Kit edits native data records, opens authored terrain cells in **3D Render Window**, and authors climate polygons in **World → Regions**. Other 2D and 3D previews belong inside their forms. The native Godot **Terrain** and **Foliage** tabs currently own creation, sculpt, paint and instance placement. The **Caves** tab and Terrain river tools own their geometry. For terrain layers, read [Landscape](docs/landscape.md) and the [terrain audit](CreationKit/docs/terrain-authoring-audit.md).
+- Treat a continuous worldspace as the authoring surface. Streaming cells partition its data. A zone can cover several cells, and a stroke or range can cross a cell border. Keep source heightfields, edit layers, weights and foliage distinct from generated cell, ground-material and LOD resources. Follow the [terrain migration handoff](docs/terrain-creation-kit-handoff.md) when the user directs that port.
+- Use the game repository for Kit source and authoring docs. Build and verify native features against the separate engine checkout and the exact installed `Godot_RPG.exe`. Check the status of both repositories before staging. Limit each commit to the requested changes and their dependencies.
 
 ## Scope and collaboration
 
@@ -23,7 +30,7 @@ The project can modify and rebuild the engine in `C:\Users\Drako\Desktop\_CRIMSO
 - **Use a data-driven approach for all data-related concerns.** Keep authored content, configuration, and tuning values in editable data rather than embedding them in behavior code. Choose the simplest suitable Godot resource or data format.
 - **Deliver physical, editable Godot assets.** Requested scenes, UI, and resources must exist as saved project files that the user can inspect, change, delete, and improve in the editor. Do not replace them with code that constructs everything at startup.
 - Runtime construction is appropriate for genuinely algorithmic, randomized, or runtime-only needs. Instantiating an existing saved scene at runtime is also appropriate.
-- Keep the folder structure orderly and easy to navigate. Use clear names, keep related files together, and create folders as actual work requires them.
+- Use the [Dread Origin naming conventions](docs/naming_conventions.md) for all new project assets, scenes, scripts, and authored data. Keep related assets together and preserve existing resource identities when moving files.
 - For computationally heavy logic, propose moving the relevant work into a C++ plugin and exposing only what GDScript needs. **Always ask the user before implementing that native code or integration.**
 
 ## Godot coding requirements
@@ -31,6 +38,7 @@ The project can modify and rebuild the engine in `C:\Users\Drako\Desktop\_CRIMSO
 - Follow the official [GDScript style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html) for naming, formatting, and code organization.
 - **Every Inspector-exposed exported property must have a meaningful `##` documentation comment** so the editor can display its hover tooltip. This applies to `@export` and specialized export annotations.
 - Use `#` for ordinary GDScript comments and `##` for documentation. Never use Python-style triple-quoted strings for documentation or comments.
+- In native editor labels, tooltips, and property hints, use ASCII punctuation or decode intentional Unicode with `String::utf8()` or a UTF-32 literal. Godot interprets narrow `const char *` strings as Latin-1 even when the compiler reads the source as UTF-8. Audit changed labels for misdecoded punctuation and units.
 - Apply the detailed [Godot conventions](docs/godot_conventions.md) when writing scripts, scenes, resources, or organizing project files. That document also records the local Godot source reference.
 
 ## Verification and handoff
@@ -38,13 +46,15 @@ The project can modify and rebuild the engine in `C:\Users\Drako\Desktop\_CRIMSO
 - Use judgment when testing. Keep automated tests focused on meaningful gameplay behavior and math-heavy logic. Avoid low-value tests that slow development without useful confidence.
 - **Behavior tests own their tuning.** Set editable movement values on in-memory fixtures. Separate saved-asset checks from behavior checks. Verify saved assets have valid references, wiring, and supported ranges. Keep fixture edits in the test process and exercise the same runtime entry points used by the game.
 - **Never write tests that require UI elements to have a particular color or font size.** Use visual inspection when presentation needs checking.
-- Match verification to the change. For documentation, check the claims and links against the project. For movement changes, verify the saved Playground scene and the affected input and physics behavior.
+- Match verification to the change. For documentation, check the claims and links against the project. For movement changes, verify the saved Desert Dunes and Playground scenes and the affected input and physics behavior.
+- When a fix names another game or source implementation as its reference, identify the mechanism that produces the requested behavior, implement it in the affected project path, and compare the result against the reference under matching conditions. Report the concrete mechanism, the observed result, and any behavior still unverified.
 - At completion, give a brief summary of what changed and what was checked. If the change can be tested manually, provide brief steps and the expected result. State clearly when a relevant check could not be performed.
 
 ## Documentation and instruction scope
 
 - [Architecture](docs/architecture.md) is the master reference for the project's code architecture. Consult it when creating or changing systems, responsibilities, dependencies, data ownership, or the project structure.
-- Read the [Player instructions](scripts/player/AGENTS.md) before changing the controller, movement physics, stance, or camera.
+- Read [First-person exploration](docs/architecture.md#first-person-exploration) before changing the explorer controller or camera.
+- Read the [Vegetation instructions](vegetation/AGENTS.md) before authoring plant meshes, alpha-cutout materials, or vegetation shadow geometry.
 - Keep this root file focused on project-wide rules. As substantial systems are introduced, place a scoped `AGENTS.md` in the relevant directory when it needs specific instructions, and link it from the relevant documentation.
 - Put detailed system explanations in focused Markdown files and reference them from the architecture document or the nearest `AGENTS.md`. Read supporting documents when they apply to the task; do not require every document for every small edit.
 - Before editing a directory, check for applicable nested `AGENTS.md` files. Codex's startup discovery follows the working-directory path; do not assume it has loaded every nested instruction file automatically.

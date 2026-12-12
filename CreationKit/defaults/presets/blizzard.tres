@@ -1,0 +1,24 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="Weather_clouds"]
+cloud_coverage = 1.0
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.00516487
+fog_height_falloff = 0.001039720771
+fog_amount = 1.0
+
+[sub_resource type="DynamicSkyWeatherSnow" id="Weather_snow"]
+snow = 1.0
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(5, 14)
+gustiness = 0.82
+
+[resource]
+temperature_offset = -34.0
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+snow_module = SubResource("Weather_snow")
+wind_module = SubResource("Weather_wind")
+resource_name = "Blizzard"

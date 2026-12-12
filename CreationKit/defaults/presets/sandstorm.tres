@@ -1,0 +1,19 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherDust" id="Weather_dust"]
+dust = 1.0
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.0242869
+fog_height_falloff = 0.002079441542
+fog_amount = 0.1
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(7, 20)
+gustiness = 0.78
+
+[resource]
+fog = SubResource("Weather_fog")
+dust_module = SubResource("Weather_dust")
+wind_module = SubResource("Weather_wind")
+resource_name = "Sandstorm"

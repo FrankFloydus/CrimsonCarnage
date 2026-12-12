@@ -1,0 +1,29 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="Weather_clouds"]
+cloud_coverage = 0.75
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.000399256
+fog_height_falloff = 0.002737931363
+fog_start_distance = 50.093017444
+fog_amount = 0.3
+
+[sub_resource type="DynamicSkyWeatherLightning" id="Weather_lightning"]
+sheet_lightning_rate = 3.2
+
+[sub_resource type="DynamicSkyWeatherRain" id="Weather_rain"]
+rain = 0.7
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(6, 2)
+gustiness = 0.22
+
+[resource]
+temperature_offset = -4.0
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+rain_module = SubResource("Weather_rain")
+wind_module = SubResource("Weather_wind")
+lightning = SubResource("Weather_lightning")
+resource_name = "Rain"

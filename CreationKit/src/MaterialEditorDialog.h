@@ -1,0 +1,106 @@
+#pragma once
+
+#include "ContentBridge.h"
+
+#include <QDialog>
+#include <QHash>
+#include <QImage>
+#include <QJsonArray>
+#include <QStringList>
+#include <QVector>
+
+#include <functional>
+
+class MaterialPreviewPane;
+class QButtonGroup;
+class QCloseEvent;
+class QFormLayout;
+class QLabel;
+class QLineEdit;
+class QPushButton;
+class QTabWidget;
+class QToolButton;
+class QTreeWidget;
+class QVBoxLayout;
+class QWidget;
+
+class MaterialEditorDialog final : public QDialog {
+    Q_OBJECT
+
+public:
+    MaterialEditorDialog(const WorkspacePaths &paths, QStringList textures, const QString &materialPath,
+            const QString &albedoPath, QWidget *parent = nullptr);
+
+signals:
+    void materialSaved(const QString &resourcePath);
+
+protected:
+    void reject() override;
+    void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    struct Field {
+        QString key;
+        QJsonValue initial;
+        std::function<QJsonValue()> get;
+        bool texture = false;
+    };
+
+    struct MapView {
+        QToolButton *button;
+        QString label;
+        QJsonValue value = QJsonValue::Undefined;
+        QImage image;
+        QString placeholder;
+        bool nativePending = false;
+    };
+
+    QWidget *createField(const QJsonObject &definition, Field &field);
+    QWidget *createTexturePicker(const QJsonValue &value, const QString &label, const QString &tooltip, Field &field);
+    void updateMapThumbnail(const QString &key, const QJsonValue &value);
+    void setMapThumbnail(const QString &key, const QImage &image, const QString &placeholder);
+    void updateTexturePreview();
+    void showTexturePreview();
+    void applyNativeThumbnails(const QJsonObject &thumbnails);
+    void updateMaterialPreview();
+    QJsonArray editedFields(QString *invalidKey = nullptr) const;
+    void showRecord(const QJsonObject &response);
+    void refreshOwners();
+    void showOwners(const QJsonObject &response);
+    void previewSelectedOwner();
+    void saveMaterial();
+
+    const WorkspacePaths paths_;
+    const QStringList textures_;
+    ContentBridge bridge_;
+    ContentBridge usageBridge_;
+    QVector<Field> fields_;
+    QHash<QString, MapView> mapViews_;
+    QString selectedMap_;
+    bool materialReady_ = false;
+    QString path_;
+    QString revision_;
+    QLineEdit *name_ = nullptr;
+    QLineEdit *fileName_ = nullptr;
+    QVBoxLayout *mapsLayout_ = nullptr;
+    QFormLayout *fieldsLayout_ = nullptr;
+    QButtonGroup *mapSelection_ = nullptr;
+    QTabWidget *previews_ = nullptr;
+    QWidget *texturePage_ = nullptr;
+    QLabel *texturePreview_ = nullptr;
+    QLabel *textureName_ = nullptr;
+    MaterialPreviewPane *materialPreview_ = nullptr;
+    QLabel *usageStatus_ = nullptr;
+    QTreeWidget *usageTable_ = nullptr;
+    QLineEdit *usagePath_ = nullptr;
+    QPushButton *refreshUsage_ = nullptr;
+    QPushButton *previewOwner_ = nullptr;
+    bool readingUsage_ = false;
+    bool usageRefreshPending_ = false;
+    QLabel *type_ = nullptr;
+    QLabel *status_ = nullptr;
+    QPushButton *save_ = nullptr;
+    QPushButton *close_ = nullptr;
+    bool saving_ = false;
+};

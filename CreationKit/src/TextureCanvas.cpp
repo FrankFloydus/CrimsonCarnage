@@ -1,0 +1,416 @@
+#include "TextureCanvas.h"
+
+#include <QFocusEvent>
+#include <QKeyEvent>
+#include <QKeySequence>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPixmap>
+#include <QResizeEvent>
+#include <QWheelEvent>
+
+#include <cmath>
+
+namespace {
+
+constexpr qreal fittedMargin = 14.0;
+constexpr qreal minimumZoom = 0.00001;
+constexpr qreal maximumZoom = 64.0;
+constexpr qreal markScreenWidth = 3.5;
+
+const QPixmap &checkerboard() {
+    static const QPixmap tile = [] {
+        QPixmap result(16, 16);
+        result.fill(QColor(48, 48, 48));
+        QPainter painter(&result);
+        painter.fillRect(QRect(0, 0, 8, 8), QColor(65, 65, 65));
+        painter.fillRect(QRect(8, 8, 8, 8), QColor(65, 65, 65));
+        painter.end();
+        return result;
+    }();
+    return tile;
+}
+
+bool clipSegment(QPointF &start, QPointF &end, const QRectF &bounds) {
+    const QPointF delta = end - start;
+    qreal enter = 0.0;
+    qreal leave = 1.0;
+    const auto clipAxis = [&enter, &leave](qreal position, qreal direction, qreal low, qreal high) {
+        if (qFuzzyIsNull(direction)) {
+            return position >= low && position <= high;
+        }
+        const qreal first = (low - position) / direction;
+        const qreal last = (high - position) / direction;
+        enter = qMax(enter, qMin(first, last));
+        leave = qMin(leave, qMax(first, last));
+        return enter <= leave;
+    };
+    if (!clipAxis(start.x(), delta.x(), bounds.left(), bounds.right()) ||
+            !clipAxis(start.y(), delta.y(), bounds.top(), bounds.bottom())) {
+        return false;
+    }
+    end = start + delta * leave;
+    start += delta * enter;
+    return true;
+}
+
+} // namespace
+
+TextureCanvas::TextureCanvas(QWidget *parent)
+    : QWidget(parent) {
+    setMinimumSize(160, 140);
+    setFocusPolicy(Qt::StrongFocus);
+    setAccessibleName(tr("Texture canvas"));
+}
+
+void TextureCanvas::setImage(const QImage &image) {
+    image_ = image;
+    resetInteraction();
+    clearMarks();
+    fitImage();
+}
+
+void TextureCanvas::setTiled(bool tiled) {
+    if (tiled_ == tiled) {
+        return;
+    }
+    finishMark();
+    tiled_ = tiled;
+    if (fitted_) {
+        fitImage();
+    } else {
+        update();
+    }
+}
+
+void TextureCanvas::setDrawing(bool drawing) {
+    drawing_ = drawing;
+    if (!drawing_) {
+        finishMark();
+    }
+    updateCanvasCursor();
+}
+
+void TextureCanvas::setEditingEnabled(bool enabled) {
+    editingEnabled_ = enabled;
+    if (!editingEnabled_) {
+        finishMark();
+    }
+    updateCanvasCursor();
+}
+
+QRectF TextureCanvas::sourceRect() const {
+    return QRectF(QPointF(), QSizeF(image_.size()));
+}
+
+QRectF TextureCanvas::displayRect() const {
+    const QRectF source = sourceRect();
+    if (!tiled_) {
+        return source;
+    }
+    return source.adjusted(-source.width(), -source.height(), source.width(), source.height());
+}
+
+void TextureCanvas::fitImage() {
+    finishMark();
+    fitted_ = true;
+    if (!image_.isNull()) {
+        const QRectF view = QRectF(contentsRect()).adjusted(fittedMargin, fittedMargin, -fittedMargin, -fittedMargin);
+        const QRectF imageArea = displayRect();
+        zoom_ = qBound(minimumZoom, qMin(view.width() / imageArea.width(), view.height() / imageArea.height()), maximumZoom);
+        origin_ = view.center() - imageArea.center() * zoom_;
+    }
+    update();
+}
+
+QPointF TextureCanvas::sourcePosition(const QPointF &position) const {
+    return (position - origin_) / zoom_;
+}
+
+bool TextureCanvas::isMarking() const {
+    return interaction_ == Interaction::MarkPending || interaction_ == Interaction::Mark;
+}
+
+void TextureCanvas::addMarkSegment(const QPointF &from, const QPointF &to) {
+    QPointF start = sourcePosition(from);
+    QPointF end = sourcePosition(to);
+    if (!clipSegment(start, end, displayRect())) {
+        return;
+    }
+    if (interaction_ == Interaction::MarkPending) {
+        const QSize size = image_.size();
+        const qreal maxWidth = qMax(1.0, qMin(size.width(), size.height()) / 8.0);
+        markOffset_ = tiled_ ? QPointF(std::floor(start.x() / size.width()) * size.width(),
+                std::floor(start.y() / size.height()) * size.height()) : QPointF();
+        const QPointF anchor = start - markOffset_;
+        strokes_.append(Stroke{QPainterPath(anchor), anchor, qBound(1.0, markScreenWidth / zoom_, maxWidth), tiled_});
+        interaction_ = Interaction::Mark;
+    }
+    Stroke &stroke = strokes_.last();
+    const QPointF point = start - markOffset_;
+    if (stroke.path.currentPosition() != point) {
+        stroke.path.moveTo(point);
+    }
+    stroke.path.lineTo(end - markOffset_);
+    update();
+}
+
+void TextureCanvas::resetInteraction() {
+    interaction_ = Interaction::None;
+    heldButton_ = Qt::NoButton;
+    updateCanvasCursor();
+}
+
+void TextureCanvas::finishMark() {
+    if (!isMarking()) {
+        return;
+    }
+    const bool added = interaction_ == Interaction::Mark;
+    resetInteraction();
+    if (added) {
+        emit marksChanged(true);
+    }
+}
+
+void TextureCanvas::undoMark() {
+    if (!editingEnabled_ || strokes_.isEmpty()) {
+        return;
+    }
+    if (isMarking()) {
+        resetInteraction();
+    }
+    strokes_.removeLast();
+    emit marksChanged(hasMarks());
+    update();
+}
+
+void TextureCanvas::clearMarks() {
+    if (strokes_.isEmpty()) {
+        return;
+    }
+    if (isMarking()) {
+        resetInteraction();
+    }
+    strokes_.clear();
+    emit marksChanged(false);
+    update();
+}
+
+QImage TextureCanvas::annotatedImage() const {
+    if (image_.isNull() || !hasMarks()) {
+        return image_;
+    }
+    QImage result = image_.convertToFormat(image_.depth() > 32 ? QImage::Format_RGBA64_Premultiplied :
+            QImage::Format_ARGB32_Premultiplied);
+    result.setDevicePixelRatio(1.0);
+    QPainter painter(&result);
+    paintMarks(painter, sourceRect());
+    painter.end();
+    return result;
+}
+
+void TextureCanvas::paintMarks(QPainter &painter, const QRectF &bounds) const {
+    if (strokes_.isEmpty()) {
+        return;
+    }
+    const QColor outline(52, 16, 12, 225);
+    const QColor ink(255, 91, 67);
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setClipRect(bounds, Qt::IntersectClip);
+    const QRectF tile = sourceRect();
+    for (const Stroke &stroke : strokes_) {
+        const qreal outlineWidth = stroke.width * 1.58;
+        const qreal radius = outlineWidth / 2.0;
+        const bool point = stroke.path.isEmpty();
+        const QRectF pathBounds = point ? QRectF(stroke.start, QSizeF(0.0, 0.0)) : stroke.path.boundingRect();
+        QRectF area = pathBounds.adjusted(-radius, -radius, radius, radius);
+        if (!stroke.wraps) {
+            area = area.intersected(tile);
+        }
+        const int firstColumn = int(std::ceil((bounds.left() - area.right()) / tile.width()));
+        const int lastColumn = int(std::floor((bounds.right() - area.left()) / tile.width()));
+        const int firstRow = int(std::ceil((bounds.top() - area.bottom()) / tile.height()));
+        const int lastRow = int(std::floor((bounds.bottom() - area.top()) / tile.height()));
+        for (int row = firstRow; row <= lastRow; ++row) {
+            for (int column = firstColumn; column <= lastColumn; ++column) {
+                painter.save();
+                painter.translate(column * tile.width(), row * tile.height());
+                if (!stroke.wraps) {
+                    painter.setClipRect(tile, Qt::IntersectClip);
+                }
+                if (point) {
+                    painter.setPen(Qt::NoPen);
+                    painter.setBrush(outline);
+                    painter.drawEllipse(stroke.start, radius, radius);
+                    painter.setBrush(ink);
+                    painter.drawEllipse(stroke.start, stroke.width / 2.0, stroke.width / 2.0);
+                } else {
+                    painter.setBrush(Qt::NoBrush);
+                    painter.setPen(QPen(outline, outlineWidth, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    painter.drawPath(stroke.path);
+                    painter.setPen(QPen(ink, stroke.width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                    painter.drawPath(stroke.path);
+                }
+                painter.restore();
+            }
+        }
+    }
+    painter.restore();
+}
+
+void TextureCanvas::paintEvent(QPaintEvent *) {
+    QPainter painter(this);
+    painter.fillRect(rect(), palette().base());
+    if (image_.isNull()) {
+        painter.setPen(palette().color(QPalette::Disabled, QPalette::Text));
+        painter.drawText(rect(), Qt::AlignCenter, tr("No texture loaded"));
+        return;
+    }
+    painter.setClipRect(contentsRect());
+    const QRectF area = displayRect();
+    const QRectF paintedArea(origin_ + area.topLeft() * zoom_, area.size() * zoom_);
+    if (image_.hasAlphaChannel()) {
+        painter.drawTiledPixmap(paintedArea, checkerboard());
+    }
+
+    painter.translate(origin_);
+    painter.scale(zoom_, zoom_);
+    const QRectF imageRect = sourceRect();
+    const int repeat = tiled_ ? 1 : 0;
+    for (int row = -repeat; row <= repeat; ++row) {
+        for (int column = -repeat; column <= repeat; ++column) {
+            painter.drawImage(imageRect.translated(column * imageRect.width(), row * imageRect.height()), image_, imageRect);
+        }
+    }
+    paintMarks(painter, area);
+}
+
+void TextureCanvas::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    if (fitted_) {
+        fitImage();
+    } else if (event->oldSize().isValid()) {
+        origin_ += QPointF(event->size().width() - event->oldSize().width(), event->size().height() - event->oldSize().height()) / 2.0;
+        update();
+    }
+}
+
+void TextureCanvas::wheelEvent(QWheelEvent *event) {
+    if (image_.isNull() || interaction_ != Interaction::None) {
+        event->ignore();
+        return;
+    }
+    const qreal wheelSteps = event->angleDelta().y() != 0 ? event->angleDelta().y() / 120.0 : event->pixelDelta().y() / 100.0;
+    if (qFuzzyIsNull(wheelSteps)) {
+        event->ignore();
+        return;
+    }
+    const QPointF point = sourcePosition(event->position());
+    zoom_ = qBound(minimumZoom, zoom_ * std::pow(1.22, wheelSteps), maximumZoom);
+    origin_ = event->position() - point * zoom_;
+    fitted_ = false;
+    update();
+    event->accept();
+}
+
+void TextureCanvas::mousePressEvent(QMouseEvent *event) {
+    if (image_.isNull() || interaction_ != Interaction::None ||
+            (event->button() != Qt::LeftButton && event->button() != Qt::MiddleButton)) {
+        QWidget::mousePressEvent(event);
+        return;
+    }
+    setFocus(Qt::MouseFocusReason);
+    lastPointer_ = event->position();
+    if (event->button() == Qt::MiddleButton || spaceHeld_ || !drawing_ || !editingEnabled_) {
+        interaction_ = Interaction::Pan;
+    } else {
+        interaction_ = Interaction::MarkPending;
+        addMarkSegment(lastPointer_, lastPointer_);
+    }
+    heldButton_ = event->button();
+    updateCanvasCursor();
+    event->accept();
+}
+
+void TextureCanvas::mouseMoveEvent(QMouseEvent *event) {
+    if (interaction_ == Interaction::Pan) {
+        origin_ += event->position() - lastPointer_;
+        fitted_ = false;
+    } else if (isMarking()) {
+        addMarkSegment(lastPointer_, event->position());
+    } else {
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
+    lastPointer_ = event->position();
+    update();
+    event->accept();
+}
+
+void TextureCanvas::mouseReleaseEvent(QMouseEvent *event) {
+    if (event->button() != heldButton_ || interaction_ == Interaction::None) {
+        QWidget::mouseReleaseEvent(event);
+        return;
+    }
+    if (isMarking()) {
+        addMarkSegment(lastPointer_, event->position());
+        finishMark();
+    } else {
+        resetInteraction();
+    }
+    event->accept();
+}
+
+void TextureCanvas::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (event->button() == Qt::LeftButton && (!drawing_ || !editingEnabled_) && !image_.isNull()) {
+        resetInteraction();
+        fitImage();
+        event->accept();
+    } else {
+        mousePressEvent(event);
+    }
+}
+
+void TextureCanvas::keyPressEvent(QKeyEvent *event) {
+    if (event->matches(QKeySequence::Undo)) {
+        undoMark();
+        event->accept();
+    } else if (event->key() == Qt::Key_Space && !image_.isNull()) {
+        spaceHeld_ = true;
+        updateCanvasCursor();
+        event->accept();
+    } else {
+        QWidget::keyPressEvent(event);
+    }
+}
+
+void TextureCanvas::keyReleaseEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Space && spaceHeld_) {
+        if (!event->isAutoRepeat()) {
+            spaceHeld_ = false;
+            updateCanvasCursor();
+        }
+        event->accept();
+    } else {
+        QWidget::keyReleaseEvent(event);
+    }
+}
+
+void TextureCanvas::focusOutEvent(QFocusEvent *event) {
+    spaceHeld_ = false;
+    updateCanvasCursor();
+    QWidget::focusOutEvent(event);
+}
+
+void TextureCanvas::updateCanvasCursor() {
+    if (image_.isNull()) {
+        unsetCursor();
+    } else if (interaction_ == Interaction::Pan) {
+        setCursor(Qt::ClosedHandCursor);
+    } else if (drawing_ && editingEnabled_ && !spaceHeld_) {
+        setCursor(Qt::CrossCursor);
+    } else {
+        setCursor(Qt::OpenHandCursor);
+    }
+}

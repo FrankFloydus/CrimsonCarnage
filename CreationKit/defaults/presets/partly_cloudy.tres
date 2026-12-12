@@ -1,0 +1,20 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="Weather_clouds"]
+cloud_coverage = 0.38
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.00026473
+fog_height_falloff = 0.004158883083
+fog_start_distance = 73.480335723
+fog_amount = 0.1
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(3.6, 1.25)
+gustiness = 0.16
+
+[resource]
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+wind_module = SubResource("Weather_wind")
+resource_name = "Partly Cloudy"

@@ -1,0 +1,58 @@
+# Come Skyrim organizza l’audio
+
+Ho esaminato lo `Skyrim.esm` dell’installazione locale di Skyrim Special Edition e confrontato i record con lo schema xEdit. Ho anche identificato punti del binario retail 1.7.104.0 attraverso RTTI, tabelle virtuali e informazioni di unwind. Le osservazioni sui record spiegano cosa si può configurare nel Creation Kit. La verifica del binario serve a capire quali sottosistemi lo applicano durante il gioco. [Schema dei record Skyrim SE](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.5/Core/wbDefinitionsTES5.pas)
+
+## Il flusso in pratica
+
+Una cascata, una caverna e la musica di esplorazione usano tre percorsi distinti. Metti un **Sound Marker** vicino alla cascata. Assegni un **Acoustic Space** alla caverna per l’ambiente sonoro e il riverbero. Assegni un **Music Type** alla cella per la musica. Il sistema può far convivere queste fonti e reagire anche al meteo, all’ora e al combattimento. [Tutorial Creation Kit sulle proprietà della cella](https://www.youtube.com/watch?v=g7T9ea0DkV8) · [Guida al posizionamento dei marker](https://skyrimromance.com/wp-content/uploads/2019/12/How_to_Select_and_Replace_Objects_Add_Harvestable_Creature_Spawns_and_Sound_Markers.pdf#page=9)
+
+## Sound Marker, clip e mix
+
+**Sound Marker** (`SOUN`). È un oggetto base riutilizzabile. Quando lo piazzi nel mondo, la scena salva una reference (`REFR`) con posizione e cella. Il marker punta a un **Sound Descriptor**. Puoi usare lo stesso descriptor su più cascate, mulini o punti con gocciolii. Cambiare il descriptor aggiorna ciò che tutti quei marker referenziano. Nello `Skyrim.esm` locale ci sono **997 marker base** e **4.054 referenze piazzate** che li usano. [Schema Skyrim SE](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.5/Core/wbDefinitionsTES5.pas)
+
+**Sound Descriptor** (`SNDR`). È il record del suono riproducibile, con uno o più file audio, condizioni, configurazione dei loop, variazioni di volume e frequenza, categoria e modello di uscita. Il master locale ne contiene **2.453**. **198** dichiarano condizioni. `AMBWeatherThunderDistant` contiene quattro registrazioni e appartiene alla categoria degli effetti. `AMBWeatherRainDrizzleLP` contiene una clip di pioggia in loop e appartiene agli ambienti. [Schema dei descriptor](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L7251-L7292)
+
+**Sound Output Model** (`SOPM`). Configura il rapporto tra emettitore e ascoltatore, per esempio l’uscita stereo o spaziale e l’attenuazione con la distanza. Cambiare modello permette a due marker con clip simili di avere raggi e comportamento differenti. Il modello si riusa tra molti descriptor. Lo `Skyrim.esm` locale ne contiene **69**. [Configurazione di categoria e output model nel Kit di Skyrim](https://forums.nexusmods.com/topic/645529-help-with-adding-sound-effects/)
+
+**Sound Category** (`SNCT`). Raggruppa le sorgenti per il mix. Le categorie possono avere un genitore. Nel master `AudioCategoryAMB` discende da un gruppo che attenua durante i dialoghi. La categoria degli effetti usa anche un gruppo che gestisce la pausa nei menu e durante il caricamento. Queste regole appartengono al mix e si applicano a tutte le clip che condividono la categoria. [Schema Skyrim SE](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.5/Core/wbDefinitionsTES5.pas)
+
+## Acoustic Space e riverbero
+
+L’**Acoustic Space** (`ASPC`) associa un ambiente sonoro e un profilo di riverbero. Può anche richiamare l’ambiente sonoro di una regione esterna da un interno. Una cella può avere uno spazio acustico di base e avere al suo interno referenze piazzate per spazi acustici più locali. Nel master locale ci sono **45 spazi acustici base**, **125 referenze piazzate** e **656 celle** con un riferimento esplicito allo spazio acustico. [Schema dei record di ambiente sonoro](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.5/Core/wbDefinitionsTES5.pas#L7165)
+
+**Reverb Parameters** (`REVB`) è un profilo riutilizzabile per come suona lo spazio. I parametri includono i tempi del riverbero e la sua risposta alle frequenze. Una sala in pietra, una stiva in legno e il caso subacqueo usano profili diversi. Lo `Skyrim.esm` esaminato ne contiene **10**. L’ambiente sonoro della stiva di Brinehammer, per esempio, contiene onde interne e punta al riverbero `IntRoomWoodShipReverb`.
+
+La cella `KilkreathRuins03` mostra come i livelli si combinano. Le sue proprietà puntano a uno spazio acustico e alla musica `MUSDungeonFort`. Contiene anche marker di vento e rumore sotterraneo e una reference locale `IntDungeonCatacombsLargeAcousticSpace`. Nel Kit del nostro gioco, il riverbero può quindi seguire il volume acustico mentre la colonna sonora resta governata dal contesto musicale. I riferimenti Skyrim della cella sono **`XCAS` per Acoustic Space** e **`XCMO` per Music Type**. [Proprietà della cella nel Creation Kit](https://www.youtube.com/watch?v=g7T9ea0DkV8)
+
+Per un tunnel che sbocca in una sala, Skyrim può assegnare alla cella uno spazio acustico di base e posizionare un volume acustico nella sala con un altro profilo. Il volume subentra all'impostazione generale quando il giocatore entra. La geometria può rimanere in un'unica Interior Cell. I Room Bounds e i Portals del layout determinano la visibilità tra le stanze. Una porta di caricamento serve invece quando si passa a un'altra cella, per esempio dall'esterno all'interno di una casa. [Tutorial sui volumi acustici](https://orphicaudio.wordpress.com/2013/05/) · [Tutorial Bethesda di Level Design](https://skyrimck.uesp.net/wiki/Category%3ATutorials) · [Collegamento delle porte](https://kaylee.me/Creation%20Kit%20Tutorial.pdf#page=1)
+
+## Music Type e Music Track
+
+**Music Type** (`MUSC`) descrive una scelta musicale come esplorazione, combattimento o scoperta di un luogo. Contiene più tracce, la priorità, la durata del fade, l’attenuazione della musica concorrente (*ducking*) e flag di comportamento. Il master locale ne contiene **50**. L’API Papyrus `MusicType.Add()` e `Remove()` permette di aggiungere o togliere il contesto durante il gioco. Una scelta configurata per una sola riproduzione esce dal contesto quando finisce. [API Skyrim MusicType.Add](https://papyrus.bellcube.dev/skyrimse/script/musictype/function/add/) · [Schema Music Type](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.5/Core/wbDefinitionsTES5.pas#L9030)
+
+**Music Track** (`MUST`) è una traccia singola, un contenitore di tracce alternative oppure una durata di silenzio. Può avere condizioni e, quando applicabile, punti e conteggi di loop, cue e una finale. Ho contato **258 tracce**, di cui **240 singole, 13 palette e 5 silenzi**. **48** hanno condizioni. Le palette di esplorazione diurna e notturna e gli intervalli silenziosi sono dati modificabili, quindi l’alternanza fra musica e ambiente fa parte dell’authoring. [Music Track nel Creation Kit](https://skyrimck.uesp.net/wiki/Music_Track)
+
+Due esempi dal master locale mostrano la differenza di ruolo. `MUSExploreMountain` usa priorità **49**, fade di **12 secondi** e una palette legata all’esplorazione. `MUSCombat` usa priorità **2**, fade di **9 secondi** e un ducking di **100 dB** impostato nel record. Cento dB descrive quasi silenzio per la traccia attenuata. Questi sono valori di Skyrim. Per il nostro gioco saranno parametri del contesto, modificabili nel Kit. [Esempio documentato di MUSCombat](https://ora.ox.ac.uk/objects/uuid%3A70a29850-0c0d-4abd-a501-e75224fa856a/files/ma267db096abdc84a6cc3acb344e95519#page=192)
+
+## Meteo, suoni di regione e sorgenti locali
+
+Un record **Weather** (`WTHR`) può referenziare descriptor audio di precipitazione, vento e tuono. La regione (`REGN`) ha anche una propria lista sonora. Questo consente, per esempio, un fondo di vento tipico della zona con raffiche e uccelli occasionali, più il suono della pioggia prodotto dal meteo in corso. `WeatherWinterhold` ha un fondo di vento con valore `1.0`, due raffiche con `0.06` e due richiami di uccelli con `0.05`. I numeri sono quelli salvati nei record. La frequenza temporale con cui Skyrim rivaluta quelle probabilità richiede una verifica del runtime. [Campi sonori di Weather](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L10323-L10349) · [Schema Region](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L9631-L9716)
+
+Lo stesso descriptor si può riusare a più livelli. `AMBWeatherThunderDistant` compare come risorsa di Weather e come voce occasionale di una regione legata alla sequenza di Helgen. Conviene quindi dare al gioco un riferimento stabile al Sound Set e far scegliere al chiamante se riprodurlo come evento, ambiente o suono spaziale.
+
+## Riscontro nel binario
+
+Nel retail locale 1.7.104.0 ho identificato `BSAudioManager`, `BSMusicManager`, `BGSMusicType`, `BGSMusicPaletteTrack` e `BGSMusicSingleTrack`. Il disassemblaggio locale mostra che l'arbitro musicale ordina le richieste per priorità numerica crescente (`0x1411B522D`). Alcuni percorsi ammettono una nuova richiesta solo se supera la priorità corrente. Su un percorso di uscita ordinaria `BGSMusicType::Finish` (`0x140327E70`) passa alla traccia il maggiore fra il fade configurato e quattro secondi. Una traccia singola ha anche percorsi distinti per l'uscita forzata e per una finale legata ai cue. La rampa precisa del ducking richiede ulteriore verifica.
+
+Il loader dei marker `SOUN` legge l'ID del descriptor dal campo `SDSC` (`0x140388640`). La costruzione della voce (`0x140CCB320`) risolve il descriptor prima di richiedere la voce al backend audio. Questo riscontro conferma il percorso fra marker, descriptor e clip. Gli indirizzi valgono per la build esaminata. Ghidra 12.2 richiedeva JDK 25 e il sistema aveva JDK 21. Ho quindi verificato questi rami con `objdump`.
+
+## Come questi concetti entrano in Dread Origin
+
+Il **Sound Set** già presente nel Kit copre la parte riutilizzabile dei clip, con varianti pesate e variazioni di pitch e volume. Il runtime Dynamic Sky possiede già fondi di vento, pioggia, neve e polvere, instradamento al coperto, e tuoni ritardati dalla distanza. Questi componenti possono diventare chiamanti del nuovo manager, conservando il comportamento misurato del meteo.
+
+1. **Categorie e profili di uscita.** Usare bus condivisi per musica, ambiente, meteo, effetti, voci e UI. Fare riferimento a profili riutilizzabili per distanza, panning, filtro, send di riverbero e priorità della voce. Il Kit modifica questi dati e permette l’ascolto.
+2. **Marker e volumi acustici.** Un marker è un nodo piazzabile con Sound Set, profilo di uscita e regola di avvio. Il gestore risolve il profilo acustico dell’ascoltatore da cella e volumi locali. I fondi ambientali e il riverbero hanno transizioni proprie anche quando la musica continua.
+3. **Direzione musicale.** Un `Music Type` seleziona un gruppo di tracce per il contesto. Un arbitro risolve priorità, condizioni, ingresso a cue, crossfade, ducking e ripresa. Esplorazione, combattimento, dialoghi e quest possono chiedere un contesto. Il calendario e le zone esistenti forniscono ora, luogo e meteo.
+4. **Transizioni del meteo.** Usare il peso climatico già calcolato e riusare una voce di loop finché resta attiva, con volume e filtro proporzionali al meteo e al riparo. Un tuono è invece un evento a posizione e istante noti. Mantiene il suono scelto durante il ritardo di propagazione.
+
+La prima verifica utile sarà attraversare un confine, rientrare sotto un tetto e iniziare un combattimento mentre piove. In quella prova il vento, il riverbero e la musica devono poter cambiare con tre transizioni governate dai rispettivi dati.

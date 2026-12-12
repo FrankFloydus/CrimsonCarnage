@@ -1,0 +1,16 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.0050687793
+fog_height_falloff = 0.001039720771
+fog_amount = 1.0
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(1.2, 0.4)
+gustiness = 0.1
+
+[resource]
+temperature_offset = -3.0
+fog = SubResource("Weather_fog")
+wind_module = SubResource("Weather_wind")
+resource_name = "Foggy"

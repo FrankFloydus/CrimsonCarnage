@@ -1,0 +1,9 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherWind" id="Resource_7vuwt"]
+wind = Vector2(1, 1)
+
+[resource]
+wind_module = SubResource("Resource_7vuwt")
+snow_coverage_without_module = 0.0
+resource_name = "Clear"

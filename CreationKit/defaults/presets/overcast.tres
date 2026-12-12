@@ -1,0 +1,21 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="Weather_clouds"]
+cloud_coverage = 0.75
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.000362772
+fog_height_falloff = 0.003101833633
+fog_start_distance = 55.659310497
+fog_amount = 0.15
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(4, 1.5)
+gustiness = 0.2
+
+[resource]
+temperature_offset = -2.0
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+wind_module = SubResource("Weather_wind")
+resource_name = "Overcast"

@@ -1,0 +1,21 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="DynamicSkyWeatherClouds_0s5tk"]
+cloud_coverage = 0.5
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.0002967598
+fog_height_falloff = 0.003846966852
+fog_start_distance = 67.162661589
+fog_amount = 0.1
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(3.8, 1.2)
+gustiness = 0.19
+
+[resource]
+temperature_offset = -1.5
+clouds = SubResource("DynamicSkyWeatherClouds_0s5tk")
+fog = SubResource("Weather_fog")
+wind_module = SubResource("Weather_wind")
+resource_name = "Cloudy"

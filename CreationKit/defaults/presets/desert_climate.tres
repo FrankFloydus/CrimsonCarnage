@@ -1,0 +1,61 @@
+[gd_resource type="DynamicSkyClimate" format=3]
+
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/clear.tres" id="1_clear"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="2_clouds"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/calm_dust.tres" id="3_dust"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/sandstorm.tres" id="4_storm"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/light_rain.tres" id="5_rain"]
+
+[sub_resource type="DynamicSkySeasonWeather" id="Spring_clear"]
+weather = ExtResource("1_clear")
+weight = 7.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Spring_clouds"]
+weather = ExtResource("2_clouds")
+weight = 2.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Spring_rain"]
+weather = ExtResource("5_rain")
+
+[sub_resource type="DynamicSkySeasonWeather" id="Summer_clear"]
+weather = ExtResource("1_clear")
+weight = 7.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Summer_dust"]
+weather = ExtResource("3_dust")
+weight = 2.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Summer_storm"]
+weather = ExtResource("4_storm")
+
+[sub_resource type="DynamicSkySeasonWeather" id="Autumn_clear"]
+weather = ExtResource("1_clear")
+weight = 8.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Autumn_clouds"]
+weather = ExtResource("2_clouds")
+weight = 3.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Autumn_dust"]
+weather = ExtResource("3_dust")
+
+[sub_resource type="DynamicSkySeasonWeather" id="Winter_clear"]
+weather = ExtResource("1_clear")
+weight = 5.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Winter_clouds"]
+weather = ExtResource("2_clouds")
+weight = 3.0
+
+[sub_resource type="DynamicSkySeasonWeather" id="Winter_rain"]
+weather = ExtResource("5_rain")
+
+[resource]
+resource_name = "Desert Climate"
+schedule = 1
+season_mode = 1
+seasonal_temperature_offsets = Vector4(0, 7, 1, -6)
+spring_weather = Array[DynamicSkySeasonWeather]([SubResource("Spring_clear"), SubResource("Spring_clouds"), SubResource("Spring_rain")])
+summer_weather = Array[DynamicSkySeasonWeather]([SubResource("Summer_clear"), SubResource("Summer_dust"), SubResource("Summer_storm")])
+autumn_weather = Array[DynamicSkySeasonWeather]([SubResource("Autumn_clear"), SubResource("Autumn_clouds"), SubResource("Autumn_dust")])
+winter_weather = Array[DynamicSkySeasonWeather]([SubResource("Winter_clear"), SubResource("Winter_clouds"), SubResource("Winter_rain")])

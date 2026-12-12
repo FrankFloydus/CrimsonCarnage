@@ -1,0 +1,26 @@
+[gd_resource type="DynamicSkyWeather" format=3]
+
+[sub_resource type="DynamicSkyWeatherClouds" id="Weather_clouds"]
+cloud_coverage = 0.85
+daylight_cloud_transport = 1.0
+
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
+fog_density = 0.000660623
+fog_height_falloff = 0.002252728337
+fog_start_distance = 22.753605037
+fog_amount = 0.5
+
+[sub_resource type="DynamicSkyWeatherSnow" id="Weather_snow"]
+snow = 0.6
+
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
+wind = Vector2(2.27684, -0.758947)
+gustiness = 0.15
+
+[resource]
+temperature_offset = -22.0
+clouds = SubResource("Weather_clouds")
+fog = SubResource("Weather_fog")
+snow_module = SubResource("Weather_snow")
+wind_module = SubResource("Weather_wind")
+resource_name = "Snow"
