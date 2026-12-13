@@ -195,6 +195,8 @@ Each partition bakes during creation. The store releases its full authoring buff
 
 ## Region generation and landscape textures
 
+An optional object rule dictionary named `directional_material` stores a Texture Set reference, profile, coverage and variation. The Kit exchanges the Texture Set path with Qt. **Save Regions** stores a native material reference in the map and sparse ranges of placements per finish in generated object data. The ranges contribute to the publication hash. [Runtime batching](../../scripts/world/region_generated_objects.gd) uses the original placement X/Z to select up to five stable variants for a finish, including moved objects. Rules without a finish keep the existing asset batch.
+
 The [Italian walkthrough](region_generation_it.md) starts from an empty world catalogue. A worldspace requires an explicit base Texture Set. An author may choose up to three additional manual paint targets. Legacy profile resources remain readable for compatibility. The Kit no longer offers a profile editor or a world default profile.
 
 [RegionDialog](../src/RegionDialog.cpp) owns the shared map and 3D draft. [RegionTextureEditor](../src/RegionTextureEditor.cpp) keeps the authored order separate from display sorting. A world supports up to 512 regions. Each region has its own priority, map color, transition, up to 16 texture rules and up to 32 object rules. A `parent` of −1 identifies a top-level rule. A child points to the zero-based index of an earlier parent. Climate, landscape textures and generated objects can be enabled independently.

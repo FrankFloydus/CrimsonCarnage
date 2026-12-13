@@ -51,6 +51,8 @@ func _data(reverse: bool) -> Resource:
 	var data := Resource.new()
 	data.set_meta(&"object_assets", {ASSET: plant})
 	data.set_meta(&"object_batches", {ASSET: [b, a] if reverse else [a, b]})
+	data.set_meta(&"object_coatings", {ASSET: [{"start": 1 if reverse else 0, "count": 1,
+			"settings": {"texture_set": StandardMaterial3D.new(), "profile": "sand", "coverage": 0.6, "variation": 0.1}}]})
 	return data
 
 
@@ -223,6 +225,12 @@ func _reopen() -> bool:
 		return _fail("Fresh game process did not move/exclude the requested instances.")
 	var group := _group(1)
 	var batch := group.get_child(0) as MultiMeshInstance3D
+	var material := batch.multimesh.mesh.surface_get_material(0) as WeatherMaterial3D
+	var expected := 0.6 + (posmod(hash(Generated.source_key(A)), 5) - 2) * 0.05
+	if not batch.has_meta(&"_crimson_directional_batch") or not material \
+			or not material.authored_snow_projection is DirectionalMaterial \
+			or not is_equal_approx(material.authored_snow_projection.coverage, expected):
+		return _fail("Moved object lost its original directional finish after reorder and rebase.")
 	var buffer := batch.multimesh.buffer
 	var pos := batch.global_transform * Vector3(buffer[3], buffer[7], buffer[11])
 	if not pos.is_equal_approx(MOVED) or not is_equal_approx(buffer[0], cos(PI / 4.0) * 1.5):

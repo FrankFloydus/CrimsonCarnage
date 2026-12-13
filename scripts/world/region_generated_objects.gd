@@ -7,6 +7,7 @@ const TREE_WIND := &"_crimson_catalogue_tree_wind"
 const EDITS := &"regional_object_edits"
 const PICK_SOURCE := &"_regional_pick_source"
 const PICK_PART := &"_regional_pick_part"
+const Directional := preload("directional_material.gd")
 
 signal partition_changed(key: String)
 
@@ -14,7 +15,7 @@ signal partition_changed(key: String)
 # Use the generator's original world XZ, never the transformed position, tile
 # order, height or batch index. Heights and orientations can change on a bake.
 static func source_key(point: Vector3) -> Vector2i:
-	return Vector2i(roundi(point.x * 1000.0), roundi(point.z * 1000.0))
+	return Partition.source_key(point)
 
 
 static func edit_id(partition: String, asset: String, source: Vector2i) -> String:
@@ -43,6 +44,27 @@ class Partition:
 	var sources := {}
 	var edits := {}
 	var incoming := {}
+	var finishes := {}
+
+	static func source_key(point: Vector3) -> Vector2i:
+		return Vector2i(roundi(point.x * 1000.0), roundi(point.z * 1000.0))
+
+	# Index only coated assets. A moved instance keeps its source finish and
+	# bucket, independently of cell visibility, rebases or the edited pose.
+	func finish_for(path: String, source: Vector2i) -> Array:
+		if not finishes.has(path):
+			var variants := {}
+			var runs: Dictionary = data.get_meta(&"object_coatings", {})
+			if runs.has(path):
+				var poses: Array = data.get_meta(&"object_batches")[path]
+				for run: Dictionary in runs[path]:
+					var settings: Dictionary = run.settings
+					for i in range(run.start, run.start + run.count):
+						var key := source_key(poses[i].origin)
+						var bucket := posmod(hash(key), 5) if settings.get("variation", 0.2) > 0 else 2
+						variants[key] = [settings, bucket]
+			finishes[path] = variants
+		return finishes[path].get(source, [])
 
 	func cell_at(point: Vector3) -> Vector2i:
 		var local := tiles.to_local(point)
@@ -86,20 +108,26 @@ class Model:
 	var height := Vector2.ZERO
 	var species: FoliageType
 	var foliage := false
+	var directional := false
 
-	func _init(asset: Resource) -> void:
+	func _init(asset: Resource, finish := []) -> void:
 		species = asset as FoliageType
 		foliage = species != null
+		directional = not finish.is_empty()
 		var source := species.source if species else asset
 		if source is PackedScene:
 			# Inspect a detached copy once. Never run one scene per placement.
 			var model := (source as PackedScene).instantiate()
 			if model:
+				if directional:
+					Directional.apply(model, finish[0], finish[1])
 				_collect(model, Transform3D.IDENTITY)
 				model.free()
 		elif source is Mesh:
 			var instance := MeshInstance3D.new()
 			instance.mesh = source
+			if directional:
+				Directional.apply(instance, finish[0], finish[1])
 			_collect(instance, Transform3D.IDENTITY)
 			instance.free()
 		if species:
@@ -156,6 +184,7 @@ class Model:
 
 var _partitions: Dictionary[String, Partition] = {}
 var _models: Dictionary[Resource, Model] = {}
+var _variants := {}
 var _pending: Dictionary[String, Resource] = {}
 var _waiting_for: Node
 var _edits := {}
@@ -256,6 +285,8 @@ func set_partition(key: String, data: Resource) -> void:
 			if next_assets.get(path) != old_assets[path]:
 				_models.erase(old_assets[path])
 	partition.data = data
+	partition.finishes.clear()
+	_variants.clear()
 	partition.cells.clear()
 	partition.sources.clear()
 	partition.indexed = false
@@ -282,10 +313,15 @@ func source_for(edit: Dictionary) -> Dictionary:
 		part.sources[path] = poses
 	if not part.sources[path].has(edit.source):
 		return {}
-	return {"pose": part.sources[path][edit.source], "asset": assets[path]}
+	return {"pose": part.sources[path][edit.source], "asset": assets[path], "finish": part.finish_for(path, edit.source)}
 
 
-func model_for(asset: Resource) -> Model:
+func model_for(asset: Resource, finish := []) -> Model:
+	if not finish.is_empty():
+		var key := [asset, finish]
+		if not _variants.has(key):
+			_variants[key] = Model.new(asset, finish)
+		return _variants[key]
 	if not _models.has(asset):
 		_models[asset] = Model.new(asset)
 	return _models[asset]
@@ -328,9 +364,10 @@ func _refresh_edits(all := false, replaced := "") -> void:
 					break
 		var dest := target.cell_at(edit.pose.origin) if target.contains(edit.pose.origin) else cell
 		var transfers: Dictionary = target.incoming.get_or_add(dest, {})
-		var batch: Dictionary = transfers.get_or_add(edit.asset, {"asset": original.asset, "poses": [], "ids": []})
+		var batch: Dictionary = transfers.get_or_add(edit.asset, {"asset": original.asset, "poses": [], "ids": [], "finishes": []})
 		batch.poses.append(edit.pose)
 		batch.ids.append(id)
+		batch.finishes.append(original.finish)
 	for part: Partition in _partitions.values():
 		if not is_instance_valid(part.tiles):
 			continue
@@ -390,16 +427,42 @@ func _show_cell(tile: Node, partition: Partition) -> void:
 			poses = filtered
 		if not poses.is_empty():
 			var pick := {"partition": partition.key, "asset": path, "poses": poses} if kit else {}
-			_build(group, model_for(asset), poses, to_tile, preview, pick)
+			var finishes := []
+			if partition.data.get_meta(&"object_coatings", {}).has(path):
+				for pose: Transform3D in poses:
+					finishes.append(partition.finish_for(path, source_key(pose.origin)))
+			_build_variants(group, asset, poses, finishes, to_tile, preview, pick)
 	var transfers: Dictionary = partition.incoming.get(cell, {})
 	for path: String in transfers:
 		var entry: Dictionary = transfers[path]
 		var pick := {"ids": entry.ids, "poses": entry.poses} if kit else {}
-		_build(group, model_for(entry.asset), entry.poses, to_tile, preview, pick)
+		_build_variants(group, entry.asset, entry.poses, entry.finishes, to_tile, preview, pick)
 	if group.get_child_count():
 		tile.add_child(group, false, Node.INTERNAL_MODE_BACK)
 	else:
 		group.free()
+
+
+func _build_variants(group: Node3D, asset: Resource, poses: Array, finishes: Array,
+		to_tile: Transform3D, preview: bool, pick: Dictionary) -> void:
+	if finishes.is_empty() or finishes.all(func(finish: Array) -> bool: return finish.is_empty()):
+		_build(group, model_for(asset), poses, to_tile, preview, pick)
+		return
+	# Up to five MultiMeshes per finish instead of one model per placement.
+	var groups := {}
+	for i in poses.size():
+		var subset: Dictionary = groups.get_or_add(finishes[i], {"poses": [], "ids": []})
+		subset.poses.append(poses[i])
+		if pick.has("ids"):
+			subset.ids.append(pick.ids[i])
+	for finish: Array in groups:
+		var subset: Dictionary = groups[finish]
+		var selection := pick.duplicate()
+		if not selection.is_empty():
+			selection.poses = subset.poses
+			if selection.has("ids"):
+				selection.ids = subset.ids
+		_build(group, model_for(asset, finish), subset.poses, to_tile, preview, selection)
 
 
 func _build(group: Node3D, model: Model, placements: Array, to_tile: Transform3D, preview: bool, pick := {}) -> void:
@@ -424,6 +487,8 @@ func _build(group: Node3D, model: Model, placements: Array, to_tile: Transform3D
 		mesh.instance_count = transforms.size()
 		mesh.buffer = _buffer(transforms, part.pose, seeds)
 		var batch := MultiMeshInstance3D.new()
+		if model.directional:
+			batch.set_meta(&"_crimson_directional_batch", true)
 		if model.foliage:
 			# Dynamic Sky only converts marked MultiMeshes to wind-aware render
 			# materials. Register before entering the tree, as native foliage does.

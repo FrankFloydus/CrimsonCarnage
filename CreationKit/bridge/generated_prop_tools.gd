@@ -103,7 +103,7 @@ func proxy(id: String, container: Node3D) -> Node3D:
 	if original.is_empty():
 		return null
 	var record: Dictionary = known.get(id, edits.get(id, {}))
-	var model := renderer().model_for(original.asset)
+	var model := renderer().model_for(original.asset, original.finish)
 	if model.parts.is_empty():
 		return null
 	var wrapper := Node3D.new()

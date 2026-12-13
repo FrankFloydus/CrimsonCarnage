@@ -58,6 +58,7 @@ func _manual_fixture() -> bool:
 	var rock := MeshInstance3D.new()
 	rock.name = "Rock"
 	rock.mesh = BoxMesh.new()
+	rock.mesh.material = StandardMaterial3D.new()
 	var body := StaticBody3D.new()
 	rock.add_child(body)
 	body.owner = rock
@@ -128,6 +129,7 @@ func _draft(textured: bool) -> Dictionary:
 	}
 	var pebble := rock.merged({"asset": _pebble, "parent": 0, "radius": 1.0, "ground": ""}, true)
 	var palm := rock.merged({"asset": _palm, "radius": 2.0, "ground": ""}, true)
+	rock.directional_material = {"texture_set": _snow, "profile": "snow", "coverage": 0.75, "variation": 0.0}
 	rock.rule_id = "rock"
 	rock.conditions = [{"group":"any","not":true,"items":[{"function":"GetSlope","op":">","value":89.0},{"function":"GetTerrainHeight","op":">","value":200.0,"falloff":0.5,"falloff_mode":"inside"}]}]
 	rock.conditions.append({"function":"GetDistanceToRegionCorner","args":{"corner":[-56.0,-24.0]},"op":"<=","value":140.0})
@@ -164,6 +166,11 @@ func _batches(paths: Dictionary) -> Dictionary:
 			return {}
 		var batches: Dictionary = data.get_meta(&"object_batches", {})
 		var assets: Dictionary = data.get_meta(&"object_assets", {})
+		var coatings: Dictionary = data.get_meta(&"object_coatings", {})
+		if coatings.keys() != [_rock] or coatings[_rock].size() != 1 or coatings[_rock][0].start != 0 \
+				or coatings[_rock][0].count != batches[_rock].size() or coatings[_rock][0].settings.texture_set != _snow:
+			printerr("Directional finish was dropped or assigned to another rule.")
+			return {}
 		var bounds := Rect2(-64 + side * 64, -32, 64, 64)
 		for asset: String in [_rock, _pebble, _palm]:
 			if not assets.get(asset) is Resource or assets[asset].resource_path != asset or batches.get(asset, []).is_empty():
@@ -239,7 +246,8 @@ func _compare_draft(rows: Array, published: Dictionary) -> bool:
 			var key: String = member.part.key
 			var masks := ResourceLoader.load(published.generated_paths[key],"Resource",ResourceLoader.CACHE_MODE_IGNORE)
 			var objects := ResourceLoader.load(published.generated_object_paths[key],"Resource",ResourceLoader.CACHE_MODE_IGNORE)
-			if not RegionGeneration.same_paint(masks,member.result) or objects.get_meta("object_batches") != member.placed.batches:
+			if not RegionGeneration.same_paint(masks,member.result) or objects.get_meta("object_batches") != member.placed.batches \
+					or not Unified.same(objects.get_meta("object_coatings"), member.placed.coatings):
 				ok = false
 				break
 	session.shutdown()
@@ -258,6 +266,11 @@ func _generate_and_replace() -> bool:
 		printerr(initial.get("error", "Expected three temporary models in the region catalogue."))
 		return false
 	var draft := _draft(true)
+	var invalid := draft.duplicate(true)
+	invalid.objects[0].directional_material.texture_set = _rock
+	if _write_regions(initial.revision, [invalid], "save").ok:
+		printerr("Accepted a model as a directional Texture Set.")
+		return false
 	var saved := _write_regions(initial.revision, [draft], "save")
 	if not saved.ok or saved.get("generated_object_paths") != {} or not Unified.same(saved.unified_regions, [draft]):
 		printerr(saved.get("error", "A source-only save lost the object rules or generated instances."))
@@ -272,19 +285,30 @@ func _generate_and_replace() -> bool:
 	var folder := _map_path.get_base_dir().path_join("generated")
 	var original := DirAccess.get_files_at(folder)
 	var objects_only := _draft(false)
+	var restyled := objects_only.duplicate(true)
+	restyled.objects[0].directional_material.variation = 0.2
+	var styled := _write_regions(mixed.revision, [restyled])
+	if not styled.ok:
+		printerr(styled.get("error", "Could not publish directional variation."))
+		return false
+	var styled_batches := _batches(styled.generated_object_paths)
+	original = DirAccess.get_files_at(folder)
 	var before := _map_commits
 	_reject_publication = true
-	var failed := _write_regions(mixed.revision, [objects_only])
+	var failed := _write_regions(styled.revision, [objects_only])
 	_reject_publication = false
-	if failed.ok or _map_commits != before + 1 or FileAccess.get_sha256(_map_path) != mixed.revision \
+	if failed.ok or _map_commits != before + 1 or FileAccess.get_sha256(_map_path) != styled.revision \
 			or DirAccess.get_files_at(folder) != original:
 		printerr("A failed region commit changed the map or leaked generated files. ", failed.get("error", ""))
 		return false
-	var published := _write_regions(mixed.revision, [objects_only])
+	var published := _write_regions(styled.revision, [objects_only])
 	if not published.ok or not published.generated_paths.is_empty() or not Unified.same(published.unified_regions, [objects_only]):
 		printerr(published.get("error", "Could not publish objects independently from landscape textures."))
 		return false
 	var batches := _batches(published.generated_object_paths)
+	if batches != styled_batches or published.generated_object_paths == styled.generated_object_paths:
+		printerr("Changing only the directional material moved objects or reused stale finishes.")
+		return false
 	if batches.size() != 2 or DirAccess.get_files_at(folder).size() != 2:
 		printerr("Old masks or batches survived replacement, or a partition lost its objects.")
 		return false
@@ -316,6 +340,9 @@ func _live_cell(world: StreamingWorld, expected: Dictionary) -> bool:
 			var asset := _rock if batch.mesh is BoxMesh else batch.mesh.resource_path
 			if batch.mesh is CylinderMesh:
 				asset = _palm
+			if child.has_meta(&"_crimson_directional_batch") != (asset == _rock):
+				printerr("Wrong directional batch after streaming.")
+				return false
 			if batch.use_custom_data != (asset == _palm):
 				return false
 			var stride := 16 if batch.use_custom_data else 12

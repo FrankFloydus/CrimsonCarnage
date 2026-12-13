@@ -36,6 +36,8 @@
 namespace {
 constexpr int maxRules = 32;
 constexpr int orderRole = AuthoringTree::orderRole;
+constexpr double directionalCoverage = 0.75;
+constexpr double directionalVariation = 0.20;
 
 QJsonObject defaults() {
     return {{"asset", ""}, {"parent", -1}, {"surface", ""}, {"ground", ""}, {"ground_radius", 1.0},
@@ -258,7 +260,8 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
 
 
     const auto number = [this](QFormLayout *fields, const QString &title, const QString &key,
-            const QString &name, const QString &tip, const QString &suffix, double lo, double hi) {
+            const QString &name, const QString &tip, const QString &suffix, double lo, double hi,
+            bool directional = false) {
         auto *input = new AuthoringNumberBox(details_);
         input->setObjectName("regionObject" + name);
         input->setProperty("key", key);
@@ -269,7 +272,7 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
         input->setRange(lo, hi);
         input->setSingleStep(0.1);
         input->setKeyboardTracking(false);
-        numbers_.append(input);
+        (directional ? directionalNumbers_ : numbers_).append(input);
         AuthoringSliderRange range{lo, hi, 0.1, 84};
         if (key.startsWith("height_")) {
             range = {-500, 3000, 1, 106};
@@ -279,7 +282,10 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
         }
         auto *slider = authoringSlider(input, details_, range);
         addField(fields, title, slider);
-        connect(input, &QDoubleSpinBox::valueChanged, this, [this, key](double value) { edit(key, value); });
+        connect(input, &QDoubleSpinBox::valueChanged, this, [this, key, directional](double value) {
+            if (directional) editDirectionalMaterial(key, value / 100.0);
+            else edit(key, value);
+        });
         return slider;
     };
     number(mainFields_, tr("Density"), "density", "Density",
@@ -304,7 +310,7 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
         return form(box);
     };
     const auto texture = [this](QFormLayout *fields, const QString &title, const QString &key,
-            const QString &name, const QString &tip) {
+            const QString &name, const QString &tip, bool directional = false) {
         auto *combo = compactCombo(details_, "regionObject" + name, tip);
         combo->setEditable(true);
         combo->setInsertPolicy(QComboBox::NoInsert);
@@ -313,8 +319,11 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
         combo->lineEdit()->setClearButtonEnabled(true);
         combo->lineEdit()->setAcceptDrops(false);
         addField(fields, title, combo);
-        connect(combo, &QComboBox::currentIndexChanged, this, [this, key, combo](int index) {
-            if (index >= 0) edit(key, combo->itemData(index).toString());
+        connect(combo, &QComboBox::currentIndexChanged, this, [this, key, combo, directional](int index) {
+            if (index < 0) return;
+            const auto path = combo->itemData(index).toString();
+            if (directional) editDirectionalMaterial(key, path);
+            else edit(key, path);
         });
         connect(combo->lineEdit(), &QLineEdit::editingFinished, this, [this, combo] {
             if (loading_ || combo->currentText() == combo->itemText(combo->currentIndex())) return;
@@ -376,6 +385,27 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
            tr("Lower the model into the terrain in metres. Negative values lift it. Zero keeps the original pivot at ground level."), " m", -50, 50);
     number(variation, tr("Sink ±"), "sink_variance", "SinkVariance",
            tr("Random variation above and below Sink in metres. Zero keeps the same offset for every instance."), " m", 0, 50);
+    directional_ = section("Directional", tr("Directional Material"),
+            tr("Project a permanent coating onto objects placed by this rule."));
+    directionalTexture_ = texture(directional_, tr("Texture Set"), "texture_set", "DirectionalTexture",
+            tr("Choose or drop a saved Texture Set to generate the coating. None turns the coating off."), true);
+    directionalProfile_ = compactCombo(details_, "regionObjectDirectionalProfile",
+            tr("Choose how the coating settles on the model. The selected Texture Set supplies its surface maps."));
+    directionalProfile_->addItem(tr("Snow"), "snow");
+    directionalProfile_->addItem(tr("Ice"), "ice");
+    directionalProfile_->addItem(tr("Sand"), "sand");
+    directionalProfile_->addItem(tr("Moss"), "moss");
+    directionalProfile_->addItem(tr("Ash"), "ash");
+    addField(directional_, tr("Profile"), directionalProfile_);
+    connect(directionalProfile_, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index >= 0) editDirectionalMaterial("profile", directionalProfile_->itemData(index).toString());
+    });
+    number(directional_, tr("Coverage"), "coverage", "DirectionalCoverage",
+            tr("Amount of coating applied to outward-facing surfaces in the profile direction. Default 75%."),
+            " %", 0, 100, true);
+    number(directional_, tr("Variation ±"), "variation", "DirectionalVariation",
+            tr("Vary coverage by this many percentage points in either direction. Default ±20 points. The region seed reproduces the variation."),
+            " %", 0, 100, true);
     footprint_ = section("Footprint", tr("Ground Texture"),
             tr("Paint a Texture Set beneath generated objects."));
     ground_ = texture(footprint_, tr("Texture Set"), "ground", "Ground",
@@ -463,6 +493,7 @@ void RegionObjectEditor::updateMaterials(bool catalogueChanged) {
     auto ground = materials_;
     ground.prepend(QJsonObject{{"path", ""}, {"name", tr("None")}});
     ground_->setModel(new TextureSetListModel(ground, ground_));
+    directionalTexture_->setModel(new TextureSetListModel(ground, directionalTexture_));
 }
 
 void RegionObjectEditor::setRegion(const QJsonObject &region) {
@@ -595,6 +626,9 @@ void RegionObjectEditor::updateDetails() {
     };
     showTexture(surface_, row.value("surface").toString());
     showTexture(ground_, row.value("ground").toString());
+    const auto coating = row.value("directional_material").toObject();
+    showTexture(directionalTexture_, coating.value("texture_set").toString());
+    updateDirectionalControls(coating);
     updateFootprint(row);
     limits_->setRowVisible(legacyClustering_, row.value("distribution").toObject().value("mode").toString().isEmpty());
     ruleControls_->setRule(row, rows_, index, regionId_);
@@ -651,13 +685,29 @@ void RegionObjectEditor::updateFootprint(const QJsonObject &row) {
     }
 }
 
+void RegionObjectEditor::updateDirectionalControls(const QJsonObject &coating) {
+    const QScopedValueRollback guard(loading_, true);
+    const bool active = directionalTexture_->currentIndex() > 0;
+    for (int i = 1; i < directional_->rowCount(); ++i) {
+        directional_->itemAt(i, QFormLayout::LabelRole)->widget()->setEnabled(active);
+        directional_->itemAt(i, QFormLayout::FieldRole)->widget()->setEnabled(active);
+    }
+    directionalProfile_->setCurrentIndex(directionalProfile_->findData(coating.value("profile").toString("snow")));
+    for (auto *input : std::as_const(directionalNumbers_)) {
+        const auto key = input->property("key").toString();
+        const double defaultValue = key == "coverage" ? directionalCoverage : directionalVariation;
+        input->setValue(100.0 * coating.value(key).toDouble(defaultValue));
+    }
+}
+
 void RegionObjectEditor::edit(const QString &key, const QJsonValue &value) {
     auto *item = tree_->currentItem();
     if (loading_ || !item) return;
     const int index = item->data(0, orderRole).toInt();
     auto row = rows_.at(index).toObject();
     if (row.value(key) == value) return;
-    row.insert(key, value);
+    if (value.isUndefined()) row.remove(key);
+    else row.insert(key, value);
     rows_.replace(index, row);
     if (key == "asset" || key == "density") {
         const QSignalBlocker block(tree_);
@@ -668,6 +718,7 @@ void RegionObjectEditor::edit(const QString &key, const QJsonValue &value) {
     if (key == "ground" || key == "ground_edge_noise" || key == "ground_radius" || key == "ground_radius_variance") {
         updateFootprint(row);
     }
+    if (key == "directional_material") updateDirectionalControls(value.toObject());
     if (key == "density" || key == "radius" || key == "parent_radius" || key == "scale_variance") {
         updatePlacementGuide(row);
     }
@@ -679,6 +730,22 @@ void RegionObjectEditor::edit(const QString &key, const QJsonValue &value) {
     if (conditionPreviewChanged && (key.startsWith("slope_") || key.startsWith("height_"))) {
         conditionPreviewChanged(index, {}, {}, key.startsWith("slope_") ? -1 : -3);
     }
+}
+
+void RegionObjectEditor::editDirectionalMaterial(const QString &key, const QJsonValue &value) {
+    const int index = selectedRuleIndex();
+    if (loading_ || index < 0) return;
+    if (key == "texture_set" && value.toString().isEmpty()) {
+        edit("directional_material", QJsonValue(QJsonValue::Undefined));
+        return;
+    }
+    auto coating = rows_.at(index).toObject().value("directional_material").toObject();
+    if (coating.isEmpty()) {
+        if (key != "texture_set") return;
+        coating = {{"profile", "snow"}, {"coverage", directionalCoverage}, {"variation", directionalVariation}};
+    }
+    coating.insert(key, value);
+    edit("directional_material", coating);
 }
 
 // Each structural change returns to generation order first. Walk the new

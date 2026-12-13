@@ -102,8 +102,6 @@ static func _fields(material: Material) -> Array[Dictionary]:
 		result.append(_number("normal_scale", "Normal strength", material.get("normal_scale"), -16.0, 16.0, 0.05, "Strength of the assigned normal map. One uses its authored details."))
 		var scale: Vector3 = material.get("uv1_scale")
 		result.append(_field("uv1_scale", "UV scale", "vector3", [scale.x, scale.y, scale.z], "First UV scale. In triplanar mode all three axes control repetition."))
-		if material.has_method("is_weather_enabled"):
-			result.append(_field("weather_enabled", "Dynamic weather", "bool", material.call("is_weather_enabled"), "Let this material receive wetness, snow and dust from Dynamic Sky."))
 	elif material is ShaderMaterial and material.shader != null:
 		for uniform: Dictionary in material.shader.get_shader_uniform_list():
 			var key: String = uniform.get("name", "")

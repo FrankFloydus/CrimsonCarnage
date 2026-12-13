@@ -333,6 +333,41 @@ int main(int argc, char **argv) {
     CHECK(thumbnail->accessibleDescription().contains("Gravel"));
     item->reject();
     CHECK(commits == conditionBefore + 1);
+
+    auto *directional = editor.findChild<QToolButton *>("regionObjectDirectional");
+    auto *directionalTexture = editor.findChild<QComboBox *>("regionObjectDirectionalTexture");
+    auto *directionalProfile = editor.findChild<QComboBox *>("regionObjectDirectionalProfile");
+    auto *coverage = field("DirectionalCoverage");
+    auto *variation = field("DirectionalVariation");
+    CHECK(directional && directionalTexture && directionalProfile && coverage && variation);
+    editor.selectRule(0);
+    const int coatingRule = editor.selectedRuleIndex();
+    const int beforeCoating = commits;
+    const auto coating = [&] { return rule(coatingRule).value("directional_material").toObject(); };
+    const auto otherRule = rule(1);
+    directional->click();
+    CHECK(coating().isEmpty() && !coverage->isEnabled() && directionalTexture->currentText() == "None");
+    CHECK(drop(directionalTexture, {6, 6}, "res://snow.tres", "Texture Set"));
+    CHECK(commits == beforeCoating + 1 && coating().value("texture_set") == "res://snow.tres");
+    CHECK(coating().value("profile") == "snow" && coating().value("coverage") == 0.75
+        && coating().value("variation") == 0.20);
+    directionalProfile->setCurrentIndex(directionalProfile->findData(QStringLiteral("ice")));
+    coverage->setValue(50);
+    variation->setValue(25);
+    CHECK(commits == beforeCoating + 4 && coating().value("profile") == "ice"
+        && coating().value("coverage") == 0.5 && coating().value("variation") == 0.25);
+    CHECK(rule(1) == otherRule);
+    editor.setRegion(QJsonObject{{"id", "other"}});
+    editor.setRegion(QJsonDocument::fromJson(QJsonDocument(region).toJson()).object());
+    editor.selectRule(coatingRule);
+    CHECK(commits == beforeCoating + 4 && coverage->isEnabled() && coverage->value() == 50
+        && variation->value() == 25 && directionalProfile->currentText() == "Ice");
+    auto *directionalSearch = directionalTexture->lineEdit();
+    CHECK(directionalSearch);
+    directionalSearch->setText("None");
+    directionalSearch->editingFinished();
+    CHECK(commits == beforeCoating + 5 && !rule(coatingRule).contains("directional_material")
+        && !coverage->isEnabled() && rule(1) == otherRule);
     qInfo() << "PASS RegionObjectEditor" << editor.devicePixelRatioF() << editor.minimumSizeHint();
     return 0;
 }

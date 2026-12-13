@@ -46,6 +46,10 @@ if (@($report.issues | Where-Object { $_.severity -eq 'error' }).Count) {
 
 For a record change, check catalogue discovery and the initial read, update one field and save, reopen from disk and inspect an actual consumer. Verify unaffected fields, reference types and resource identity. In a disposable record, make a second edit from the previous revision and confirm the conflict preserves the newer file. Test history and cancellation wherever the form offers them.
 
+## Directional materials
+
+Run [directional_material.gd](../tests/directional_material.gd) with the installed engine against the game project using `--headless --script res://CreationKit/tests/directional_material.gd`. For a rendered check use `--rendering-driver d3d12 --windowed --resolution 512x512` in place of `--headless` and append `-- --render` for Blizzard or `-- --render --rain` for Rain. Expect a green projected top beside a red uncoated top. The rain check also verifies the collision field and splash sub-emitter. Run the generated region object round trip for publication and the region object editor test for UI controls.
+
 ## Qt layout checks
 
 [CMake](../CMakeLists.txt) builds the application. The following standalone harnesses link to the same application objects. Use PowerShell 7. The native window checks create private Windows desktops. The remaining GUI tests use the offscreen platform.

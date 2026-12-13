@@ -46,10 +46,10 @@ static func generate(rows: Array, bounds: Rect2, field: Dictionary, result: Dict
 	if error.is_empty() and not worker.stamps.is_empty():
 		error = worker.paint(result, resolution)
 		if not error.is_empty():
-			return {"ok": false, "error": error, "stamp_failed": true, "batches": worker.batches}
+			return {"ok": false, "error": error, "stamp_failed": true, "batches": worker.batches, "coatings": worker.coatings}
 	if not error.is_empty():
 		return {"ok": false, "error": error, "failure": worker.failure, "stats": worker.stats, "diagnostic":worker.diagnostic}
-	return {"ok": true, "batches": worker.batches, "stats": worker.stats, "diagnostic":worker.diagnostic}
+	return {"ok": true, "batches": worker.batches, "coatings": worker.coatings, "stats": worker.stats, "diagnostic":worker.diagnostic}
 
 
 # Legacy maps retain partition-local ordering. Advanced object plans share
@@ -153,7 +153,7 @@ static func generate_joint(jobs: Array) -> Dictionary:
 				var local := stamp.duplicate()
 				local.shared_border = true
 				worker.stamps.append(local)
-		job.placed = {"ok":true,"batches":worker.batches,"stats":worker.stats,"diagnostic":worker.diagnostic}
+		job.placed = {"ok":true,"batches":worker.batches,"coatings":worker.coatings,"stats":worker.stats,"diagnostic":worker.diagnostic}
 		if not worker.stamps.is_empty():
 			var issue := worker.paint(job.result,job.resolution)
 			if not issue.is_empty():
@@ -249,6 +249,7 @@ class Scatter:
 	var regions: Array[Region] = []
 	var by_order := {}
 	var batches := {}
+	var coatings := {}
 	var stamps: Array[Dictionary] = []
 	var random := RandomNumberGenerator.new()
 	var stamp_random := RandomNumberGenerator.new()
@@ -677,6 +678,14 @@ class Scatter:
 		if not batches.has(rule.asset):
 			var entries: Array[Transform3D] = []
 			batches[rule.asset] = entries
+		# Multiple rules may place the same model with different finishes.
+		# Keep sparse runs alongside the original asset/pose identities.
+		if rule.has("directional_material"):
+			var runs: Array = coatings.get_or_add(rule.asset, [])
+			var start: int = batches[rule.asset].size()
+			if runs.is_empty() or runs[-1].settings != rule.directional_material or runs[-1].start + runs[-1].count != start:
+				runs.append({"start": start, "count": 0, "settings": rule.directional_material})
+			runs[-1].count += 1
 		batches[rule.asset].append(transform)
 		if not str(rule.get("ground", "")).is_empty() and rule.get("ground_opacity", 100.0) > 0.0:
 			cost.stamps += 1

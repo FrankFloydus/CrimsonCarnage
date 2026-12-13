@@ -92,8 +92,7 @@ func _prepare_sky(minutes: int) -> void:
 		_sky.clock_settings = _sky.clock_settings.duplicate() as DynamicSkyClockSettings
 		_sky.clock_settings.time_speed = 0.0
 	var changes := DynamicSkyMaterialWeatherSettings.new() if _sky.material_weather_settings == null else _sky.material_weather_settings.duplicate() as DynamicSkyMaterialWeatherSettings
-	# Show the native coating associated with the current controls immediately.
-	changes.simulate_material_changes = false
+	changes.enabled = false
 	_sky.material_weather_settings = changes
 	_authored_profile = _sky.start_weather
 	if _is_valley and ResourceLoader.exists(CLEAR_PRESET, "DynamicSkyWeather"):

@@ -61,7 +61,7 @@ func setup(stage: Node3D) -> bool:
 		sky.clock_settings = sky.clock_settings.duplicate() as DynamicSkyClockSettings
 		sky.clock_settings.time_speed = 0.0
 	var changes := DynamicSkyMaterialWeatherSettings.new() if sky.material_weather_settings == null else sky.material_weather_settings.duplicate() as DynamicSkyMaterialWeatherSettings
-	changes.simulate_material_changes = false
+	changes.enabled = false
 	sky.material_weather_settings = changes
 	if _weather_presets.has(CLEAR_PRESET):
 		sky.start_weather = _weather_presets[CLEAR_PRESET]

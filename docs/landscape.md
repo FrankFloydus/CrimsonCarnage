@@ -102,7 +102,7 @@ Trees can specify `castShadowRole` and a local `castShadowAlpha` to change the c
 
 ## Paint and weather
 
-The [stock palette](../world/materials/landscape/) supplies `WeatherMaterial3D` resources for manual paint and region generation. The terrain shader blends albedo, normals, roughness, metallic and occlusion. Existing Godot resources can still use the legacy `TerrainAutoMaterial` rules. The portion painted with weather-enabled surfaces receives Dynamic Sky deposits. The base terrain material controls the shared deposit profile. [Terrain weather shader](../shaders/landscape/terrain_weather.gdshaderinc)
+The [stock palette](../world/materials/landscape/) supplies `WeatherMaterial3D` resources for manual paint and region generation. The terrain shader blends albedo, normals, roughness, metallic and occlusion. Existing Godot resources can still use the legacy `TerrainAutoMaterial` rules. Automatic Dynamic Sky deposits are disabled in the shared project configuration, keeping painted ice, snow and sand visible during precipitation. [Directional materials on generated objects](../CreationKit/README.md#generate-objects-in-a-region) leave ground paint intact. [Terrain weather shader](../shaders/landscape/terrain_weather.gdshaderinc)
 
 Use roughness maps and the material's **Metallic Specular** slider to tune the palette. The imported stock maps translate the former shininess values into perceptual roughness. For a rough rock surface, see [Coastal Rock](../world/materials/landscape/coastal_rock.tres).
 

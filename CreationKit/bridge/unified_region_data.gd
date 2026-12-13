@@ -3,6 +3,7 @@ extends RefCounted
 # JSON is the Kit transport. Saved regions keep native materials and weather
 # resources, and world X/Z outlines use the same precision as Curve3D.
 const ArtCatalog := preload("art_catalog.gd")
+const Directional := preload("res://scripts/world/directional_material.gd")
 const MaterialStore := preload("material_store.gd")
 const ObjectGeneration := preload("region_object_generation.gd")
 const PublishedModels := preload("published_models.gd")
@@ -197,6 +198,18 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 			if not path is String or (not path.is_empty() and not _material(path, textures)):
 				return _failure("%s needs a valid Texture Set for %s." % [label, key])
 			row[key] = path
+		if raw.has("directional_material"):
+			if not raw.directional_material is Dictionary:
+				return _failure(label + ": invalid directional material.")
+			var settings: Dictionary = raw.directional_material.duplicate()
+			if reading:
+				settings.texture_set = _path(settings.get("texture_set"))
+			if not settings.get("texture_set") is String or not _material(settings.texture_set, textures):
+				return _failure(label + ": choose a valid directional Texture Set.")
+			var reason := Directional.validate(settings)
+			if not reason.is_empty():
+				return _failure(label + ": " + reason)
+			row.directional_material = settings
 		var issue := _conditions(raw, row, label, textures)
 		if not issue.is_empty():
 			return _failure(issue)
@@ -205,6 +218,9 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 		native.asset = models[asset]
 		native.surface = textures.get(row.surface)
 		native.ground = textures.get(row.ground)
+		if row.has("directional_material"):
+			native.directional_material = row.directional_material.duplicate()
+			native.directional_material.texture_set = textures[row.directional_material.texture_set]
 		stored.append(native)
 	return {"ok": true, "rows": encoded, "stored": stored}
 
@@ -399,7 +415,7 @@ static func _valid_transforms(transforms: Variant) -> bool:
 
 # Bind only explicitly published models. Scene, Mesh and FoliageType resources
 # stay external to this batch, shared across every instance and partition.
-static func object_resource(batches: Dictionary) -> Resource:
+static func object_resource(batches: Dictionary, coatings := {}) -> Resource:
 	if batches.is_empty():
 		return null
 	var assets := {}
@@ -413,6 +429,8 @@ static func object_resource(batches: Dictionary) -> Resource:
 	var resource := Resource.new()
 	resource.set_meta(&"object_batches", batches)
 	resource.set_meta(&"object_assets", assets)
+	if not coatings.is_empty():
+		resource.set_meta(&"object_coatings", coatings)
 	return resource
 
 
@@ -423,6 +441,19 @@ static func valid_object_resource(resource: Resource) -> bool:
 	var assets: Variant = resource.get_meta(&"object_assets", false)
 	if not batches is Dictionary or not assets is Dictionary or batches.is_empty() or batches.size() != assets.size():
 		return false
+	var coatings: Variant = resource.get_meta(&"object_coatings", {})
+	if not coatings is Dictionary:
+		return false
+	for path: Variant in coatings:
+		if not batches.get(path) is Array or not coatings[path] is Array:
+			return false
+		var end := 0
+		for run: Variant in coatings[path]:
+			if not run is Dictionary or not run.get("start") is int or not run.get("count") is int \
+					or run.start < end or run.count <= 0 or run.count > batches[path].size() - run.start \
+					or not run.get("settings") is Dictionary or not Directional.validate(run.settings).is_empty():
+				return false
+			end = run.start + run.count
 	for path: Variant in batches:
 		if not path is String or not _valid_asset(assets.get(path), path) or PublishedModels.entry_type(path).is_empty():
 			return false

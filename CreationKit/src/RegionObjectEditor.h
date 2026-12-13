@@ -51,10 +51,12 @@ private:
     void removeObject();
     void publishTree(bool adding = false);
     void edit(const QString &key, const QJsonValue &value);
+    void editDirectionalMaterial(const QString &key, const QJsonValue &value);
     void updateLabel(QTreeWidgetItem *item);
     void updateDetails();
     void updateMaterials(bool catalogueChanged);
     void updateFootprint(const QJsonObject &row);
+    void updateDirectionalControls(const QJsonObject &coating);
     void updatePlacementGuide(const QJsonObject &row);
 
     QCheckBox *enabled_;
@@ -71,6 +73,8 @@ private:
     QComboBox *parent_;
     QComboBox *surface_;
     QComboBox *ground_;
+    QComboBox *directionalTexture_;
+    QComboBox *directionalProfile_;
     QCheckBox *align_;
     QFormLayout *mainFields_;
     QWidget *nearParent_;
@@ -79,10 +83,12 @@ private:
     QFormLayout *limits_;
     RegionRuleControls *ruleControls_;
     QFormLayout *footprint_;
+    QFormLayout *directional_;
     QLabel *diameter_;
     QList<QWidget *> footprintFields_;
     QWidget *noiseScale_;
     QList<QDoubleSpinBox *> numbers_;
+    QList<QDoubleSpinBox *> directionalNumbers_;
     QString regionId_;
     QJsonArray rows_, assets_, materials_;
     QStringList surfacePaths_;

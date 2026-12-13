@@ -164,8 +164,8 @@ static func _store(file: String, data: Resource, created: Array[String]) -> bool
 
 # Keep object-only partitions independent: terrain_generated_paint requires
 # at least one mask, and changing a placement must not invalidate that mask.
-static func _publish_objects(folder: String, batches: Dictionary, created: Array[String]) -> Resource:
-	var data := Unified.object_resource(batches)
+static func _publish_objects(folder: String, batches: Dictionary, created: Array[String], coatings := {}) -> Resource:
+	var data := Unified.object_resource(batches, coatings)
 	if not data:
 		return null
 	var hash := HashingContext.new()
@@ -175,11 +175,14 @@ static func _publish_objects(folder: String, batches: Dictionary, created: Array
 	for path: String in keys:
 		hash.update(var_to_bytes(path))
 		hash.update(var_to_bytes(batches[path]))
+		if coatings.has(path):
+			hash.update(JSON.stringify(coatings[path], "", true, true).to_utf8_buffer())
 	var file := folder.path_join("object_" + hash.finish().hex_encode() + ".res")
 	if not _store(file, data, created):
 		return null
 	var saved := ResourceLoader.load(file, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
-	if not Unified.valid_object_resource(saved) or saved.get_meta(&"object_batches") != batches:
+	if not Unified.valid_object_resource(saved) or saved.get_meta(&"object_batches") != batches \
+			or not Unified.same(saved.get_meta(&"object_coatings", {}), coatings):
 		return null
 	return ResourceLoader.load(file, "Resource")
 
@@ -350,7 +353,7 @@ static func generate(level: String, records: Array) -> Dictionary:
 			if not placed.ok:
 				return _failure(placed.error, created).merged({"failure":placed.get("failure",{})})
 			if not placed.batches.is_empty():
-				var resource := _publish_objects(folder, placed.batches, created)
+				var resource := _publish_objects(folder, placed.batches, created, placed.coatings)
 				if not resource:
 					return _failure("Could not save and verify generated objects at " + part.storage, created)
 				objects[part.storage] = resource

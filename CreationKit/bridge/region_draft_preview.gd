@@ -507,7 +507,7 @@ static func _finish_generation(job: Dictionary, result: Dictionary, placed: Dict
 		# and the new placements valid. Publication stays strict.
 		job.stamp_error = placed.error
 	if not placed.batches.is_empty():
-		job.objects = Unified.object_resource(placed.batches)
+		job.objects = Unified.object_resource(placed.batches, placed.get("coatings", {}))
 		if not job.objects:
 			job.error = "Unable to load generated models."
 			return

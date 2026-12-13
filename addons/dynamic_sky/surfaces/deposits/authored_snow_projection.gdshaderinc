@@ -13,6 +13,7 @@ uniform vec2 authored_snow_has_normals;
 uniform vec4 authored_snow_relief;
 uniform sampler2D authored_snow_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 authored_snow_optics;
+uniform int authored_snow_roughness_channel = 0;
 uniform bool authored_snow_cliff = false;
 
 varying vec3 authored_snow_world_offset;
@@ -91,7 +92,10 @@ void apply_authored_snow_projection(
 	vec2 uv_dy = dy / repeat_metres;
 	vec3 color = textureGrad(authored_snow_albedo, uv, uv_dx, uv_dy).rgb * authored_snow_color.rgb;
 	r_color = mix(r_color, color, coverage);
-	r_roughness = mix(r_roughness, authored_snow_optics.x * textureGrad(authored_snow_roughness, uv, uv_dx, uv_dy).r, coverage);
+	vec4 roughness_map = textureGrad(authored_snow_roughness, uv, uv_dx, uv_dy);
+	float roughness_value = authored_snow_roughness_channel == 4 ? dot(roughness_map.rgb, vec3(1.0 / 3.0))
+		: roughness_map[clamp(authored_snow_roughness_channel, 0, 3)];
+	r_roughness = mix(r_roughness, authored_snow_optics.x * roughness_value, coverage);
 	r_specular = mix(r_specular, authored_snow_optics.y, coverage);
 	r_metallic = mix(r_metallic, 0.0, coverage);
 	vec2 relief = vec2(0.0);
