@@ -9721,9 +9721,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Enable Sun Light Shaft Bloom",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "sun_shafts_enabled",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Toggles a screen-space radial light shaft pass for this celestial source."
           }
         },
         {
@@ -9756,9 +9762,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Light Shaft Bloom - Scale",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "sun_shafts_strength",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales radial screen-space scattering for this celestial source."
           }
         },
         {
@@ -9791,9 +9803,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Light Shaft Bloom - Max Brightness",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "sun_shafts_max_brightness",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Caps the HDR contribution before display grading."
           }
         },
         {
@@ -9825,9 +9843,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Light Shaft Bloom - Threshold",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "sun_shafts_threshold",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Controls the screen luminance gate used by the radial samples."
           }
         },
         {
@@ -9863,9 +9887,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Light Shaft Bloom - Tint Color",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "sun_shafts_tint",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Sets the RGB tint for this celestial source."
           }
         },
         {
@@ -9895,9 +9925,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Enable Moon Light Shaft Bloom",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "moon_shafts_enabled",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Toggles a screen-space radial light shaft pass for this celestial source."
           }
         },
         {
@@ -9929,9 +9965,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Light Shaft Bloom - Scale",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "moon_shafts_strength",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales radial screen-space scattering for this celestial source."
           }
         },
         {
@@ -9963,9 +10005,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Light Shaft Bloom - Max Brightness",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "moon_shafts_max_brightness",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Caps the HDR contribution before display grading."
           }
         },
         {
@@ -9997,9 +10045,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Light Shaft Bloom - Threshold",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "moon_shafts_threshold",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Controls the screen luminance gate used by the radial samples."
           }
         },
         {
@@ -10035,9 +10089,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Light Shaft Bloom - Tint Color",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "moon_shafts_tint",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Sets the RGB tint for this celestial source."
           }
         },
         {
@@ -13385,9 +13445,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Enable Sun Lens Flare",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_enabled",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses projected sunlight and visibility probes."
           }
         },
         {
@@ -13418,9 +13484,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Lens Flare Type",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_style",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Three built-in styles control the flare elements."
           }
         },
         {
@@ -13453,9 +13525,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Lens Flare Strength",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_strength",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Controls the contribution of the screen-space flare."
           }
         },
         {
@@ -13491,9 +13569,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Lens Flare Tint",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_tint",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Sets the RGB tint of the flare elements."
           }
         },
         {
@@ -13558,9 +13642,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Lens Flare Brightness Threshold",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_threshold",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Controls when scene brightness can trigger the flare."
           }
         },
         {
@@ -13593,7 +13683,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The native screen shader exposes presets. Unreal lens flare component instances have no direct resource equivalent."
           }
         },
         {
@@ -13626,9 +13716,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Scale Flare Elements",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyScreenSettings.xml",
+                "property": "lens_flare_scale",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Changes the size of the procedural flare elements."
           }
         },
         {
@@ -15420,9 +15516,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Use Volumetric Fog",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "enabled",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the native Forward+ volumetric pipeline."
           }
         },
         {
@@ -15454,9 +15556,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Volumetric Fog Distance",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "distance",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Native Forward+ volume reach in meters."
           }
         },
         {
@@ -15488,9 +15596,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Volumetric Fog Extinction",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "minimum_density",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Use Minimum Density for the baseline and Weather Density Multiplier to tune profile-driven fog."
           }
         },
         {
@@ -15521,9 +15635,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Volumetric Scattering Intensity",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "sun_scattering",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the authored sun light scattering value."
           }
         },
         {
@@ -15554,9 +15674,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Volumetric Scattering Intensity",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "moon_scattering",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the authored moon light scattering value."
           }
         },
         {
@@ -15590,9 +15716,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Volumetric Fog Albedo (Day)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "day_albedo",
+                "kind": "native_property"
+              }
+            ],
+            "note": "The three albedos blend with solar elevation."
           }
         },
         {
@@ -15626,9 +15758,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Volumetric Fog Albedo (Dawn/Dusk)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "twilight_albedo",
+                "kind": "native_property"
+              }
+            ],
+            "note": "The three albedos blend with solar elevation."
           }
         },
         {
@@ -15662,9 +15800,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Volumetric Fog Albedo (Night)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "night_albedo",
+                "kind": "native_property"
+              }
+            ],
+            "note": "The three albedos blend with solar elevation."
           }
         },
         {
@@ -16699,9 +16843,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Apply Interior Adjustments",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "enabled",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Physics shelter sampling around the active observer drives this effect."
           }
         },
         {
@@ -16733,9 +16883,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Fog Start Distance in Interior",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "fog_start_offset",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Adds a distance in meters to the start of height fog based on shelter."
           }
         },
         {
@@ -16767,9 +16923,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Density Multiplier in Interior",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "fog_density_multiplier",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales weather height fog and the dynamic volumetric fog layer."
           }
         },
         {
@@ -16801,9 +16963,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Exposure Bias in Interior",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "exposure_bias",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Applies EV bias to the runtime camera exposure."
           }
         },
         {
@@ -16835,9 +17003,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sky Light Intensity Multiplier in Interiors",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "ambient_multiplier",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the native Environment ambient-light contribution."
           }
         },
         {
@@ -16869,9 +17043,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Sun Light Intensity Multiplier in Interiors",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "sun_multiplier",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the active Godot sun energy based on shelter."
           }
         },
         {
@@ -16903,9 +17083,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Moon Light Intensity Multiplier in Interiors",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "moon_multiplier",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the active Godot moon energy based on shelter."
           }
         },
         {
@@ -16937,9 +17123,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Sun Volumetric Scattering in Interiors",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "sun_scattering_offset",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Adds to the native sun's fog scattering."
           }
         },
         {
@@ -16971,9 +17163,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Moon Volumetric Scattering in Interiors",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "moon_scattering_offset",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Adds to the native moon's fog scattering."
           }
         },
         {
@@ -18250,7 +18448,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The main authored environment does not enable a separate Unreal-style image-based flare. Post effects maintain independent settings."
           }
         },
         {
@@ -22757,9 +22955,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Render Global Volumetric Material",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_strength",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Positive noise strength enables a world fog volume and zero uses homogeneous native fog."
           }
         },
         {
@@ -22791,9 +22995,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Scale",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_scale",
+                "kind": "native_property"
+              }
+            ],
+            "note": "World-space feature size in meters."
           }
         },
         {
@@ -22825,9 +23035,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Intensity",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_strength",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Adds procedural variation to the native homogeneous density."
           }
         },
         {
@@ -22859,9 +23075,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Max Samples",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_octaves",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Controls one to four noise octaves. Sampling of the native volume is a renderer setting."
           }
         },
         {
@@ -22893,9 +23115,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Speed Scale",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_speed",
+                "kind": "native_property"
+              }
+            ],
+            "note": "World units per second along the local wind."
           }
         },
         {
@@ -22928,9 +23156,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Offset",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_offset",
+                "kind": "native_property"
+              }
+            ],
+            "note": "World-space offset for the procedural pattern."
           }
         },
         {
@@ -22961,9 +23195,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Fog Noise Outer Distance",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "noise_distance",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Distance at which the additional noise fades around the observer."
           }
         },
         {
@@ -22997,7 +23237,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Interior collision sampling controls observer fog. World-space per-pixel weather mask extinction is outside this integration."
           }
         },
         {
@@ -23030,7 +23270,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Interior collision sampling controls observer fog. World-space per-pixel weather mask extinction is outside this integration."
           }
         },
         {
@@ -23061,9 +23301,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Fog Extinction (Rainy)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "rain_density",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Additional density scales with the blend of local rain."
           }
         },
         {
@@ -23094,9 +23340,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Fog Extinction (Snowy)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "snow_density",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Additional density scales with the blend of local snow."
           }
         },
         {
@@ -23127,9 +23379,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky#Extra Fog Extinction (Dusty)",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyVolumetricFogSettings.xml",
+                "property": "dust_density",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Additional density scales with the blend of local dust."
           }
         },
         {
@@ -23161,7 +23419,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23195,7 +23453,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23229,7 +23487,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23264,7 +23522,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23299,7 +23557,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23334,7 +23592,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23368,7 +23626,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23402,7 +23660,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23436,7 +23694,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23470,7 +23728,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The existing near-ground mist uses weather-driven particles. Sampling fog height from Unreal geometry distance fields requires a separate renderer implementation."
           }
         },
         {
@@ -23502,7 +23760,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -23536,7 +23794,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -23576,7 +23834,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -23609,7 +23867,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -23642,7 +23900,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -23675,7 +23933,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Water regions control observer exposure. The global volume suspends underwater. The native integration has no water-depth volumetric profile or caustic rays."
           }
         },
         {
@@ -31726,12 +31984,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/audio/weather_audio.gd",
-                "property": "cover_probe_distance",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "probe_distance",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Physics shelter rays have a configurable maximum length."
           }
         },
         {
@@ -31834,12 +32092,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/audio/weather_audio.gd",
-                "property": "occlusion_mask",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "collision_mask",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Godot physics layers select occluding geometry."
           }
         },
         {
@@ -31875,12 +32133,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/audio/weather_audio.gd",
-                "property": "cover_sample_interval",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyInteriorAdjustments.xml",
+                "property": "probe_interval",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Controls visual shelter trace cadence."
           }
         },
         {
@@ -34267,8 +34525,8 @@
       "mapping_counts": {
         "internal": 309,
         "excluded": 36,
-        "unmapped": 506,
-        "partial": 56,
+        "unmapped": 463,
+        "partial": 99,
         "source_hidden": 37,
         "mapped": 5
       },
@@ -38355,9 +38613,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Max Material Wetness",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "maximum_wetness",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Caps automatic material coverage and startup coating."
           }
         },
         {
@@ -38394,12 +38658,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/dynamic_sky_weather.gd",
-                "property": "snow_coverage_limit",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "maximum_snow_coverage",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Combines with the weather profile's snow limit on automatic material receivers."
           }
         },
         {
@@ -38431,9 +38695,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Max Dust Coverage",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "maximum_dust_coverage",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Caps automatic material coverage and startup coating."
           }
         },
         {
@@ -38467,9 +38737,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Material Snow Color",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkySurfaceDeposit.xml",
+                "property": "tint",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Use Deposit Catalog's Snow resource or the material's snow override."
           }
         },
         {
@@ -38503,9 +38779,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Material Dust Color",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkySurfaceDeposit.xml",
+                "property": "tint",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Use Deposit Catalog's Dust resource or the material's dust override."
           }
         },
         {
@@ -38538,7 +38820,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Godot uses slope, exposure, and shelter masks. There is no authored wind-facing bias for deposit normals."
           }
         },
         {
@@ -38570,9 +38852,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Material Water Roughness",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyPuddleDeposit.xml",
+                "property": "roughness",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Wet film and puddles each own their PBR roughness."
           }
         },
         {
@@ -38604,9 +38892,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Tiling Water Ripples Scale",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyPuddleDeposit.xml",
+                "property": "ripple_scale",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the shader's rain ripples on puddles."
           }
         },
         {
@@ -38639,7 +38933,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Puddles use analytic ripple motion. A texture-animation frame rate does not apply."
           }
         },
         {
@@ -38669,9 +38963,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Simulate Changing Material State Over Time",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "simulate_material_changes",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Chooses accumulation or an immediate response on automatic material receivers."
           }
         },
         {
@@ -38703,9 +39003,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Wetness Coverage Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "wetting_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the existing gradual approach to target coverage."
           }
         },
         {
@@ -38737,9 +39043,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Wetness Dry Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "drying_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the existing gradual approach to target coverage."
           }
         },
         {
@@ -38771,9 +39083,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Wetness Dry Speed in Sunlight",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "drying_speed_sunlit",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Blends by sunlight and applies the configured temperature influence."
           }
         },
         {
@@ -38805,9 +39123,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Wetness Dry Speed without Sunlight",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "drying_speed_shaded",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Blends by sunlight and applies the configured temperature influence."
           }
         },
         {
@@ -38839,9 +39163,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Snow Coverage Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "snow_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the existing gradual approach to target coverage."
           }
         },
         {
@@ -38873,9 +39203,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Snow Melt Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "thaw_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the existing gradual approach to target coverage."
           }
         },
         {
@@ -38906,9 +39242,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Snow Melt Speed Above Freezing",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "snow_melt_speed_above_freezing",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the temperature-dependent melt rate above freezing."
           }
         },
         {
@@ -38939,9 +39281,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Snow Melt Speed Below Freezing",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "snow_melt_speed_below_freezing",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Adds slow cold snow loss as a fraction of the configured melt speed."
           }
         },
         {
@@ -38973,9 +39321,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Dust Coverage Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "dust_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses the existing gradual approach to target coverage."
           }
         },
         {
@@ -39007,9 +39361,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Dust Clear Duration",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "clear_dust_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Zero retains settled dust until rain washes it away."
           }
         },
         {
@@ -39041,9 +39401,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Dust Clear Speed when Windy",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "dust_clear_speed_windy",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Blends with calm speed using a configurable wind threshold."
           }
         },
         {
@@ -39075,9 +39441,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Dust Clear Speed when Calm",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "dust_clear_speed_calm",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Blends with windy speed using a configurable wind threshold."
           }
         },
         {
@@ -39111,9 +39483,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Melted Snow Coverage Contributes to Wetness",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyMaterialWeatherSettings.xml",
+                "property": "snow_melt_wetness",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Scales the amount of wetness added by melted snow."
           }
         },
         {
@@ -39147,7 +39525,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "Dynamic sky weather does not use surface snow coverage to brighten the height fog inscattering color."
           }
         },
         {
@@ -39183,7 +39561,7 @@
           "godot": {
             "status": "unmapped",
             "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "note": "The material wind path uses local meters per second and plant wind parameters. It has no separate global wind force parameter in Unreal units."
           }
         },
         {
@@ -39215,12 +39593,17 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/dynamic_sky.gd",
-                "property": "climate",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "automatic_weather_enabled",
+                "kind": "native_property"
+              },
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "schedule",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Each climate can opt into weighted automatic forecasts using real seconds, simulated hours, or simulated days."
           }
         },
         {
@@ -39258,9 +39641,20 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Random Weather Change Interval",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "minimum_interval",
+                "kind": "native_property"
+              },
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "maximum_interval",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Samples a range in the authored schedule's time unit."
           }
         },
         {
@@ -39327,9 +39721,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Transition Length",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "blend_seconds",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Uses seconds for actual transition duration."
           }
         },
         {
@@ -39447,12 +39847,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/weather/weather_probability.gd",
-                "property": "seasonal_weights",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "spring_weather",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Typed per-season weather entries pair a profile with a probability weight."
           }
         },
         {
@@ -39504,12 +39904,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/weather/weather_probability.gd",
-                "property": "seasonal_weights",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "summer_weather",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Typed per-season weather entries pair a profile with a probability weight."
           }
         },
         {
@@ -39561,12 +39961,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/weather/weather_probability.gd",
-                "property": "seasonal_weights",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "autumn_weather",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Typed per-season weather entries pair a profile with a probability weight."
           }
         },
         {
@@ -39617,12 +40017,12 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/weather/weather_probability.gd",
-                "property": "seasonal_weights",
-                "kind": "script_export"
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "winter_weather",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Typed per-season weather entries pair a profile with a probability weight."
           }
         },
         {
@@ -39687,9 +40087,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Blend Season Probabilities",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "season_mode",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Calendar Blend interpolates adjacent seasonal weather weights."
           }
         },
         {
@@ -40499,9 +40905,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Summer Temperature Min and Max",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "seasonal_temperature_offsets",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Applies a per-season offset to the rig's authored day and night temperatures. There is no independent min-max range for each season."
           }
         },
         {
@@ -40535,9 +40947,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Autumn Temperature Min and Max",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "seasonal_temperature_offsets",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Applies a per-season offset to the rig's authored day and night temperatures. There is no independent min-max range for each season."
           }
         },
         {
@@ -40571,9 +40989,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Winter Temperature Min and Max",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "seasonal_temperature_offsets",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Applies a per-season offset to the rig's authored day and night temperatures. There is no independent min-max range for each season."
           }
         },
         {
@@ -40607,9 +41031,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Spring Temperature Min and Max",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "seasonal_temperature_offsets",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Applies a per-season offset to the rig's authored day and night temperatures. There is no independent min-max range for each season."
           }
         },
         {
@@ -44878,9 +45308,15 @@
           "category_hidden": false,
           "id": "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Weather#Season Mode",
           "godot": {
-            "status": "unmapped",
-            "targets": [],
-            "note": "No reviewed equivalent Inspector binding in this snapshot. A related subsystem does not establish parameter parity."
+            "status": "partial",
+            "targets": [
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "season_mode",
+                "kind": "native_property"
+              }
+            ],
+            "note": "Climate can select Calendar, Calendar Blend, or Manual."
           }
         },
         {
@@ -44915,12 +45351,17 @@
             "status": "partial",
             "targets": [
               {
-                "path": "addons/dynamic_sky/weather/climate.gd",
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
                 "property": "season",
-                "kind": "script_export"
+                "kind": "native_property"
+              },
+              {
+                "path": "DreadEngine/modules/crimson_world/embedded/dynamic_sky/doc_classes/DynamicSkyClimate.xml",
+                "property": "manual_season_blend",
+                "kind": "native_property"
               }
             ],
-            "note": "Corresponding authored Godot control. Renderer units or behavior differ from Unreal."
+            "note": "Manual mode picks the season and can blend toward the next one."
           }
         },
         {
@@ -54497,8 +54938,8 @@
       "mapping_counts": {
         "internal": 209,
         "source_hidden": 14,
-        "unmapped": 345,
-        "partial": 38,
+        "unmapped": 317,
+        "partial": 66,
         "excluded": 1
       },
       "visible_by_category_count": 384,
@@ -78766,8 +79207,8 @@
     "instance_editable": 1020,
     "visible_by_category": 968,
     "applicable_top_level_controls": 950,
-    "reviewed_mappings": 99,
-    "unmapped_applicable": 851
+    "reviewed_mappings": 170,
+    "unmapped_applicable": 780
   },
   "category_counts": {
     "/Game/UltraDynamicSky/Blueprints/Ultra_Dynamic_Sky": {

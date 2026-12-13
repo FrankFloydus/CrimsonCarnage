@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[sub_resource type="StyleBoxFlat" id="FamilyBackground"]
+content_margin_left = 12.0
+content_margin_right = 12.0
+content_margin_top = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.096, 0.097, 0.084, 0.9)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[node name="FamilyBar" type="PanelContainer"]
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -228.0
+offset_top = 18.0
+offset_right = 228.0
+offset_bottom = 62.0
+grow_horizontal = 2
+theme_override_styles/panel = SubResource("FamilyBackground")
+
+[node name="Row" type="HBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Family" type="OptionButton" parent="Row"]
+custom_minimum_size = Vector2(188, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Inspect family"
+text_overrun_behavior = 3
+
+[node name="Count" type="Label" parent="Row"]
+custom_minimum_size = Vector2(94, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.935, 0.915, 0.84, 1)
+horizontal_alignment = 1
+
+[node name="Overview" type="Button" parent="Row"]
+layout_mode = 2
+text = "Overview"

@@ -19,6 +19,7 @@ public:
 
     QWidget *controls() const { return controls_; }
     void setWeather(const QJsonObject &data);
+    void setEnvironmentDraft(const QJsonObject &data, int minute = -1);
     void setPresetPath(const QString &path);
     void recordSaved(const QString &path, const QJsonObject &data);
 
@@ -79,6 +80,7 @@ private:
     bool catalogueRequested_ = false;
     bool locationDirty_ = false;
     bool weatherDirty_ = true;
+    bool configurationPreview_ = false;
     bool environmentDirty_ = false;
     bool visibilityDirty_ = false;
     bool reloadBaseline_ = false;

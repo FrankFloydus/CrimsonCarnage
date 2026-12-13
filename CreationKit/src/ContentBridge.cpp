@@ -15,7 +15,6 @@ QJsonObject failure(const QString &message) {
 
 ContentBridge::ContentBridge(QObject *parent) : QObject(parent) {
     timeout_.setSingleShot(true);
-    timeout_.setInterval(60000);
     connect(&timeout_, &QTimer::timeout, this, [this] {
         timedOut_ = true;
         process_.kill();
@@ -73,7 +72,10 @@ void ContentBridge::submit(const WorkspacePaths &paths, const QJsonObject &reque
         QStringLiteral("--script"), paths.bridge, QStringLiteral("--"),
         requestPath, job_->filePath(QStringLiteral("response.json"))
     });
-    timeout_.start();
+    const auto action = request.value(QStringLiteral("action")).toString();
+    const bool terrainOperation = action == QStringLiteral("create_worldspace") ||
+            action == QStringLiteral("region_generate") || action == QStringLiteral("region_publish");
+    timeout_.start(terrainOperation ? 60 * 60 * 1000 : 60000);
     process_.start();
 }
 
@@ -84,7 +86,8 @@ void ContentBridge::readResponse(int exitCode, QProcess::ExitStatus exitStatus) 
     const QString diagnostics = QString::fromUtf8(process_.readAllStandardError()).trimmed();
     process_.readAllStandardOutput();
     if (timedOut_) {
-        complete(failure(tr("Godot did not finish the request within one minute.")));
+        complete(failure(timeout_.interval() == 60000 ? tr("Godot did not finish the request within one minute.")
+                                                       : tr("Terrain operation timed out after one hour. Refresh the world before retrying.")));
         return;
     }
 

@@ -1,4 +1,5 @@
 #include "ClimateDialog.h"
+#include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
 #include "AuthoringNumberBox.h"
@@ -134,9 +135,11 @@ ClimateDialog::ClimateDialog(const QJsonObject &data, const QMap<QString, QStrin
     : QDialog(parent), m_data(data), m_weatherNamesByPath(weatherNamesByPath) {
     setObjectName(QStringLiteral("climateDialog"));
     setWindowTitle(creating ? tr("New Climate") : tr("Edit Climate"));
-    resize(690, 550);
+    resize(690, 610);
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(9, 9, 9, 9);
+    layout->setSpacing(5);
     auto *identity = new QFormLayout;
     identity->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     layout->addLayout(identity);
@@ -162,13 +165,13 @@ ClimateDialog::ClimateDialog(const QJsonObject &data, const QMap<QString, QStrin
 
     m_tabs = new QTabWidget(this);
     m_tabs->setObjectName(QStringLiteral("climateTabs"));
-    m_tabs->addTab(buildSettingsPage(), tr("General"));
+    m_tabs->addTab(environmentScroll(buildSettingsPage()), tr("General"));
     m_tabs->setTabToolTip(0, tr("Set the weather schedule, transition duration and season selection for this climate."));
     for (int season = 0; season < int(seasonNames.size()); ++season) {
         m_tabs->addTab(buildSeasonPage(season), seasonNames[season]);
         m_tabs->setTabToolTip(season + 1, tr("Edit the %1 temperature offset and weather weights.").arg(seasonNames[season]));
     }
-    m_forecastTab = m_tabs->addTab(buildForecastPage(), tr("Monthly Forecast"));
+    m_forecastTab = m_tabs->addTab(environmentScroll(buildForecastPage()), tr("Monthly Forecast"));
     m_tabs->setTabToolTip(m_forecastTab, tr("Set absolute temperature ranges and weather probabilities for each calendar month."));
     layout->addWidget(m_tabs, 1);
 
@@ -195,9 +198,17 @@ ClimateDialog::ClimateDialog(const QJsonObject &data, const QMap<QString, QStrin
 QWidget *ClimateDialog::buildSettingsPage() {
     auto *page = new QWidget(this);
     auto *layout = new QVBoxLayout(page);
-    auto *form = new QFormLayout;
-    form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
-    layout->addLayout(form);
+    const auto section = [page, layout](const QString &title) {
+        auto *group = new EnvironmentSection(title, page);
+        layout->addWidget(group);
+        auto *fields = new QFormLayout(group->content);
+        fields->setContentsMargins(6, 0, 0, 3);
+        fields->setVerticalSpacing(4);
+        fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        return fields;
+    };
+    auto *form = section(tr("Weather Schedule"));
 
     m_automaticWeather = new QCheckBox(tr("Choose weather automatically"), page);
     m_automaticWeather->setObjectName(QStringLiteral("climateAutomaticWeather"));
@@ -240,6 +251,7 @@ QWidget *ClimateDialog::buildSettingsPage() {
     form->addRow(formLabel(tr("Transition time"), *m_blendSeconds, page),
             authoringSlider(m_blendSeconds, page, {0, 60, 0.1, 106}));
 
+    form = section(tr("Seasons"));
     m_seasonMode = new QComboBox(page);
     m_seasonMode->setObjectName(QStringLiteral("climateSeasonMode"));
     m_seasonMode->addItems({ tr("Calendar"), tr("Calendar Blend"), tr("Manual") });
@@ -303,7 +315,8 @@ QWidget *ClimateDialog::buildSeasonPage(int season) {
 QWidget *ClimateDialog::buildForecastPage() {
     auto *page = new QWidget(this);
     auto *layout = new QVBoxLayout(page);
-    auto *settings = new QHBoxLayout;
+    auto *settings = new QGridLayout;
+    settings->setColumnStretch(1, 1);
     layout->addLayout(settings);
 
     const QJsonObject forecast = m_data.value(QStringLiteral("monthly_forecast")).toObject();
@@ -311,8 +324,7 @@ QWidget *ClimateDialog::buildForecastPage() {
     m_forecastEnabled->setObjectName(QStringLiteral("climateForecastEnabled"));
     m_forecastEnabled->setChecked(forecast.value(QStringLiteral("enabled")).toBool());
     m_forecastEnabled->setToolTip(tr("Use monthly temperature ranges. When automatic weather is enabled, the forecast also uses each month's weather probabilities."));
-    settings->addWidget(m_forecastEnabled);
-    settings->addStretch(1);
+    settings->addWidget(m_forecastEnabled, 0, 0, 1, 2);
 
     m_forecastSeed = new QSpinBox(page);
     m_forecastSeed->setRange(0, std::numeric_limits<int>::max());
@@ -320,15 +332,15 @@ QWidget *ClimateDialog::buildForecastPage() {
     m_forecastSeed->setObjectName(QStringLiteral("climateForecastSeed"));
     m_forecastSeed->setValue(forecast.value(QStringLiteral("seed")).toInt());
     m_forecastSeed->setToolTip(tr("Seed for repeatable daily temperatures and weather. A different seed changes the forecast for the same dates and settings."));
-    settings->addWidget(formLabel(tr("Seed"), *m_forecastSeed, page));
-    settings->addWidget(authoringSlider(m_forecastSeed, page, {0, 1000000, 1, 105}), 1);
+    settings->addWidget(formLabel(tr("Seed"), *m_forecastSeed, page), 1, 0);
+    settings->addWidget(authoringSlider(m_forecastSeed, page, {0, 1000000, 1, 105}), 1, 1, 1, 3);
 
     m_forecastMonth = new QComboBox(page);
     m_forecastMonth->setObjectName(QStringLiteral("climateForecastMonth"));
     m_forecastMonth->setToolTip(tr("Choose a calendar month to author its temperature ranges and weather probabilities."));
     m_forecastMonth->setAccessibleName(tr("Calendar month"));
-    settings->addWidget(formLabel(tr("Month"), *m_forecastMonth, page));
-    settings->addWidget(m_forecastMonth);
+    settings->addWidget(formLabel(tr("Month"), *m_forecastMonth, page), 0, 2);
+    settings->addWidget(m_forecastMonth, 0, 3);
 
     m_forecastPages = new QStackedWidget(page);
     layout->addWidget(m_forecastPages, 1);
@@ -345,11 +357,16 @@ QWidget *ClimateDialog::buildMonthPage(int month, const QJsonObject &record) {
     auto *page = new QWidget(m_forecastPages);
     auto *layout = new QVBoxLayout(page);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto *temperature = new QGroupBox(tr("Temperature Forecast"), page);
-    layout->addWidget(temperature);
+    auto *section = new EnvironmentSection(tr("Temperature Forecast"), page);
+    layout->addWidget(section);
+    auto *temperature = section->content;
     auto *grid = new QGridLayout(temperature);
-    grid->addWidget(new QLabel(tr("Minimum"), temperature), 1, 0);
-    grid->addWidget(new QLabel(tr("Maximum"), temperature), 2, 0);
+    grid->setContentsMargins(6, 0, 6, 4);
+    grid->setVerticalSpacing(4);
+    grid->setColumnStretch(1, 1);
+    grid->setColumnStretch(2, 1);
+    grid->addWidget(new QLabel(tr("Minimum"), temperature), 0, 1);
+    grid->addWidget(new QLabel(tr("Maximum"), temperature), 0, 2);
 
     Month &fields = m_months[month];
     const QJsonArray ranges = record.value(QStringLiteral("temperature_ranges")).toArray();
@@ -359,14 +376,14 @@ QWidget *ClimateDialog::buildMonthPage(int month, const QJsonObject &record) {
         const double maximum = forecastTemperature(ranges, phase, 1);
         auto *label = new QLabel(QStringLiteral("%1 (%2)").arg(phaseNames[phase], phaseTimes[phase]), temperature);
         label->setToolTip(tr("The forecast blends between these temperature anchors over the in-game day."));
-        grid->addWidget(label, 0, phase + 1);
+        grid->addWidget(label, phase + 1, 0);
 
         auto *minControl = addNumber(temperature, -120.0, 100.0, minimum, 0.1, tr(" °C"), 1);
         minControl->setObjectName(monthPrefix + phaseNames[phase] + QStringLiteral("Minimum"));
         minControl->setAccessibleName(tr("%1 minimum temperature").arg(phaseNames[phase]));
         minControl->setToolTip(tr("Lowest daily forecast temperature in degrees Celsius at %1 in %2.")
                 .arg(phaseTimes[phase], monthNames[month]));
-        grid->addWidget(authoringSlider(minControl, temperature, {-120, 100, 0.1, 76}), 1, phase + 1);
+        grid->addWidget(authoringSlider(minControl, temperature, {-120, 100, 0.1, 76}), phase + 1, 1);
         fields.minimum[phase] = minControl;
 
         auto *maxControl = addNumber(temperature, -120.0, 100.0, maximum, 0.1, tr(" °C"), 1);
@@ -374,14 +391,15 @@ QWidget *ClimateDialog::buildMonthPage(int month, const QJsonObject &record) {
         maxControl->setAccessibleName(tr("%1 maximum temperature").arg(phaseNames[phase]));
         maxControl->setToolTip(tr("Highest daily forecast temperature in degrees Celsius at %1 in %2.")
                 .arg(phaseTimes[phase], monthNames[month]));
-        grid->addWidget(authoringSlider(maxControl, temperature, {-120, 100, 0.1, 76}), 2, phase + 1);
+        grid->addWidget(authoringSlider(maxControl, temperature, {-120, 100, 0.1, 76}), phase + 1, 2);
         fields.maximum[phase] = maxControl;
     }
 
-    auto *distribution = new QHBoxLayout;
-    auto *distributionLabel = new QLabel(tr("Temperature weights"), temperature);
-    distributionLabel->setToolTip(tr("Relative odds of a cool, typical or warm day within the forecast ranges."));
-    distribution->addWidget(distributionLabel);
+    auto *weightSection = new EnvironmentSection(tr("Temperature Weights"), page, false);
+    layout->addWidget(weightSection);
+    auto *distribution = new QFormLayout(weightSection->content);
+    distribution->setContentsMargins(6, 0, 6, 4);
+    distribution->setVerticalSpacing(4);
     const std::array<QString, 3> bands = {tr("Cool"), tr("Typical"), tr("Warm")};
     const QJsonArray weights = record.value(QStringLiteral("temperature_weights")).toArray();
     for (int band = 0; band < static_cast<int>(bands.size()); ++band) {
@@ -391,18 +409,16 @@ QWidget *ClimateDialog::buildMonthPage(int month, const QJsonObject &record) {
         control->setAccessibleName(tr("%1 temperature weight").arg(bands[band]));
         control->setToolTip(tr("Relative probability of a %1 day within %2's ranges. Zero excludes that band.")
                 .arg(bands[band].toLower(), monthNames[month]));
-        distribution->addWidget(formLabel(bands[band], *control, temperature));
-        distribution->addWidget(authoringSlider(control, temperature, {0, 10, 0.1, 66}), 1);
+        distribution->addRow(formLabel(bands[band], *control, temperature),
+                authoringSlider(control, temperature, {0, 10, 0.1, 76}));
         fields.temperatureWeights[band] = control;
     }
-    distribution->addStretch(1);
-    grid->addLayout(distribution, 3, 0, 1, 5);
-
     auto *weather = new QGroupBox(tr("Weather Forecast"), page);
     auto *weatherLayout = new QVBoxLayout(weather);
     fields.weather = addWeatherTable(*weatherLayout, weather, monthNames[month],
             monthPrefix + QStringLiteral("Weather"), record.value(QStringLiteral("weather")).toArray(), true);
     auto *hint = new QLabel(tr("Seasonal weather probabilities apply when no preset has a positive weight."), weather);
+    hint->setWordWrap(true);
     weatherLayout->addWidget(hint);
     layout->addWidget(weather, 1);
     return page;
@@ -410,7 +426,12 @@ QWidget *ClimateDialog::buildMonthPage(int month, const QJsonObject &record) {
 
 QTableWidget *ClimateDialog::addWeatherTable(QVBoxLayout &layout, QWidget *parent, const QString &period,
         const QString &name, const QJsonArray &entries, bool monthly) {
-    auto *table = new QTableWidget(0, 2, parent);
+    auto *table = new EnvironmentTable(parent, 175, [](const QTableWidget &view, int row, int column) -> QVariant {
+        if (column == 1) {
+            return numberValue(*view.cellWidget(row, 1)->findChild<QDoubleSpinBox *>());
+        }
+        return static_cast<QComboBox *>(view.cellWidget(row, 0))->currentText();
+    });
     table->setObjectName(name);
     table->setAccessibleName(tr("%1 weather table").arg(period));
     table->setToolTip(monthly ?
@@ -425,9 +446,8 @@ QTableWidget *ClimateDialog::addWeatherTable(QVBoxLayout &layout, QWidget *paren
     table->verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     table->verticalHeader()->setFixedWidth(32);
     table->verticalHeader()->setDefaultSectionSize(34);
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
-    table->setColumnWidth(1, 175);
+    table->horizontalHeader()->setToolTip(tr("Click a heading to sort. A third click restores the original order. Drag a divider to resize."));
+    table->setMinimumHeight(98);
     layout.addWidget(table, 1);
 
     auto *controls = new QHBoxLayout;
@@ -608,6 +628,11 @@ bool ClimateDialog::validateForecast() {
     const auto warn = [this](int month, QWidget &control, const QString &message) {
         m_tabs->setCurrentIndex(m_forecastTab);
         m_forecastMonth->setCurrentIndex(month);
+        for (auto *parent = control.parentWidget(); parent; parent = parent->parentWidget()) {
+            if (auto *section = dynamic_cast<EnvironmentSection *>(parent)) {
+                section->toggle->setChecked(true);
+            }
+        }
         QMessageBox::warning(this, windowTitle(), message);
         control.setFocus();
         return false;
@@ -722,6 +747,11 @@ void ClimateDialog::accept() {
     if (numberValue(*m_minimumInterval) > numberValue(*m_maximumInterval)) {
         QMessageBox::warning(this, windowTitle(), tr("Maximum interval must be at least the minimum interval."));
         m_tabs->setCurrentIndex(0);
+        for (auto *parent = m_maximumInterval->parentWidget(); parent; parent = parent->parentWidget()) {
+            if (auto *section = dynamic_cast<EnvironmentSection *>(parent)) {
+                section->toggle->setChecked(true);
+            }
+        }
         m_maximumInterval->setFocus();
         return;
     }

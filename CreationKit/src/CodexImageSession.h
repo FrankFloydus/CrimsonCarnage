@@ -46,6 +46,7 @@ private:
     QByteArray output_;
     QByteArray diagnostics_;
     QString reportedError_;
+    QString finalText_;
     bool running_ = false;
     bool cancelled_ = false;
     bool timedOut_ = false;

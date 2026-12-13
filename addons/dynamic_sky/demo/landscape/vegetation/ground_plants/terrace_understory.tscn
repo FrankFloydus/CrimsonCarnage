@@ -13,9 +13,7 @@
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/grass_material.tres" id="grass"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/shrub_material.tres" id="shrub"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/sorrel_material.tres" id="sorrel"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/weather_surface.gd" id="weather"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/foliage_wind.tscn" id="wind"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/demo/landscape/vegetation/forest_patch.gd" id="lod"]
 
 [sub_resource type="MultiMesh" id="lady_fern_0"]
 resource_local_to_scene = true
@@ -245,7 +243,7 @@ buffer = PackedFloat32Array(-0.73282, 0.00000, -0.81142, -0.50710, 0.00000, 1.15
 [node name="Bank00" type="Node3D" parent="."]
 position = Vector3(-15.80000, -0.15035, -8.70000)
 
-[node name="LadyFern" type="MultiMeshInstance3D" parent="Bank00"]
+[node name="LadyFern" type="DynamicSkyDemoForestPatch" parent="Bank00"]
 material_override = ExtResource("frond")
 multimesh = SubResource("lady_fern_0")
 gi_mode = 2
@@ -253,7 +251,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("lady_fern")
 middle_mesh = ExtResource("fern_mid")
 distant_mesh = ExtResource("fern_mid")
@@ -261,8 +258,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank00/LadyFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/LadyFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/LadyFern" instance=ExtResource("wind")]
@@ -270,7 +266,7 @@ flexible_height = 0.82
 bend_per_wind_speed = 0.007
 flutter = 0.22
 
-[node name="YoungFern" type="MultiMeshInstance3D" parent="Bank00"]
+[node name="YoungFern" type="DynamicSkyDemoForestPatch" parent="Bank00"]
 material_override = ExtResource("frond")
 multimesh = SubResource("young_fern_0")
 gi_mode = 2
@@ -278,7 +274,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("young_fern")
 middle_mesh = ExtResource("young_mid")
 distant_mesh = ExtResource("young_mid")
@@ -286,8 +281,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank00/YoungFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/YoungFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/YoungFern" instance=ExtResource("wind")]
@@ -304,8 +298,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank00/BilberryShrub"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/BilberryShrub"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/BilberryShrub" instance=ExtResource("wind")]
@@ -322,8 +315,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank00/WoodSorrel"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/WoodSorrel"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/WoodSorrel" instance=ExtResource("wind")]
@@ -340,8 +332,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank00/FescueBunch"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/FescueBunch"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/FescueBunch" instance=ExtResource("wind")]
@@ -358,8 +349,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank00/SedgeTussock"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/SedgeTussock"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/SedgeTussock" instance=ExtResource("wind")]
@@ -376,8 +366,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank00/MeadowPanicle"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank00/MeadowPanicle"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank00/MeadowPanicle" instance=ExtResource("wind")]
@@ -388,7 +377,7 @@ flutter = 0.22
 [node name="Bank01" type="Node3D" parent="."]
 position = Vector3(0.80000, -0.07931, -6.50000)
 
-[node name="LadyFern" type="MultiMeshInstance3D" parent="Bank01"]
+[node name="LadyFern" type="DynamicSkyDemoForestPatch" parent="Bank01"]
 material_override = ExtResource("frond")
 multimesh = SubResource("lady_fern_1")
 gi_mode = 2
@@ -396,7 +385,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("lady_fern")
 middle_mesh = ExtResource("fern_mid")
 distant_mesh = ExtResource("fern_mid")
@@ -404,8 +392,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank01/LadyFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/LadyFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/LadyFern" instance=ExtResource("wind")]
@@ -413,7 +400,7 @@ flexible_height = 0.82
 bend_per_wind_speed = 0.007
 flutter = 0.22
 
-[node name="YoungFern" type="MultiMeshInstance3D" parent="Bank01"]
+[node name="YoungFern" type="DynamicSkyDemoForestPatch" parent="Bank01"]
 material_override = ExtResource("frond")
 multimesh = SubResource("young_fern_1")
 gi_mode = 2
@@ -421,7 +408,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("young_fern")
 middle_mesh = ExtResource("young_mid")
 distant_mesh = ExtResource("young_mid")
@@ -429,8 +415,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank01/YoungFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/YoungFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/YoungFern" instance=ExtResource("wind")]
@@ -447,8 +432,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank01/BilberryShrub"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/BilberryShrub"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/BilberryShrub" instance=ExtResource("wind")]
@@ -465,8 +449,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank01/WoodSorrel"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/WoodSorrel"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/WoodSorrel" instance=ExtResource("wind")]
@@ -483,8 +466,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank01/FescueBunch"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/FescueBunch"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/FescueBunch" instance=ExtResource("wind")]
@@ -501,8 +483,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank01/SedgeTussock"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/SedgeTussock"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/SedgeTussock" instance=ExtResource("wind")]
@@ -519,8 +500,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank01/MeadowPanicle"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank01/MeadowPanicle"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank01/MeadowPanicle" instance=ExtResource("wind")]
@@ -531,7 +511,7 @@ flutter = 0.22
 [node name="Bank02" type="Node3D" parent="."]
 position = Vector3(-16.10000, -0.06214, -3.40000)
 
-[node name="LadyFern" type="MultiMeshInstance3D" parent="Bank02"]
+[node name="LadyFern" type="DynamicSkyDemoForestPatch" parent="Bank02"]
 material_override = ExtResource("frond")
 multimesh = SubResource("lady_fern_2")
 gi_mode = 2
@@ -539,7 +519,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("lady_fern")
 middle_mesh = ExtResource("fern_mid")
 distant_mesh = ExtResource("fern_mid")
@@ -547,8 +526,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank02/LadyFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/LadyFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/LadyFern" instance=ExtResource("wind")]
@@ -556,7 +534,7 @@ flexible_height = 0.82
 bend_per_wind_speed = 0.007
 flutter = 0.22
 
-[node name="YoungFern" type="MultiMeshInstance3D" parent="Bank02"]
+[node name="YoungFern" type="DynamicSkyDemoForestPatch" parent="Bank02"]
 material_override = ExtResource("frond")
 multimesh = SubResource("young_fern_2")
 gi_mode = 2
@@ -564,7 +542,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("young_fern")
 middle_mesh = ExtResource("young_mid")
 distant_mesh = ExtResource("young_mid")
@@ -572,8 +549,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank02/YoungFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/YoungFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/YoungFern" instance=ExtResource("wind")]
@@ -590,8 +566,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank02/BilberryShrub"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/BilberryShrub"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/BilberryShrub" instance=ExtResource("wind")]
@@ -608,8 +583,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank02/WoodSorrel"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/WoodSorrel"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/WoodSorrel" instance=ExtResource("wind")]
@@ -626,8 +600,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank02/FescueBunch"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/FescueBunch"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/FescueBunch" instance=ExtResource("wind")]
@@ -644,8 +617,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank02/SedgeTussock"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/SedgeTussock"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/SedgeTussock" instance=ExtResource("wind")]
@@ -662,8 +634,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank02/MeadowPanicle"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank02/MeadowPanicle"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank02/MeadowPanicle" instance=ExtResource("wind")]
@@ -674,7 +645,7 @@ flutter = 0.22
 [node name="Bank03" type="Node3D" parent="."]
 position = Vector3(-15.80000, -0.06219, 3.40000)
 
-[node name="LadyFern" type="MultiMeshInstance3D" parent="Bank03"]
+[node name="LadyFern" type="DynamicSkyDemoForestPatch" parent="Bank03"]
 material_override = ExtResource("frond")
 multimesh = SubResource("lady_fern_3")
 gi_mode = 2
@@ -682,7 +653,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("lady_fern")
 middle_mesh = ExtResource("fern_mid")
 distant_mesh = ExtResource("fern_mid")
@@ -690,8 +660,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank03/LadyFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/LadyFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/LadyFern" instance=ExtResource("wind")]
@@ -699,7 +668,7 @@ flexible_height = 0.82
 bend_per_wind_speed = 0.007
 flutter = 0.22
 
-[node name="YoungFern" type="MultiMeshInstance3D" parent="Bank03"]
+[node name="YoungFern" type="DynamicSkyDemoForestPatch" parent="Bank03"]
 material_override = ExtResource("frond")
 multimesh = SubResource("young_fern_3")
 gi_mode = 2
@@ -707,7 +676,6 @@ lod_bias = 0.75
 extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
-script = ExtResource("lod")
 nearby_mesh = ExtResource("young_fern")
 middle_mesh = ExtResource("young_mid")
 distant_mesh = ExtResource("young_mid")
@@ -715,8 +683,7 @@ nearby_distance = 14.0
 distant_distance = 100.0
 patch_radius = 2.0
 
-[node name="Weather" type="Node" parent="Bank03/YoungFern"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/YoungFern"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/YoungFern" instance=ExtResource("wind")]
@@ -733,8 +700,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank03/BilberryShrub"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/BilberryShrub"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/BilberryShrub" instance=ExtResource("wind")]
@@ -751,8 +717,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank03/WoodSorrel"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/WoodSorrel"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/WoodSorrel" instance=ExtResource("wind")]
@@ -769,8 +734,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank03/FescueBunch"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/FescueBunch"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/FescueBunch" instance=ExtResource("wind")]
@@ -787,8 +751,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank03/SedgeTussock"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/SedgeTussock"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/SedgeTussock" instance=ExtResource("wind")]
@@ -805,8 +768,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 8.0
 
-[node name="Weather" type="Node" parent="Bank03/MeadowPanicle"]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="Bank03/MeadowPanicle"]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="Bank03/MeadowPanicle" instance=ExtResource("wind")]

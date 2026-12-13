@@ -1,28 +1,19 @@
-[gd_resource type="Resource" script_class="DynamicSkyWeather" format=3 uid="uid://dekuk7updmq8n"]
+[gd_resource type="DynamicSkyWeather" format=3 uid="uid://dekuk7updmq8n"]
 
-[ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="1_weather"]
-[ext_resource type="Script" uid="uid://2e3giel13lit" path="res://addons/dynamic_sky/weather/modules/weather_dust.gd" id="ws_dust"]
-[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
-[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="ws_wind"]
-
-[sub_resource type="Resource" id="Weather_dust"]
-script = ExtResource("ws_dust")
+[sub_resource type="DynamicSkyWeatherDust" id="Weather_dust"]
 dust = 1.0
 
-[sub_resource type="Resource" id="Weather_fog"]
-script = ExtResource("ws_fog")
+[sub_resource type="DynamicSkyWeatherFog" id="Weather_fog"]
 fog_density = 0.0242869
 fog_height_falloff = 0.002079441542
 fog_amount = 0.1
 
-[sub_resource type="Resource" id="Weather_wind"]
-script = ExtResource("ws_wind")
+[sub_resource type="DynamicSkyWeatherWind" id="Weather_wind"]
 wind = Vector2(2.1, 0.65)
 gustiness = 0.16
 
 [resource]
 resource_name = "Calm Dust"
-script = ExtResource("1_weather")
 fog = SubResource("Weather_fog")
 dust_module = SubResource("Weather_dust")
 wind_module = SubResource("Weather_wind")

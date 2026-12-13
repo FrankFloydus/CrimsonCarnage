@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/weather/weather_zone.gd" id="1_zone"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_region"]
 resource_local_to_scene = true
@@ -15,8 +14,7 @@ _data = {
 }
 point_count = 7
 
-[node name="WeatherZone" type="Node3D" node_paths=PackedStringArray("spline_path")]
-script = ExtResource("1_zone")
+[node name="WeatherZone" type="DynamicSkyWeatherZone" node_paths=PackedStringArray("spline_path")]
 region = SubResource("BoxShape3D_region")
 spline_path = NodePath("Footprint")
 

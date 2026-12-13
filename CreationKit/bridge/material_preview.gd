@@ -112,16 +112,18 @@ func _read_request() -> void:
 			var settings: Variant = request.get("environment", {})
 			response = _environment.apply(settings) if settings is Dictionary else _failure("Invalid Dynamic Sky preview settings.")
 		"reset_camera":
-			_frame_camera()
+			_reset_view(request)
 			response = {"ok": true}
 		"resize":
 			response = {"ok": true}
 		"visibility":
 			var visible: bool = request.get("visible", true) == true
-			if not visible and not _thumbnail_only:
-				_navigation.cancel_input()
-			RenderingServer.viewport_set_update_mode(root.get_viewport_rid(), RenderingServer.VIEWPORT_UPDATE_ALWAYS if visible else RenderingServer.VIEWPORT_UPDATE_DISABLED)
-			Engine.max_fps = 40 if visible else 12
+			if not _thumbnail_only:
+				if not visible:
+					_navigation.cancel_input()
+				# Keep the main viewport intact. The timer still accepts resume and close.
+				RenderingServer.set_render_loop_enabled(visible)
+				Engine.max_fps = 40 if visible else 12
 			response = {"ok": true, "visible": visible}
 		"close":
 			_close_preview.call_deferred()
@@ -320,7 +322,14 @@ func _primitive_mesh(shape: String) -> Mesh:
 			sphere.rings = 32
 			mesh = sphere
 		"plane":
-			mesh = QuadMesh.new()
+			# Turn a second quad around Y so both faces keep upright UVs and
+			# outward normals without changing culling on the authored material.
+			var quad := QuadMesh.new()
+			var plane := SurfaceTool.new()
+			plane.append_from(quad, 0, Transform3D.IDENTITY)
+			var reverse := Basis(Vector3.LEFT, Vector3.UP, Vector3.FORWARD)
+			plane.append_from(quad, 0, Transform3D(reverse, Vector3.ZERO))
+			mesh = plane.commit()
 		"cube":
 			mesh = BoxMesh.new()
 		"rounded_cube":
@@ -373,6 +382,10 @@ func _model_catalogue() -> Dictionary:
 	return {"ok": true, "models": PUBLISHED_MODELS.collect(), "model_root": folder}
 
 
+func _reset_view(_request: Dictionary) -> void:
+	_frame_camera()
+
+
 func _frame_camera() -> void:
 	if not _bounds.has_surface():
 		return
@@ -380,8 +393,10 @@ func _frame_camera() -> void:
 	var extent := maxf(_bounds.size.length(), 0.01)
 	var direction := Vector3(sin(DEFAULT_YAW) * cos(DEFAULT_PITCH), sin(DEFAULT_PITCH), cos(DEFAULT_YAW) * cos(DEFAULT_PITCH))
 	var width_factor := clampf(float(root.size.x) / maxf(float(root.size.y), 1.0), 0.1, 1.0)
-	_camera.set_perspective(_camera.fov, maxf(extent * 0.002, 0.0005), maxf(extent * 14.0, 20.0))
-	_camera.look_at_from_position(center + direction * extent * 1.45 / width_factor, center)
+	var distance := extent * 1.45 / width_factor
+	var far_clip := maxf(maxf(extent * 14.0, 20.0), distance + extent * 2.0)
+	_camera.set_perspective(_camera.fov, maxf(extent * 0.002, 0.0005), far_clip)
+	_camera.look_at_from_position(center + direction * distance, center)
 	_navigation.adopt_view(center, extent)
 
 

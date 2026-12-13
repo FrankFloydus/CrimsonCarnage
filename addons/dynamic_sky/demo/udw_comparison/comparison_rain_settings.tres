@@ -1,13 +1,11 @@
-[gd_resource type="Resource" script_class="DynamicSkyRainSettings" format=3]
+[gd_resource type="DynamicSkyRainSettings" format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/precipitation/rain/rain_settings.gd" id="rain_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_near.tres" id="near"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_middle.tres" id="middle"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/rain/rain_distant.tres" id="distant"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("rain_settings")
 fall_distribution = 1
 near_layer = ExtResource("near")
 middle_layer = ExtResource("middle")

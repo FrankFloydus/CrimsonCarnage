@@ -1,0 +1,5 @@
+[gd_resource type="DynamicSkyInteriorAdjustments" format=3 uid="uid://c4x5xinnj88ac"]
+
+[resource]
+resource_local_to_scene = true
+resource_name = "Interior Adjustments"

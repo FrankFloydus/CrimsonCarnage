@@ -225,7 +225,7 @@ vec3 atmosphere(vec3 direction, bool radiance_bake) {
 	radiance = mix(radiance, dust_scatter, dusty_air);
 	radiance += planet_scatter;
 	vec3 ground = sky_ground * mix(0.004, 0.34, day);
-	return mix(radiance, ground, smoothstep(0.0, 0.085, -direction.y));
+	return mix(radiance, ground, smoothstep(0.0, 0.085, -direction.y)) * weather_sky_tint(sun_y);
 }
 
 #include "res://addons/dynamic_sky/rendering/celestial_appearance.gdshaderinc"

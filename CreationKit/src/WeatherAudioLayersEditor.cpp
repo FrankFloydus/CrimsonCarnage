@@ -27,17 +27,19 @@ WeatherAudioLayersEditor::WeatherAudioLayersEditor(const QJsonArray &layers, con
     }
 
     auto *layout = new QVBoxLayout(this);
+    layout->setSpacing(4);
     list_ = new QListWidget(this);
     list_->setObjectName(QStringLiteral("weatherAudioLayerList"));
     list_->setAccessibleName(tr("Weather audio layer order"));
     list_->setToolTip(tr("Audio layers assigned to this preset. Drop a Weather Sound Layer to add it, or select a layer to move or remove it."));
     list_->setAlternatingRowColors(true);
     list_->setUniformItemSizes(true);
-    list_->setMinimumHeight(72);
-    list_->setMaximumHeight(122);
+    list_->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    list_->setTextElideMode(Qt::ElideMiddle);
     layout->addWidget(list_);
 
     auto *actions = new QHBoxLayout;
+    actions->setSpacing(4);
     add_ = new QPushButton(tr("Add Layer..."), this);
     add_->setObjectName(QStringLiteral("weatherAudioLayerAdd"));
     add_->setToolTip(choices_.isEmpty() ? tr("Create a Weather Audio Layer in the Object Window to add it here.") :
@@ -45,14 +47,18 @@ WeatherAudioLayersEditor::WeatherAudioLayersEditor(const QJsonArray &layers, con
     remove_ = new QPushButton(tr("Remove"), this);
     remove_->setObjectName(QStringLiteral("weatherAudioLayerRemove"));
     remove_->setToolTip(tr("Remove the selected layer reference. Embedded layers retain their saved positions."));
-    up_ = new QPushButton(tr("Move Up"), this);
+    up_ = new QPushButton(tr("Up"), this);
+    up_->setAccessibleName(tr("Move layer up"));
     up_->setObjectName(QStringLiteral("weatherAudioLayerUp"));
     up_->setToolTip(tr("Move the selected audio layer earlier in the list."));
-    down_ = new QPushButton(tr("Move Down"), this);
+    down_ = new QPushButton(tr("Down"), this);
+    down_->setAccessibleName(tr("Move layer down"));
     down_->setObjectName(QStringLiteral("weatherAudioLayerDown"));
     down_->setToolTip(tr("Move the selected audio layer later in the list."));
     for (auto *button : {add_, remove_, up_, down_}) {
         button->setAutoDefault(false);
+        button->setMinimumWidth(button->fontMetrics().horizontalAdvance(button->text()) + 22);
+        button->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         actions->addWidget(button);
     }
     actions->addStretch(1);
@@ -177,6 +183,13 @@ int WeatherAudioLayersEditor::lastEmbeddedRow() const {
 
 void WeatherAudioLayersEditor::updateActions() {
     const int row = list_->currentRow();
+    const int count = list_->count();
+    setTitle(tr("Audio Layers (%1)").arg(count));
+    const int lineHeight = qMax(list_->sizeHintForRow(0), list_->fontMetrics().height() + 2);
+    list_->setFixedHeight(qBound(2, count, 6) * lineHeight + 2 * list_->frameWidth());
+    remove_->setVisible(count > 0);
+    up_->setVisible(count > 1);
+    down_->setVisible(count > 1);
     add_->setEnabled(!choices_.isEmpty() && list_->count() < 32);
     remove_->setEnabled(row > lastEmbeddedRow());
     up_->setEnabled(canMoveLayer(row, row - 1));

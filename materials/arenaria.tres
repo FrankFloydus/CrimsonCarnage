@@ -1,0 +1,8 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://ddxl1lxngk057"]
+
+[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/red_sandstone_A.png" id="1_011b3"]
+
+[resource]
+resource_name = "Arenaria"
+albedo_texture = ExtResource("1_011b3")
+uv1_scale = Vector3(0.1, 0.1, 0.1)

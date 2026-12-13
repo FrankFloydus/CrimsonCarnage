@@ -1,8 +1,8 @@
-[gd_resource type="Resource" script_class="DynamicSkyClockSettings" format=3 uid="uid://d4g7nalvulmnv"]
-
-[ext_resource type="Script" uid="uid://vukdalhcdf5c" path="res://addons/dynamic_sky/weather/clock/clock_settings.gd" id="1_settings"]
+[gd_resource type="DynamicSkyClockSettings" format=3 uid="uid://d4g7nalvulmnv"]
 
 [resource]
+enabled = true
+day_length_seconds = 2160.0
+night_length_seconds = 2160.0
 resource_local_to_scene = true
 resource_name = "Clock Settings"
-script = ExtResource("1_settings")

@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/weather/screen/screen_weather.gd" id="1_screen"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/screen/screen_settings.tres" id="2_settings"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/weather/screen/screen_weather.gdshader" id="3_shader"]
 
@@ -8,9 +7,8 @@
 resource_local_to_scene = true
 shader = ExtResource("3_shader")
 
-[node name="ScreenWeather" type="CanvasLayer"]
+[node name="ScreenWeather" type="DynamicSkyScreenWeather"]
 layer = -5
-script = ExtResource("1_screen")
 settings = ExtResource("2_settings")
 
 [node name="BackBufferCopy" type="BackBufferCopy" parent="."]

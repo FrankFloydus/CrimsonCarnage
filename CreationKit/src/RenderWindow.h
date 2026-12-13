@@ -7,7 +7,7 @@
 class QLabel;
 class PreviewViewport;
 class QStackedLayout;
-class QVBoxLayout;
+class QMenuBar;
 
 class RenderWindow final : public QWidget {
     Q_OBJECT
@@ -23,12 +23,17 @@ public:
     bool activeFor(const QWidget *owner) const;
     bool renderingFor(const QWidget *owner) const;
     bool syncNativeWindow(QWidget *owner, quintptr handle, bool enabled = true);
-    void presentNative(QWidget *owner, const QString &title, QWidget *toolbar = nullptr);
+    QMenuBar *menuBar() const { return menuBar_; }
+    void setStatusWidget(QWidget *widget);
+    void presentNative(QWidget *owner, const QString &title);
     void release(QWidget *owner);
     void clear();
+    void beginObjectDrag(const QString &type, const QString &asset);
+    void endObjectDrag();
 
 signals:
     void presentationChanged();
+    void objectDrag(const QString &asset, QPointF position, bool dropped);
 
 protected:
     bool event(QEvent *event) override;
@@ -43,9 +48,9 @@ private:
     QString title_;
     QWidget *owner_ = nullptr;
     QMetaObject::Connection ownerDestroyed_;
-    QPointer<QWidget> toolbar_;
-    QPointer<QWidget> toolbarParent_;
-    QVBoxLayout *toolbarLayout_ = nullptr;
+    QMenuBar *menuBar_ = nullptr;
+    QPointer<QWidget> status_;
+    QPointer<QWidget> dropSurface_;
     QStackedLayout *pages_ = nullptr;
     QLabel *empty_ = nullptr;
     PreviewViewport *viewport_ = nullptr;

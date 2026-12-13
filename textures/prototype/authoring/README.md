@@ -4,7 +4,7 @@ The worn-concrete source was generated with built-in ImageGen at 1254 × 1254. T
 
 Run `python textures/prototype/authoring/bake_grid_concrete.py` from the project root with NumPy, SciPy, and Pillow. The bake uses a periodic Poisson solve to reduce the tile edge jump, wrapped cubic resampling, and Sobel gradients over a 1.80 m repeat. Broad wear and fine scuffing produce roughness values of 0.57–0.98 before the material multiplier. A separate height band keeps shallow abrasion and quiet worn areas. Its normal slope is approximately 1.8° at the median and 8.9° at the 95th percentile before material strength.
 
-[Normal map](../grid_worn_concrete_normal.webp) · [Roughness map](../grid_worn_concrete_roughness.webp) · [Original reference](grid_worn_concrete_source.png)
+[Normal map](../grid_worn_concrete_N.webp) · [Roughness map](../grid_worn_concrete_R.webp) · [Original reference](grid_worn_concrete_source.png)
 
 The ImageGen prompt was
 

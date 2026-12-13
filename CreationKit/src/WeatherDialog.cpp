@@ -1,4 +1,5 @@
 #include "WeatherDialog.h"
+#include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
 #include "AudioKnob.h"
@@ -88,7 +89,7 @@ public:
         display_->setReadOnly(true);
         display_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         display_->setMinimumWidth(75);
-        auto *browse = new QPushButton(WeatherDialog::tr("Browse..."), this);
+        auto *browse = new QPushButton(WeatherDialog::tr("Browse…"), this);
         browse->setObjectName(name + QStringLiteral("_browse"));
         browse->setToolTip(WeatherDialog::tr("Find a clip or Sound Set by name or project path."));
         browse->setAccessibleName(WeatherDialog::tr("Browse %1").arg(title));
@@ -207,7 +208,7 @@ public:
         layout_ = new QVBoxLayout(this);
         layout_->setContentsMargins(0, 0, 0, 0);
         grid_ = new QGridLayout;
-        grid_->setHorizontalSpacing(8);
+        grid_->setHorizontalSpacing(6);
         grid_->setVerticalSpacing(4);
         grid_->setColumnStretch(1, 1);
         layout_->addLayout(grid_);
@@ -226,6 +227,7 @@ public:
         const QString name = names.value(index, label);
         const int row = index >= 0 ? index : grid_->rowCount();
         auto *caption = new QLabel(name, this);
+        caption->setWordWrap(true);
         caption->setAccessibleName(name);
         caption->setToolTip(sound.toolTip());
         caption->setBuddy(&sound);
@@ -261,9 +263,12 @@ public:
 
     void addShelterField(const QJsonObject &definition, const FieldEditor &field) {
         if (!shelterForm_) {
-            auto *group = new QGroupBox(WeatherDialog::tr("Shelter"), this);
-            shelterForm_ = new QFormLayout(group);
-            shelterInherited_ = new QLabel(group);
+            auto *group = new EnvironmentSection(WeatherDialog::tr("Shelter"), this);
+            shelterForm_ = new QFormLayout(group->content);
+            shelterForm_->setContentsMargins(6, 0, 0, 0);
+            shelterForm_->setVerticalSpacing(4);
+            shelterInherited_ = new QLabel(group->content);
+            shelterInherited_->setWordWrap(true);
             shelterInherited_->setToolTip(WeatherDialog::tr("Cutoff and attenuation applied by the rig when this weather inherits its shelter settings."));
             shelterForm_->addRow(shelterInherited_);
             layout_->addWidget(group);
@@ -301,6 +306,7 @@ public:
             return;
         }
         previewLabel_ = new QLabel(this);
+        previewLabel_->setWordWrap(true);
         previewLabel_->setObjectName(QStringLiteral("weatherAudioPreviewSource"));
         previewLabel_->setToolTip(WeatherDialog::tr("Audio field selected for audition. Select a different field to change the preview source."));
         auto *transportHeader = new QHBoxLayout;
@@ -971,14 +977,14 @@ FieldEditor makeField(const QJsonObject &field, const QString &name, QWidget *pa
 }
 
 QString pageId(const QString &group) {
-    if (group == QStringLiteral("fog")) {
+    if (group == QStringLiteral("general") || group == QStringLiteral("clouds") || group == QStringLiteral("fog")) {
         return QStringLiteral("atmosphere");
     }
     if (group == QStringLiteral("rain_module") || group == QStringLiteral("snow_module") ||
         group == QStringLiteral("dust_module")) {
         return QStringLiteral("precipitation");
     }
-    if (group == QStringLiteral("lightning")) {
+    if (group == QStringLiteral("wind_module") || group == QStringLiteral("lightning")) {
         return QStringLiteral("effects");
     }
     return group;
@@ -995,7 +1001,7 @@ QString pageTitle(const QString &page, const QString &groupTitle) {
         return WeatherDialog::tr("Precipitation");
     }
     if (page == QStringLiteral("effects")) {
-        return WeatherDialog::tr("Effects");
+        return WeatherDialog::tr("Wind && Lightning");
     }
     if (page == QStringLiteral("audio")) {
         return WeatherDialog::tr("Sound");
@@ -1054,7 +1060,7 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
     tabs_->setObjectName(QStringLiteral("weatherTabs"));
     sidebarLayout_->addWidget(tabs_, 1);
 
-    QHash<QString, QGridLayout *> pages;
+    QHash<QString, QVBoxLayout *> pages;
     const auto sourceGroups = data.value(QStringLiteral("groups")).toArray();
     for (const QJsonValue &sourceGroup : sourceGroups) {
         Group group;
@@ -1062,7 +1068,7 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
         const QString id = group.definition.value(QStringLiteral("id")).toString();
         const QString title = group.definition.value(QStringLiteral("label")).toString(id);
         const QString tabId = pageId(id);
-        QGridLayout *page = pages.value(tabId);
+        QVBoxLayout *page = pages.value(tabId);
         if (!page) {
             auto *scroll = new QScrollArea(tabs_);
             scroll->setObjectName(QStringLiteral("weatherPage_") + tabId);
@@ -1070,38 +1076,42 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
             scroll->setWidgetResizable(true);
             auto *content = new QWidget;
             scroll->setWidget(content);
-            page = new QGridLayout(content);
-            page->setContentsMargins(8, 8, 8, 8);
-            page->setSpacing(7);
+            page = new QVBoxLayout(content);
+            page->setContentsMargins(5, 5, 6, 5);
+            page->setSpacing(6);
             page->setAlignment(Qt::AlignTop);
-            page->setColumnStretch(0, 1);
             pages.insert(tabId, page);
             tabs_->addTab(scroll, pageTitle(tabId, title));
         }
 
-        auto *panel = new QGroupBox(id == QStringLiteral("general") ? tr("Weather Settings") : title, page->parentWidget());
+        const bool optional = group.definition.value(QStringLiteral("optional")).toBool();
+        const bool enabled = group.definition.value(QStringLiteral("enabled")).toBool();
+        auto *panel = new EnvironmentSection(id == QStringLiteral("general") ? tr("General") : title,
+                page->parentWidget(), !optional || enabled || tabId != QStringLiteral("precipitation"));
         panel->setObjectName(QStringLiteral("weatherGroup_") + id);
-        auto *panelLayout = new QVBoxLayout(panel);
-        panelLayout->setSpacing(5);
-        if (tabId == QStringLiteral("precipitation")) {
-            const int row = id == QStringLiteral("dust_module") ? 2 : id == QStringLiteral("snow_module") ? 1 : 0;
-            page->addWidget(panel, row, 0, Qt::AlignTop);
-        } else {
-            page->addWidget(panel, 0, 0, Qt::AlignTop);
-        }
+        panel->toggle->setObjectName(QStringLiteral("weatherExpand_") + id);
+        page->addWidget(panel);
 
-        if (group.definition.value(QStringLiteral("optional")).toBool()) {
+        if (optional) {
             group.enabled = new QCheckBox(tr("Enable"), panel);
             group.enabled->setObjectName(QStringLiteral("weatherModule_") + id);
             group.enabled->setAccessibleName(tr("Enable %1").arg(title));
             group.enabled->setToolTip(tr("Include the %1 settings in this weather preset.").arg(title));
-            group.enabled->setChecked(group.definition.value(QStringLiteral("enabled")).toBool());
-            panelLayout->addWidget(group.enabled);
+            group.enabled->setChecked(enabled);
+            panel->header->addWidget(group.enabled);
+            connect(group.enabled, &QCheckBox::toggled, panel->toggle, [toggle = panel->toggle](bool checked) {
+                if (checked) {
+                    toggle->setChecked(true);
+                }
+            });
         }
-        auto *fields = new QWidget(panel);
+        auto *fields = panel->content;
         auto *fieldLayout = new QVBoxLayout(fields);
-        fieldLayout->setContentsMargins(0, 0, 0, 0);
+        fieldLayout->setContentsMargins(6, 0, 0, 3);
+        fieldLayout->setSpacing(4);
         auto *form = new QFormLayout;
+        form->setVerticalSpacing(4);
+        form->setRowWrapPolicy(QFormLayout::WrapLongRows);
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         const auto sourceFields = group.definition.value(QStringLiteral("fields")).toArray();
         auto *soundPanel = id == QStringLiteral("audio") ? new WeatherSoundPanel(sounds, group.definition, fields) : nullptr;
@@ -1123,7 +1133,6 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
             });
             fieldLayout->addWidget(audioLayers_);
         }
-        panelLayout->addWidget(fields);
         for (const QJsonValue &sourceField : sourceFields) {
             const QJsonObject definition = sourceField.toObject();
             const QString key = definition.value(QStringLiteral("key")).toString();

@@ -1,9 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/lightning/lightning.gd" id="1_lightning"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/lightning/lightning.gdshader" id="2_bolt"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/lightning/lightning_flash_glow.gdshader" id="3_flash_glow"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/lightning/cloud_rays.gd" id="4_cloud_rays"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/lightning/cloud_rays.gdshader" id="5_cloud_rays_shader"]
 [ext_resource type="Texture2D" path="res://addons/dynamic_sky/lightning/cloud_ray_weather.res" id="6_cloud_ray_weather"]
 
@@ -29,8 +27,7 @@ size = Vector2(15000, 15000)
 subdivide_width = 95
 subdivide_depth = 95
 
-[node name="LightningStrikes" type="Node3D"]
-script = ExtResource("1_lightning")
+[node name="LightningStrikes" type="DynamicSkyLightning"]
 
 [node name="Bolt" type="MeshInstance3D" parent="."]
 visible = false
@@ -59,7 +56,7 @@ ignore_occlusion_culling = true
 material_override = SubResource("ShaderMaterial_flash_glow")
 mesh = SubResource("QuadMesh_flash_glow")
 
-[node name="CloudRays" type="MeshInstance3D" parent="."]
+[node name="CloudRays" type="DynamicSkyLightningCloudRays" parent="."]
 visible = false
 top_level = true
 cast_shadow = 0
@@ -67,4 +64,3 @@ extra_cull_margin = 180.0
 gi_mode = 0
 material_override = SubResource("ShaderMaterial_cloud_rays")
 mesh = SubResource("PlaneMesh_cloud_rays")
-script = ExtResource("4_cloud_rays")

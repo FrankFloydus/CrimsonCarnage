@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/weather/wind_debris/wind_debris.gd" id="1_script"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/weather/wind_debris/wind_debris_process.gdshader" id="2_process"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/weather/wind_debris/wind_debris_draw.gdshader" id="3_draw"]
 [ext_resource type="Mesh" path="res://addons/dynamic_sky/weather/wind_debris/meshes/curved_leaf.obj" id="4_leaf"]
@@ -57,10 +56,9 @@ shader_parameter/dry_color = Color(0.18, 0.129, 0.088, 1)
 shader_parameter/pale_color = Color(0.36, 0.27, 0.166, 1)
 shader_parameter/vein_contrast = 0.0
 
-[node name="WindDebris" type="Node3D"]
+[node name="WindDebris" type="DynamicSkyWindDebris"]
 top_level = true
 physics_interpolation_mode = 2
-script = ExtResource("1_script")
 enabled = true
 
 [node name="CollisionField" type="GPUParticlesCollisionHeightField3D" parent="."]

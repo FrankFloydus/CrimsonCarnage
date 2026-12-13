@@ -1,0 +1,236 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Crimson Carnage separated branch-strip reprojection"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Leafless Low Scrub 1108473867",
+      "extras": {
+        "preset": "leafless-low-scrub",
+        "seed": 1108473867,
+        "height": 0.67,
+        "spread": 1,
+        "density": 0.73,
+        "variant": "",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.08960000000000001,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.1344
+        },
+        "family": "shrubs",
+        "windScale": 0.32,
+        "index": 1182,
+        "label": "Leafless Low Scrub",
+        "variantLabel": "",
+        "ordinal": 2,
+        "typeFolder": "leafless-low-scrub",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/leafless-low-scrub/leafless-low-scrub-02.gltf",
+        "binRelativePath": "normal/plants/leafless-low-scrub/leafless-low-scrub-02.bin",
+        "category": "plants",
+        "foliageRepresentation": "cutout",
+        "castShadowRole": "bark",
+        "castShadowAlpha": "res://textures/vegetation/dunes_scrub_cards/leafless_low_scrub_02_shadow_alpha.png",
+        "vegetationLighting": {
+          "rolloff": 5.0,
+          "amount": 0.32,
+          "specular_strength": 0.0,
+          "direct_strength": 0.65
+        },
+        "castShadowMesh": "leafless_low_scrub_02_flat_shadow_cards.res"
+      },
+      "children": [
+        1
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 3072,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 3072,
+      "byteLength": 3072,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 6144,
+      "byteLength": 2048,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 8192,
+      "byteLength": 4096,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 12288,
+      "byteLength": 1080,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 13368,
+      "uri": "leafless_low_scrub_02.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 256,
+      "type": "VEC3",
+      "min": [
+        -0.5120033025741577,
+        0.0,
+        -0.4231938123703003
+      ],
+      "max": [
+        0.48740053176879883,
+        0.6700000166893005,
+        0.5009022951126099
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 256,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 256,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 256,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 540,
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2,
+          "texCoord": 0
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0,
+        "scale": 1.0
+      },
+      "name": "Wood and stems",
+      "occlusionTexture": {
+        "index": 2,
+        "texCoord": 0,
+        "strength": 1.0
+      },
+      "doubleSided": true,
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.44
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Dunes small plant color"
+    },
+    {
+      "sampler": 0,
+      "source": 1,
+      "name": "Dunes small plant normals"
+    },
+    {
+      "sampler": 0,
+      "source": 2,
+      "name": "Dunes small plant ORM"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_A.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_N.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_ORM.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    }
+  ]
+}

@@ -70,8 +70,8 @@ WorkspacePaths locateWorkspace() {
         }
         const QString bridge = project.filePath(QStringLiteral("CreationKit/bridge/content_bridge.gd"));
         if (QFileInfo(project.filePath(QStringLiteral("project.godot"))).isFile() && QFileInfo(bridge).isFile()) {
-            const QString localEngine = project.filePath(QStringLiteral("Godot_RPG.exe"));
-            const QString workspaceEngine = QDir::cleanPath(project.filePath(QStringLiteral("../Godot_RPG.exe")));
+            const QString localEngine = project.filePath(QStringLiteral("DreadEngine.exe"));
+            const QString workspaceEngine = QDir::cleanPath(project.filePath(QStringLiteral("../DreadEngine.exe")));
             return {project.absolutePath(), QFileInfo(localEngine).isFile() ? localEngine : workspaceEngine, bridge};
         }
         if (!directory.cdUp()) {
@@ -98,7 +98,13 @@ int main(int argc, char **argv) {
     application.setApplicationName(QStringLiteral("Dread Creation Kit"));
     application.setApplicationVersion(QStringLiteral("0.1.0"));
     application.setOrganizationName(QStringLiteral("Dread Origin"));
-    application.setWindowIcon(QIcon(QStringLiteral(":/branding/dread_creation_kit.ico")));
+    // Let every top-level window inherit the same icon, including the detached tools.
+    const QString iconPath = QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("DreadCreationKit.ico"));
+    QIcon kitIcon(iconPath);
+    if (kitIcon.availableSizes().isEmpty()) {
+        kitIcon = QIcon(QStringLiteral(":/branding/dread_creation_kit.ico"));
+    }
+    application.setWindowIcon(kitIcon);
     Appearance::apply(application);
 
     QCommandLineParser parser;

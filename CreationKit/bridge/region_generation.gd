@@ -1,0 +1,186 @@
+extends RefCounted
+
+# Headless authoring from saved rules or a validated region_publish draft.
+# Only the map publication changes which immutable resources the game loads.
+const Catalog := preload("terrain_catalog.gd")
+const Materials := preload("material_store.gd")
+const MAX_INTERVALS := 4096
+
+
+static func discard(created: Array) -> void:
+	for path: String in created:
+		if path.begins_with("res://world/") and path.get_base_dir().get_file() == "generated" \
+				and path.get_file().begins_with("paint_") and path.ends_with(".res") and Materials._project_path(path):
+			DirAccess.remove_absolute(path)
+
+
+static func _failure(message: String, created: Array = []) -> Dictionary:
+	discard(created)
+	return {"ok": false, "error": message}
+
+
+static func _height(source: String, revisions: Dictionary) -> Image:
+	if not Materials._project_path(source) or not FileAccess.file_exists(source):
+		return null
+	var sha := FileAccess.get_sha256(source)
+	if sha.is_empty() or revisions.get(source, sha) != sha:
+		return null
+	revisions[source] = sha
+	var image := ResourceLoader.load(source, "Image", ResourceLoader.CACHE_MODE_IGNORE) as Image
+	if not image or image.get_format() != Image.FORMAT_RF or image.get_width() < 2 or image.get_height() < 2:
+		return null
+	return image
+
+
+# Samples on a partition seam need the interior neighbour on both sides for
+# the gradient. Outside the whole world, extrapolate the last slope.
+static func _padded(part: Dictionary, parts: Array[Dictionary], revisions: Dictionary) -> Dictionary:
+	var source := _height(part.source, revisions)
+	if not source:
+		return {}
+	var n := source.get_size()
+	var image := Image.create_empty(n.x + 2, n.y + 2, false, Image.FORMAT_RF)
+	image.blit_rect(source, Rect2i(Vector2i.ZERO, n), Vector2i.ONE)
+	for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		var horizontal: bool = direction.x != 0
+		var axis := 0 if horizontal else 1
+		var other := 1 - axis
+		var forward: bool = direction[axis] > 0
+		var dest := Vector2i.ONE
+		dest[axis] = n[axis] + 1 if forward else 0
+		var found := false
+		for candidate in parts:
+			if candidate == part or candidate.offset[other] != part.offset[other]:
+				continue
+			var edge: int = part.offset[axis] + (part.cells[axis] if forward else 0)
+			if candidate.offset[axis] + (0 if forward else candidate.cells[axis]) != edge:
+				continue
+			var adjacent := _height(candidate.source, revisions)
+			if not adjacent or adjacent.get_size()[other] != n[other]:
+				return {}
+			var origin := Vector2i.ZERO
+			origin[axis] = 1 if forward else adjacent.get_size()[axis] - 2
+			var strip := n
+			strip[axis] = 1
+			image.blit_rect(adjacent, Rect2i(origin, strip), dest)
+			found = true
+			break
+		if not found:
+			var pixel := Vector2i.ZERO
+			pixel[axis] = n[axis] - 1 if forward else 0
+			for i in n[other]:
+				pixel[other] = i
+				dest[other] = i + 1
+				var h := 2.0 * source.get_pixelv(pixel).r - source.get_pixelv(pixel - direction).r
+				image.set_pixelv(dest, Color(h, 0, 0))
+	return {"size": n, "heights": image.get_data().to_float32_array()}
+
+
+static func _publish_texture_set(folder: String, result: Dictionary, created: Array[String]) -> Resource:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	var materials: Array[BaseMaterial3D] = []
+	for path: String in result.paths:
+		if not Materials._material_path(path):
+			return null
+		var material := ResourceLoader.load(path, "Material") as BaseMaterial3D
+		if not material or material.resource_path != path:
+			return null
+		materials.append(material)
+		hash.update(var_to_bytes(path))
+	hash.update(var_to_bytes(result.uv))
+	for image: Image in result.weights:
+		hash.update(var_to_bytes(image.get_size()))
+		hash.update(image.get_data())
+	var file := folder.path_join("paint_" + hash.finish().hex_encode() + ".res")
+	if not Materials._project_path(file):
+		return null
+	if not FileAccess.file_exists(file):
+		if DirAccess.make_dir_recursive_absolute(folder) != OK:
+			return null
+		var resource := Resource.new()
+		resource.set_meta("materials", materials)
+		resource.set_meta("uv", result.uv)
+		resource.set_meta("weights", result.weights)
+		var stage := folder.path_join("stage_" + Crypto.new().generate_random_bytes(12).hex_encode() + ".res")
+		if ResourceSaver.save(resource, stage, ResourceSaver.FLAG_COMPRESS) != OK or DirAccess.rename_absolute(stage, file) != OK:
+			DirAccess.remove_absolute(stage)
+			return null
+		created.append(file)
+	var saved := ResourceLoader.load(file, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
+	if not saved or saved.get_script() or saved.get_class() != "Resource" or saved.get_meta("uv", Vector4.ZERO) != result.uv:
+		return null
+	# CACHE_MODE_IGNORE doesn't keep a path. A path is required when the
+	# resource is linked externally from regions.tscn.
+	var weights: Array = saved.get_meta("weights", [])
+	var refs: Array = saved.get_meta("materials", [])
+	if weights.size() != materials.size() or refs.size() != materials.size():
+		return null
+	for i in materials.size():
+		if not refs[i] is BaseMaterial3D or refs[i].resource_path != materials[i].resource_path \
+				or not weights[i] is Image or weights[i].get_format() != Image.FORMAT_R8 \
+				or weights[i].get_size() != result.weights[i].get_size() or weights[i].get_data() != result.weights[i].get_data():
+			return null
+	return ResourceLoader.load(file, "Resource")
+
+
+static func generate(level: String, records: Array) -> Dictionary:
+	if not ClassDB.class_has_method("StreamingWorld", "generate_region_textures"):
+		return _failure("Install the editor with Region Generation support.")
+	if not Catalog.valid_level(level) or not Materials._project_path(level):
+		return _failure("Choose a saved worldspace.")
+	var revisions := {level: FileAccess.get_sha256(level)}
+	var scene := ResourceLoader.load(level, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	var root := scene.instantiate() if scene else null
+	if not root:
+		return _failure("Cannot open the saved terrain.")
+	var parts: Array[Dictionary] = []
+	var key := level.get_file().get_basename()
+	for world in Catalog._partitions(root):
+		var terrain := Catalog._terrain(world)
+		if not terrain or not terrain.storage_path.begins_with("res://data/landscape/" + key + "/"):
+			root.free()
+			return _failure("A terrain partition has no owned storage.")
+		var cells := world.get_cell_count()
+		var intervals := (cells * terrain.paint_resolution).min(Vector2i.ONE * MAX_INTERVALS)
+		parts.append({"bounds": Rect2(Vector2(world.position.x, world.position.z), Vector2(world.get_world_size())),
+				"offset": world.get_meta("cell_offset", Vector2i.ZERO), "cells": cells, "storage": terrain.storage_path,
+				"source": terrain.storage_path.path_join("heightfield.res"), "resolution": intervals + Vector2i.ONE})
+	root.free()
+	if parts.is_empty():
+		return _failure("No saved streaming terrain in this world.")
+	var folder := "res://world/".path_join(key).path_join("generated")
+	var created: Array[String] = []
+	var paint := {}
+	var count := 0
+	var footprints: Array[Rect2] = []
+	for record: Dictionary in records:
+		if not record.get("enabled", true) or not record.get("terrain_enabled", false):
+			continue
+		for polygon: Array in [record.points] + record.get("areas", []):
+			var box := Rect2(Vector2(polygon[0][0], polygon[0][1]), Vector2.ZERO)
+			for point: Array in polygon:
+				box = box.expand(Vector2(point[0], point[1]))
+			footprints.append(box.grow(record.falloff))
+	for part in parts:
+		if not footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
+			continue
+		var field := _padded(part, parts, revisions)
+		if field.is_empty():
+			return _failure("Could not read consistent saved heights at " + part.storage, created)
+		var result: Dictionary = ClassDB.class_call_static("StreamingWorld", "generate_region_textures",
+				records, part.bounds, field.heights, field.size, part.resolution)
+		if not result.get("ok", false):
+			return _failure(result.get("error", "Region generation failed."), created)
+		if result.weights.is_empty():
+			continue
+		var generated := _publish_texture_set(folder, result, created)
+		if not generated:
+			return _failure("Could not save and verify generated landscape textures at " + part.storage, created)
+		paint[part.storage] = generated
+		count += result.weights.size()
+	for path: String in revisions:
+		if revisions[path] != FileAccess.get_sha256(path):
+			return _failure("The saved terrain changed while generating. Generate again.", created)
+	return {"ok": true, "paint": paint, "created": created,
+			"stats": "Generated %d texture masks across %d partitions." % [count, paint.size()]}

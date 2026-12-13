@@ -1,12 +1,12 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://addons/dynamic_sky/surfaces/weather_surface.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_albedo.webp" id="2_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_normal.webp" id="3_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_orm.webp" id="4_orm"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="5_snow_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="6_snow_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="7_snow_orm"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_A.webp" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_N.webp" id="3_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/spruce_bark_ORM.webp" id="4_orm"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_A.webp" id="5_snow_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_N.webp" id="6_snow_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_ORM.webp" id="7_snow_orm"]
 
 [resource]
 shader = ExtResource("1_shader")

@@ -10,6 +10,7 @@ const RESOURCE_FILES := ["tres", "res", "material", "tscn", "scn", "glb", "gltf"
 const TEXTURE_SUFFIXES := ["A", "N", "R", "AO", "M", "ORM", "H", "E", "Opacity"]
 const TOOL_FILES := ["AGENTS.md", "README.md", "LICENSE.md", "LICENSE", "COPYING", "CMakeLists.txt"]
 const RECORD_FOLDERS := {
+	"TerrainAutoMaterial": "res://world/auto_materials/",
 	"DynamicSkyWeather": "res://addons/dynamic_sky/presets/",
 	"DynamicSkyClimate": "res://addons/dynamic_sky/presets/",
 	"WorldSoundDescriptor": "res://data/audio/sound_descriptors/",
@@ -19,6 +20,7 @@ const RECORD_FOLDERS := {
 	"WorldWeatherSoundLayer": "res://data/audio/weather_layers/",
 }
 const CATALOGUE_TYPES := {
+	"TerrainAutoMaterial": "TerrainAutoMaterial",
 	"Weather": "DynamicSkyWeather",
 	"Climate": "DynamicSkyClimate",
 	"Vegetation": "FoliageType",
@@ -253,6 +255,8 @@ func _check_catalogue(catalogue: Dictionary) -> void:
 			var asset := ResourceLoader.load(path, expected)
 			if asset == null:
 				_add("error", "Catalogue Integrity", path, "Godot could not load this %s as %s. Verify the file and its import." % [kind, expected])
+			elif asset is TerrainAutoMaterial and not asset.base_material:
+				_add("error", "Catalogue Integrity", path, "The Auto Material needs a base texture set.")
 			elif asset is FoliageType and asset.source == null:
 				_add("error", "Catalogue Integrity", path, "The FoliageType needs a source scene or mesh.")
 

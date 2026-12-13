@@ -1,10 +1,8 @@
-[gd_resource type="Resource" script_class="DynamicSkyRainLayerSettings" format=3 uid="uid://pyvhprfn1nva"]
+[gd_resource type="DynamicSkyRainLayerSettings" format=3 uid="uid://pyvhprfn1nva"]
 
-[ext_resource type="Script" uid="uid://deltwxr7en5v8" path="res://addons/dynamic_sky/precipitation/rain/rain_layer_settings.gd" id="1_settings"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("1_settings")
 amount = 11200
 lifetime = 1.82
 vertical_offset = 1.25

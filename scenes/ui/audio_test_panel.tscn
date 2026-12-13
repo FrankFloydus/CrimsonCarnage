@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/audio_test_panel.gd" id="1_script"]
+
+[node name="AudioTest" type="VBoxContainer"]
+visible = false
+theme_override_constants/separation = 5
+script = ExtResource("1_script")
+
+[node name="Separator" type="HSeparator" parent="."]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.91, 1)
+theme_override_font_sizes/font_size = 16
+text = "Audio Test"
+
+[node name="ActiveMusic" type="Label" parent="."]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.81, 0.64, 1)
+theme_override_font_sizes/font_size = 13
+text = "Music: None"
+text_overrun_behavior = 3
+
+[node name="MusicActions" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Exploration" type="Button" parent="MusicActions"]
+layout_mode = 2
+tooltip_text = "Play the original exploration loop and end test combat if active."
+text = "Exploration"
+
+[node name="StartCombat" type="Button" parent="MusicActions"]
+layout_mode = 2
+tooltip_text = "Give the combat loop priority over the exploration loop."
+text = "Start Combat"
+
+[node name="EndCombat" type="Button" parent="MusicActions"]
+layout_mode = 2
+tooltip_text = "Let GameAudio return to exploration with its normal fade."
+text = "End Combat"
+
+[node name="StopTest" type="Button" parent="MusicActions"]
+layout_mode = 2
+tooltip_text = "Release the test music and room override and restore the level's normal audio."
+text = "Stop Test"
+
+[node name="ReverbActions" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="ReverbActions"]
+layout_mode = 2
+text = "Reverb"
+
+[node name="Room" type="OptionButton" parent="ReverbActions"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Temporarily compare room profiles. Original restores the level's acoustic space."
+
+[node name="PlayCue" type="Button" parent="ReverbActions"]
+layout_mode = 2
+tooltip_text = "Play the same dry knock through the Acoustic bus to compare the reverb tail."
+text = "Play Cue"
+
+[node name="ActiveSpace" type="Label" parent="."]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.81, 0.64, 1)
+theme_override_font_sizes/font_size = 13
+text = "Acoustic space: None"
+text_overrun_behavior = 3
+
+[node name="Refresh" type="Timer" parent="."]
+wait_time = 0.2
+
+[connection signal="visibility_changed" from="." to="." method="_visibility_changed"]
+[connection signal="pressed" from="MusicActions/Exploration" to="." method="_start_exploration"]
+[connection signal="pressed" from="MusicActions/StartCombat" to="." method="_start_combat"]
+[connection signal="pressed" from="MusicActions/EndCombat" to="." method="_end_combat"]
+[connection signal="pressed" from="MusicActions/StopTest" to="." method="_stop_test"]
+[connection signal="item_selected" from="ReverbActions/Room" to="." method="_select_reverb"]
+[connection signal="pressed" from="ReverbActions/PlayCue" to="." method="_play_cue"]
+[connection signal="timeout" from="Refresh" to="." method="_update_status"]

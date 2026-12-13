@@ -1,0 +1,9 @@
+[gd_resource type="WorldMusicType" format=3]
+
+[ext_resource type="WorldSoundDescriptor" path="res://data/audio/sound_descriptors/test_exploration_track.tres" id="1_track"]
+
+[resource]
+resource_name = "Exploration - Below the Dunes"
+tracks = Array[WorldSoundDescriptor]([ExtResource("1_track")])
+priority = 45
+fade_seconds = 1.8

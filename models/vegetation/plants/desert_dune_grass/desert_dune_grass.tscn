@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://models/vegetation/plants/desert_dune_grass/mesh.res" id="1_mesh"]
+[ext_resource type="ShaderMaterial" path="res://models/vegetation/plants/desert_dune_grass/desert_dune_grass_material.tres" id="2_material"]
+
+[node name="DesertDuneGrass" type="MeshInstance3D"]
+cast_shadow = 0
+extra_cull_margin = 0.12
+mesh = ExtResource("1_mesh")
+material_override = ExtResource("2_material")
+metadata/preserve_plant_assembly = true

@@ -1,11 +1,9 @@
-[gd_resource type="Resource" script_class="DynamicSkyLookSettings" format=3 uid="uid://c11lbusbuocp0"]
+[gd_resource type="DynamicSkyLookSettings" format=3 uid="uid://c11lbusbuocp0"]
 
-[ext_resource type="Script" uid="uid://ujx3m8p6elul" path="res://addons/dynamic_sky/rendering/sky_look_settings.gd" id="1_settings"]
 
 [resource]
 resource_local_to_scene = true
 resource_name = "Sky Look"
-script = ExtResource("1_settings")
 night_sky_horizon = Color(0.05304657, 0.0764828, 0.12657242, 1)
 night_sky_zenith = Color(0.00696187, 0.01207195, 0.02715824, 1)
 night_sky_glow_lighting = 0.55

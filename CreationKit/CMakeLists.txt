@@ -7,6 +7,8 @@ qt_add_executable(DreadCreationKit WIN32
     src/main.cpp
     src/MainWindow.h
     src/MainWindow.cpp
+    src/RecordTableModel.h
+    src/RecordTableModel.cpp
     src/RenderWindow.h
     src/RenderWindow.cpp
     src/PreviewWeatherState.h
@@ -14,6 +16,10 @@ qt_add_executable(DreadCreationKit WIN32
     src/WarningsWindow.cpp
     src/ContentBridge.h
     src/ContentBridge.cpp
+    src/RegionTextureEditor.h
+    src/RegionTextureEditor.cpp
+    src/EnvironmentDialog.cpp
+    src/EnvironmentDialog.h
     src/ClimateDialog.h
     src/ClimateDialog.cpp
     src/WeatherDialog.h
@@ -26,8 +32,26 @@ qt_add_executable(DreadCreationKit WIN32
     src/GeneratorDialog.cpp
     src/RegionDialog.h
     src/RegionDialog.cpp
+    src/TerrainTextureThumbnail.h
+    src/TextureSetListModel.h
+    src/MaterialThumbnails.h
+    src/MaterialThumbnails.cpp
+    src/RegionBrushSession.h
+    src/RegionBrushSession.cpp
+    src/RegionMap.h
+    src/RegionMap.cpp
     src/CellView.h
     src/CellView.cpp
+    src/WorldspaceDialog.cpp
+    src/WorldspaceDialog.h
+    src/CellMap.cpp
+    src/CellMap.h
+    src/WorldObjectPanel.cpp
+    src/WorldObjectPanel.h
+    src/LandscapeToolOptions.cpp
+    src/LandscapeToolOptions.h
+    src/TerrainLayerPanel.cpp
+    src/TerrainLayerPanel.h
     src/SoundDialog.h
     src/SoundDialog.cpp
     src/AudioRecordDialog.h
@@ -42,12 +66,18 @@ qt_add_executable(DreadCreationKit WIN32
     src/AssetImport.cpp
     src/ProjectImageReader.h
     src/ProjectImageReader.cpp
+    src/ImagePreview.h
+    src/ImagePreview.cpp
     src/ImageInspectorDialog.h
     src/ImageInspectorDialog.cpp
     src/MaterialEditorDialog.h
     src/MaterialEditorDialog.cpp
     src/MaterialPreviewPane.h
     src/MaterialPreviewPane.cpp
+    src/TextureLabStorage.cpp
+    src/TextureLabStorage.h
+    src/TextureLabPane.cpp
+    src/TextureLabPane.h
     src/CodexImageSession.h
     src/CodexImageSession.cpp
     src/TextureAuthoring.h
@@ -70,6 +100,12 @@ target_link_libraries(DreadCreationKit PRIVATE Qt6::Widgets Qt6::Svg)
 if(WIN32)
     set(DREAD_KIT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/dread_creation_kit.ico")
     configure_file(assets/dread_creation_kit.rc.in dread_creation_kit.rc @ONLY)
+    # Share the same artwork with Windows shortcuts, the Qt windows and the PE resource.
+    add_custom_command(TARGET DreadCreationKit POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${DREAD_KIT_ICON}"
+                "$<TARGET_FILE_DIR:DreadCreationKit>/DreadCreationKit.ico"
+        VERBATIM
+    )
     if(MINGW)
         # Windres's preprocessor mishandles include directories containing spaces.
         set(dread_icon_object "${CMAKE_CURRENT_BINARY_DIR}/dread_creation_kit_icon.o")

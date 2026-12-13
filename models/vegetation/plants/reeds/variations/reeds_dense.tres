@@ -1,0 +1,80 @@
+[gd_resource type="FoliageType" format=4]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_reeds_cards/dunes_reeds_cards_A.png" id="1_8leoj"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_reeds_cards/dunes_reeds_cards_ORM.png" id="2_mf54l"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_reeds_cards/dunes_reeds_cards_N.png" id="3_dbosg"]
+
+[sub_resource type="WeatherMaterial3D" id="WeatherMaterial3D_6gaum"]
+resource_name = "Reeds Cutout"
+transparency = 2
+alpha_scissor_threshold = 0.35
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("1_8leoj")
+metallic_texture = ExtResource("2_mf54l")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_mf54l")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.72
+normal_texture = ExtResource("3_dbosg")
+ao_enabled = true
+ao_texture = ExtResource("2_mf54l")
+backlight_enabled = true
+backlight = Color(0.23, 0.23, 0.23, 1)
+texture_repeat = false
+foliage_wind = Vector4(0, 1.5654999, 0.012524, 0.42)
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_b05yt"]
+_surfaces = [{
+"aabb": AABB(-1.0290121, -0.013664082, -0.9276097, 2.03644, 1.5917906, 1.8971889),
+"attribute_data": PackedByteArray("8IDvO/X8dD7wgO87wlRCPqP8Ij71/HQ+o/wiPsJUQj7wgO87kSgRPqP8Ij6RKBE+8IDvO8D4vz2j/CI+wPi/PbL8MT74/Hc+svwxPsNMQz6nvqY++Px3Pqe+pj7DTEM+svwxPpAkED6nvqY+kCQQPrL8MT66+Lk9p76mPrr4uT2uPq4+7HxsPq4+rj7AnD8+/P77Pux8bD78/vs+wJw/Pq4+rj6UDBQ+/P77PpQMFD6uPq4+0fjQPfz++z7R+NA9gr8BP/p8ej6CvwE/xBhEPqmfKD/6fHo+qZ8oP8QYRD6CvwE/j0wPPqmfKD+PTA8+gr8BP7X4tD2pnyg/tfi0PaxfLD+GfoY+rF8sP8oESj7TP1M/hn6GPtM/Uz/KBEo+rF8sP4kACT7TP1M/iQAJPqxfLD+Q+I890z9TP5D4jz3X/1Y/gf6APtf/Vj/GUEY+/t99P4H+gD7+330/xlBGPtf/Vj+MaAw+/t99P4xoDD7X/1Y/pfikPf7ffT+l+KQ9"),
+"format": 34359742487,
+"index_count": 108,
+"index_data": PackedByteArray("AAABAAIAAgABAAMAAQAEAAMAAwAEAAUABAAGAAUABQAGAAcACAAJAAoACgAJAAsACQAMAAsACwAMAA0ADAAOAA0ADQAOAA8AEAARABIAEgARABMAEQAUABMAEwAUABUAFAAWABUAFQAWABcAGAAZABoAGgAZABsAGQAcABsAGwAcAB0AHAAeAB0AHQAeAB8AIAAhACIAIgAhACMAIQAkACMAIwAkACUAJAAmACUAJQAmACcAKAApACoAKgApACsAKQAsACsAKwAsAC0ALAAuAC0ALQAuAC8A"),
+"material": SubResource("WeatherMaterial3D_6gaum"),
+"name": "Reeds Cutout",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("E3V7vy74yzx6uNq+SYZ/v0txBT9Xj8a+yaYHPy74yzzvKjw+l5MDP0txBT81fWQ+6LyBv6JjgD9u/7K+IkD/PqJjgD+CzoU+q7aDv58Ovj/Ja5++FVn3Pp8Ovj9pXpk+9/fVPZhwxD0rpme/1qgSPiimFT+FpWO/sYzyvphwxD1/tQY/RLbeviimFT8ktgo/fS05PsKIhz94wF+/CnDLvsKIhz8zmw4/HLJfPnI+xD893Vu/uS24vnI+xD9rfhI/8VNtvgAAAAAOFVi/ZM5DvsYX7T5MW1+/eKBAPwAAAABfwQ8/7wNLP8YX7T4XfQg/1HwbvqGdaT+Mama/UhhVP6GdaT/YbQE/iFbmvedWrj/Ud22/tixfP+dWrj8zvfQ+ZfOAP1DfX7xXRyG/UGt6P73Y7D7W9Cu/RDc+vlDfX7yfbVI+MCVcvr3Y7D6jtyc+mylzP77EbD+FUTa/+St5vr7EbD+vefw96edrP8CNsT84sEC/YxmLvsCNsT83lKk9HXnbvAAAAAApBL2+wrrDvcVaCT+lx7u+maihPAAAAAB3ZXY/RwZJvcVaCT+4A3c/70MmvrdWhz8Al7q+PlDtvbdWhz8JnHc/fKpqvgwAyj9eZrm+SQY7vgwAyj9ZNng/XQpCPwAAAADOlFw+zqVCP8jaBz9pJJE+HsI4vwAAAAAVwIg+qiY4v8jaBz8bmqs+Hj1DP13chT9X9LI+XY83v13chT8Bas0+b9RDP1fLxz8oyNQ+Dfg2v1fLxz/XPe8+bl0aeCfb/z9uXRp4J9v/P25dGngn2/8/bl0aeCfb/z9uXRp4J9v/P25dGngn2/8/bl0aeCfb/z9uXRp4J9v/P+QHdaopWwBA5Ad1qilbAEDkB3WqKVsAQOQHdaopWwBA5Ad1qilbAEDkB3WqKVsAQOQHdaopWwBA5Ad1qilbAEAUOh+JtbQAQBQ6H4m1tABAFDofibW0AEAUOh+JtbQAQBQ6H4m1tABAFDofibW0AEAUOh+JtbQAQBQ6H4m1tABAIAn0MLY0AEAgCfQwtjQAQCAJ9DC2NABAIAn0MLY0AEAgCfQwtjQAQCAJ9DC2NABAIAn0MLY0AEAgCfQwtjQAQPcR3nFQhP8/9xHecVCE/z/3Ed5xUIT/P/cR3nFQhP8/9xHecVCE/z/3Ed5xUIT/P/cR3nFQhP8/9xHecVCE/z8iDij8UQQAQCIOKPxRBABAIg4o/FEEAEAiDij8UQQAQCIOKPxRBABAIg4o/FEEAEAiDij8UQQAQCIOKPxRBABA")
+}]
+
+[sub_resource type="PackedScene" id="PackedScene_y8gf6"]
+resource_name = "Reeds Dense"
+[node name="Reeds Dense" type="Node3D" unique_id=1697474314]
+metadata/flora_variation = {
+&"appearance": "normal",
+&"card_fraction": 1.0,
+&"form": "",
+&"height_scale": 1.01,
+&"plant_type": 1,
+&"preset": "reeds",
+&"receive_weather": true,
+&"season": "summer",
+&"seed": 2112,
+&"spread": 1.08,
+&"wind_enabled": true
+}
+metadata/flora_source = "res://models/vegetation/plants/reeds/reeds_02.gltf"
+metadata/wind_height_weights = {
+"bend": [[0.0, 0.0], [0.04, 0.015], [0.08, 0.085], [0.13, 0.203], [0.25, 0.372], [0.45, 0.611], [0.7, 0.837], [1.0, 1.0]],
+"flutter": [[0.0, 0.0], [0.25, 0.3], [0.5, 0.78], [0.75, 1.0], [1.0, 1.0]]
+}
+metadata/wind_height_defaults = {
+"bend": [[0.0, 0.0], [0.04, 0.015], [0.08, 0.085], [0.13, 0.203], [0.25, 0.372], [0.45, 0.611], [0.7, 0.837], [1.0, 1.0]],
+"flutter": [[0.0, 0.0], [0.25, 0.3], [0.5, 0.78], [0.75, 1.0], [1.0, 1.0]]
+}
+metadata/flora_tags = PackedStringArray("Wetland", "Freshwater", "Riparian", "Aquatic", "Grass")
+metadata/wind_height_channels = ["bend", "flutter"]
+metadata/_crimson_generated_plant = true
+
+[node name="Foliage" type="MeshInstance3D" parent="." unique_id=777771813]
+extra_cull_margin = 0.6224428
+mesh = SubResource("ArrayMesh_b05yt")
+
+[resource]
+resource_name = "Reeds Dense"
+source = SubResource("PackedScene_y8gf6")
+tags = PackedStringArray("Wetland", "Freshwater", "Riparian", "Aquatic", "Grass")

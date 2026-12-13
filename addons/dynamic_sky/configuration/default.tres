@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="DynamicSkyConfiguration" format=3]
+[gd_resource type="DynamicSkyConfiguration" format=3]
 
 [ext_resource type="Shader" path="res://addons/dynamic_sky/rendering/dynamic_sky.gdshader" id="1_ng7s4"]
 [ext_resource type="Texture3D" path="res://addons/dynamic_sky/rendering/reference_sdr_filmic_remap.res" id="reference_filmic"]
@@ -17,10 +17,8 @@
 [ext_resource type="CompressedTexture3D" path="res://addons/dynamic_sky/rendering/color_modes/simple_sun_color.png" id="9_kuumv"]
 [ext_resource type="Texture2D" path="res://addons/dynamic_sky/rendering/cloud_modes/static_cloud_dome_lighting.png" id="10_wcx84"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/screen/screen_settings.tres" id="11_imxnk"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/configuration/dynamic_sky_configuration.gd" id="12_yr2uq"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/clear.tres" id="13_rh7dq"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/wind/wind_settings.tres" id="14_hm2g2"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="14_kuumv"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/overcast.tres" id="15_wcx84"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/cloudy.tres" id="16_e2l26"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/rain.tres" id="16_imxnk"]
@@ -36,6 +34,8 @@
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/wind/wind_shake_settings.tres" id="24_yr2uq"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/presets/calm_dust.tres" id="25_gh2dq"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/weather/exposure/exposure_settings.tres" id="26_exposure"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/exposure/volumetric_fog_settings.tres" id="authoring_volumetric_fog_settings"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/exposure/interior_adjustments.tres" id="authoring_interior_adjustments"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/precipitation/snow/snow_settings.tres" id="authoring_snow_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/airborne_settings.tres" id="authoring_airborne_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/particle_settings.tres" id="authoring_particles"]
@@ -181,11 +181,10 @@ adjustment_color_correction = ExtResource("reference_filmic")
 [resource]
 resource_local_to_scene = true
 resource_name = "Dynamic Sky Configuration"
-script = ExtResource("12_yr2uq")
 daylight_color = Color(1, 1, 1, 1)
 moon_energy = 0.0485
 clock_settings = ExtResource("authoring_clock")
-weather_presets = Array[ExtResource("14_kuumv")]([ExtResource("13_rh7dq"), ExtResource("21_e2l26"), ExtResource("16_e2l26"), ExtResource("15_wcx84"), ExtResource("18_ilcll"), ExtResource("19_ltulo"), ExtResource("16_imxnk"), ExtResource("18_rh7dq"), ExtResource("22_ocihi"), ExtResource("17_yr2uq"), ExtResource("20_tn708"), ExtResource("25_gh2dq"), ExtResource("19_hm2g2")])
+weather_presets = Array[DynamicSkyWeather]([ExtResource("13_rh7dq"), ExtResource("21_e2l26"), ExtResource("16_e2l26"), ExtResource("15_wcx84"), ExtResource("18_ilcll"), ExtResource("19_ltulo"), ExtResource("16_imxnk"), ExtResource("18_rh7dq"), ExtResource("22_ocihi"), ExtResource("17_yr2uq"), ExtResource("20_tn708"), ExtResource("25_gh2dq"), ExtResource("19_hm2g2")])
 wind_settings = ExtResource("14_hm2g2")
 wind_fog_settings = ExtResource("22_imxnk")
 drive_height_fog_from_weather = true
@@ -193,6 +192,8 @@ wind_shake_settings = ExtResource("24_yr2uq")
 environment = SubResource("Environment_ilcll")
 screen_settings = ExtResource("11_imxnk")
 exposure_settings = ExtResource("26_exposure")
+volumetric_fog_settings = ExtResource("authoring_volumetric_fog_settings")
+interior_adjustments = ExtResource("authoring_interior_adjustments")
 rainbow_settings = ExtResource("rainbow_defaults")
 rain_settings = ExtResource("authoring_rain")
 cloud_shadow_settings = ExtResource("authoring_cloud_shadow")

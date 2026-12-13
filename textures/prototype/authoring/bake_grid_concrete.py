@@ -75,12 +75,12 @@ def bake():
     inverse_length = 1.0 / np.sqrt(1.0 + slope_squared)
     # OpenGL tangent normals reverse the downward image-space Y derivative.
     normal = np.stack((-dx * inverse_length, dy * inverse_length, inverse_length), axis=-1)
-    save_map(normal * 0.5 + 0.5, "grid_worn_concrete_normal.webp")
+    save_map(normal * 0.5 + 0.5, "grid_worn_concrete_N.webp")
 
     variation = np.abs(surface - medium)
     scuff = robust_range(ndimage.gaussian_filter(variation, 7.0, mode="wrap"), 8.0, 96.0)
     roughness = resample(0.57 + 0.41 * smooth_curve(wear * 0.87 + scuff * 0.13))
-    save_map(roughness, "grid_worn_concrete_roughness.webp")
+    save_map(roughness, "grid_worn_concrete_R.webp")
     angles = np.degrees(np.arctan(np.sqrt(slope_squared)))
     print(f"{source.width} × {source.height} source, {SIZE} × {SIZE} baked maps")
     print("Normal angle p50/p95 degrees:", np.round(np.percentile(angles, [50, 95]), 2))

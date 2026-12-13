@@ -1,0 +1,164 @@
+extends SceneTree
+
+# --headless --path DreadOrigin --script res://CreationKit/tests/world_weather_preview.gd
+# For the D3D12 emitter check, replace --headless with --rendering-driver d3d12 and append -- --render.
+const WorldWeather := preload("../bridge/world_weather_preview.gd")
+const PRESETS := "res://addons/dynamic_sky/presets/"
+const SKY := "res://addons/dynamic_sky/dynamic_sky.tscn"
+const WORK := "res://.godot/creation_kit"
+
+var _failed := false
+var _camera: Camera3D
+var _sky: DynamicSky
+var _weather := WorldWeather.new()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _check(condition: bool, message: String) -> void:
+	if not condition:
+		_failed = true
+		push_error(message)
+
+
+func _save_map(path: String, x: float) -> bool:
+	var map := Node3D.new()
+	map.name = "ClimateRegions"
+	map.set_meta("_creation_kit_region_map", true)
+	var zone := DynamicSkyWeatherZone.new()
+	zone.name = "Winter"
+	map.add_child(zone)
+	zone.owner = map
+	zone.region_mode = DynamicSkyWeatherZone.SPLINE
+	zone.spline_height_range = Vector2(-30, 30)
+	zone.weather = load(PRESETS + "light_snow.tres")
+	zone.falloff = 10.0
+	var footprint := Path3D.new()
+	footprint.name = "Footprint"
+	zone.add_child(footprint)
+	footprint.owner = map
+	footprint.curve = Curve3D.new()
+	for point in [Vector3(-10, 0, -10), Vector3(10, 0, -10), Vector3(10, 0, 10), Vector3(-10, 0, 10)]:
+		footprint.curve.add_point(point + Vector3(x, 0, 0))
+	footprint.curve.closed = true
+	zone.spline_path = footprint
+	var packed := PackedScene.new()
+	var result := packed.pack(map) == OK and ResourceSaver.save(packed, path) == OK
+	map.free()
+	return result
+
+
+func _save_environment(path: String, hour: float, sun: float) -> bool:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if not file:
+		return false
+	file.store_line('[gd_resource type="DynamicSkyConfiguration" format=3]')
+	file.store_line('[ext_resource type="DynamicSkyWeather" path="%sclear.tres" id="1"]' % PRESETS)
+	file.store_line('[resource]')
+	file.store_line('start_weather = ExtResource("1")')
+	file.store_line("use_system_time = true")
+	file.store_line("day_length_seconds = 48.0")
+	file.store_line("time_of_day = %f" % hour)
+	file.store_line("sun_energy = %f" % sun)
+	file.close()
+	return true
+
+
+func _move(x: float) -> Dictionary:
+	_camera.position = Vector3(x, 2.0, 0)
+	for frame in 3:
+		await process_frame
+	return _sky.get("_view_weather")
+
+
+func _exercise(map_path: String, profile_path: String) -> void:
+	var level := Node3D.new()
+	var map := (load(map_path) as PackedScene).instantiate()
+	level.add_child(map)
+	_sky = (load(SKY) as PackedScene).instantiate() as DynamicSky
+	_sky.time_of_day = 11.0
+	_sky.start_weather = load(PRESETS + "clear.tres")
+	level.add_child(_sky)
+	_camera = Camera3D.new()
+	root.add_child(_camera)
+	_camera.make_current()
+	_weather.prepare(level, _sky, {})
+	root.add_child(level)
+	_check(_weather.apply({"time_default": true}).ok, "Could not start World")
+	var initial := await _move(28)
+	_check(is_zero_approx(initial.snow) and is_equal_approx(_sky.time_of_day, 11.0), "Expected Clear and the level's time")
+	var transition := await _move(15)
+	var inside := await _move(0)
+	var light: Dictionary = (load(PRESETS + "light_snow.tres") as DynamicSkyWeather).sample()
+	_check(transition.snow > 0.0 and transition.snow < inside.snow, "The camera missed the falloff")
+	_check(is_equal_approx(inside.snow, light.snow) and is_equal_approx(inside.cloud_coverage, light.cloud_coverage),
+			"The world lost its snow or clouds")
+	if DisplayServer.get_name() != "headless":
+		for tick in 10:
+			await physics_frame
+		var flakes := _sky.get_node_or_null("Precipitation/Snowfall/SnowParticles") as GPUParticles3D
+		_check(flakes != null and flakes.emitting and flakes.is_visible_in_tree(), "Missing active snow in Winter")
+		print("Snow across the region ", [initial.snow, transition.snow, inside.snow],
+				" and clouds ", [initial.cloud_coverage, transition.cloud_coverage, inside.cloud_coverage])
+	_weather.apply({"weather_effects": false})
+	var disabled := await _move(0)
+	_check(is_zero_approx(disabled.snow) and not _sky.particle_settings.enabled, "Snow still active with effects off")
+	if DisplayServer.get_name() != "headless":
+		for tick in 10:
+			await physics_frame
+		var particles := _sky.get_node_or_null("Precipitation/Snowfall/SnowParticles") as GPUParticles3D
+		_check(particles == null or not particles.emitting or not particles.is_visible_in_tree(),
+				"Snow particles stayed active after switching off weather")
+	_weather.apply({"weather": PRESETS + "snow.tres"})
+	var forced := await _move(0)
+	var forced_outside := await _move(28)
+	_check(forced.snow > 0.0 and is_equal_approx(forced.snow, forced_outside.snow), "The override followed a zone")
+	_check(_weather.apply({"weather": ""}).ok, "Cannot return to World")
+	var again := await _move(0)
+	_check(is_equal_approx(again.snow, light.snow), "World did not restore the region")
+	_check(_save_map(map_path, 50.0), "Could not publish changed footprint")
+	_check(_weather.apply({"region_revision": 1}).ok, "Could not reload changed map")
+	var old_zone := await _move(0)
+	var new_zone := await _move(50)
+	_check(is_zero_approx(old_zone.snow) and is_equal_approx(new_zone.snow, light.snow), "Stale weather boundaries")
+	_check(_save_environment(profile_path, 9.0, 1.1), "Could not save an Environment")
+	_check(_weather.apply({"environment_path": profile_path, "environment_revision": 1, "time_default": true}).ok,
+			"Could not assign Environment")
+	await _move(0)
+	_check(is_equal_approx(_sky.sun_energy, 1.1) and is_equal_approx(_sky.time_of_day, 9.0), "Wrong first Environment")
+	_check(_save_environment(profile_path, 15.0, 4.4), "Could not update Environment")
+	_check(_weather.apply({"environment_revision": 2, "time_default": true}).ok, "Could not refresh shared Environment")
+	await _move(0)
+	_check(is_equal_approx(_sky.sun_energy, 4.4) and is_equal_approx(_sky.time_of_day, 15.0), "The profile stayed stale")
+	_check(_weather.apply({"play_time": true}).ok, "Cannot start preview clock")
+	await _move(0)
+	_check(_sky.time_of_day > 15.0, "Clock did not move")
+	_weather.apply({"play_time": false, "time_minutes": 660})
+	await _move(0)
+	_check(is_equal_approx(_sky.time_of_day, 11.0), "Clock did not pause")
+	var saved := ResourceLoader.load(profile_path, "DynamicSkyConfiguration", ResourceLoader.CACHE_MODE_IGNORE) as DynamicSkyConfiguration
+	_check(saved.use_system_time and saved.day_length_seconds == 48.0 and saved.time_of_day == 15.0,
+			"Preview controls changed the saved profile")
+
+
+func _run() -> void:
+	if Engine.is_editor_hint() or (DisplayServer.get_name() != "headless" and not OS.get_cmdline_user_args().has("--render")):
+		quit(2)
+		return
+	var key := WORK.path_join("preview_" + Crypto.new().generate_random_bytes(12).hex_encode())
+	var map_path := key + ".tscn"
+	var profile_path := key + ".tres"
+	if DirAccess.make_dir_recursive_absolute(WORK) != OK or FileAccess.file_exists(map_path) or FileAccess.file_exists(profile_path):
+		quit(2)
+		return
+	if _save_map(map_path, 0.0):
+		await _exercise(map_path, profile_path)
+	else:
+		_check(false, "Cannot create the temporary map")
+	for path in [map_path, profile_path]:
+		if FileAccess.file_exists(path):
+			_check(DirAccess.remove_absolute(path) == OK, "Could not clear the test file " + path)
+	print("World weather, regional falloff, overrides, publication, Environment and clock ", "FAIL" if _failed else "PASS")
+	quit(1 if _failed else 0)

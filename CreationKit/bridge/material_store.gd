@@ -120,7 +120,13 @@ static func _summary(path: String, revision: String, material: Material) -> Dict
 	var name := material.resource_name.strip_edges()
 	if name.is_empty() and not path.is_empty():
 		name = path.get_file().get_basename().capitalize()
-	return {"ok": true, "path": path, "revision": revision, "data": {"name": name, "type": material.get_class(), "fields": _fields(material)}}
+	# Preview coordinates are read-only context. Keep them out of the editable fields.
+	var base := material as BaseMaterial3D
+	var offset := base.uv1_offset if base else Vector3.ZERO
+	var data := {"name": name, "type": material.get_class(), "fields": _fields(material),
+			"uv_triplanar": base != null and base.uv1_triplanar, "uv_offset": [offset.x, offset.y, offset.z],
+			"uv_rotation": material.call("get_uv1_rotation") if material.has_method("get_uv1_rotation") else 0.0}
+	return {"ok": true, "path": path, "revision": revision, "data": data}
 
 
 func read(path: Variant, initial_albedo: Variant = "") -> Dictionary:

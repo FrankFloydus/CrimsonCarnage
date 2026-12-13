@@ -1,7 +1,0 @@
-[gd_resource type="MoverCrouchSettings" format=3 uid="uid://t406r5ht26s5"]
-
-[resource]
-mode = 0
-crouched_height = 1.1
-crouched_eye_height = 0.95
-transition_time = 0.2

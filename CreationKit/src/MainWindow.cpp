@@ -5,8 +5,11 @@
 #include "AudioRecordDialog.h"
 #include "CellView.h"
 #include "ClimateDialog.h"
+#include "EnvironmentDialog.h"
 #include "GeneratorDialog.h"
 #include "ImageInspectorDialog.h"
+#include "ImagePreview.h"
+#include "MaterialThumbnails.h"
 #include "MaterialEditorDialog.h"
 #include "PreviewWeatherToolBar.h"
 #include "RegionDialog.h"
@@ -15,6 +18,7 @@
 #include "TextureLabDialog.h"
 #include "WeatherDialog.h"
 #include "WarningsWindow.h"
+#include "WorldspaceDialog.h"
 
 #include <QAction>
 #include <QApplication>
@@ -25,6 +29,7 @@
 #include <QCloseEvent>
 #include <QCursor>
 #include <QDir>
+#include <QDrag>
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFile>
@@ -44,12 +49,17 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSettings>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
-#include <QTableWidget>
+#include <QPainter>
+#include <QStyledItemDelegate>
+#include <QTableView>
 #include <QToolBar>
 #include <QTreeWidget>
+#include <QTreeWidgetItemIterator>
+#include <utility>
 #include <QVBoxLayout>
 #include <QUrl>
 
@@ -59,6 +69,7 @@
 namespace {
 
 constexpr auto climateType = "Climate";
+constexpr auto environmentType = "Environment";
 constexpr auto weatherType = "Weather";
 constexpr auto soundType = "Sound Descriptor";
 constexpr auto clipType = "Sound Clip";
@@ -73,8 +84,6 @@ constexpr auto sidebarSettingsKey = "object_window/sidebar";
 constexpr auto editedOnlySettingsKey = "object_window/edited_only";
 constexpr auto presetFolder = "res://addons/dynamic_sky/presets/";
 constexpr auto soundFolder = "res://data/audio/descriptors/";
-constexpr int resourcePathRole = Qt::UserRole + 1;
-constexpr int resourceTypeRole = Qt::UserRole + 2;
 constexpr int objectCategoryRole = Qt::UserRole + 1;
 
 constexpr auto descriptorType = "World Sound Descriptor";
@@ -94,33 +103,6 @@ QString nativeAudioFolder(const QString &type) {
     const QString folder = folders.value(type);
     return folder.isEmpty() ? QString() : QStringLiteral("res://data/audio/") + folder + u'/';
 }
-
-struct MetadataValue {
-    QString text;
-    QJsonValue sortNumber;
-    QString tooltip = {};
-};
-
-class MetadataItem final : public QTableWidgetItem {
-public:
-    explicit MetadataItem(const MetadataValue &value) : QTableWidgetItem(value.text), sortNumber_(value.sortNumber) {
-        setToolTip(value.tooltip.isEmpty() ? value.text : value.tooltip);
-        if (sortNumber_.isDouble()) {
-            setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-        }
-    }
-
-    bool operator<(const QTableWidgetItem &other) const override {
-        const auto *item = dynamic_cast<const MetadataItem *>(&other);
-        if (item && (sortNumber_.isDouble() || item->sortNumber_.isDouble())) {
-            return sortNumber_.toDouble(-1.0e12) < item->sortNumber_.toDouble(-1.0e12);
-        }
-        return QTableWidgetItem::operator<(other);
-    }
-
-private:
-    QJsonValue sortNumber_;
-};
 
 bool isImageRecord(const QString &type) {
     return type == QString::fromLatin1(imageType) || type == QString::fromLatin1(textureType);
@@ -170,85 +152,174 @@ bool isWorldObjectRecord(const QString &type) {
     return type == QString::fromLatin1(vegetationType) || type == QString::fromLatin1(staticType);
 }
 
-QVector<MetadataValue> metadataValues(const QString &type, const QJsonObject &metadata, const QString &path) {
-    const QString empty = QStringLiteral("—");
-    const auto text = [](const char *name) { return QCoreApplication::translate("ObjectWindow", name); };
-    const auto choice = [&](const char *key, const QStringList &labels) {
-        return labels.value(metadata.value(QString::fromLatin1(key)).toInt(-1), empty);
-    };
-    const auto number = [&](const char *key, const QString &unit, int decimals) {
-        const QJsonValue value = metadata.value(QString::fromLatin1(key));
-        return MetadataValue {value.isDouble() ? QLocale::c().toString(value.toDouble(), 'f', decimals) + unit : empty, value};
-    };
-    const auto reference = [&](const char *key) {
-        const QString value = metadata.value(QString::fromLatin1(key)).toString();
-        return MetadataValue {value.isEmpty() ? empty : value, {}};
-    };
+constexpr int previewSide = 28;
 
-    if (type == QString::fromLatin1(climateType)) {
-        QString schedule = choice("schedule", {text("Real Seconds"), text("Simulated Hour"), text("Simulated Day")});
-        if (metadata.value(QStringLiteral("automatic_weather_enabled")) == QJsonValue(false)) {
-            schedule = text("Manual");
-        }
-        const QJsonValue forecast = metadata.value(QStringLiteral("monthly_forecast_enabled"));
-        return {{schedule, {}}, {forecast.isBool() ? (forecast.toBool() ? text("Monthly") : text("Seasonal")) : empty, {}},
-                number("weather_count", {}, 0)};
+QJsonObject thumbnailMetadata(const RecordTableModel::Record &record) {
+    if (isImageRecord(record.type)) {
+        return {{"albedo", record.path}};
     }
-    if (type == QString::fromLatin1(weatherType)) {
-        const QJsonValue modules = metadata.value(QStringLiteral("modules"));
-        QStringList names;
-        for (const QJsonValue &module : modules.toArray()) {
-            names.append(module.toString());
-        }
-        const QJsonValue thunder = metadata.value(QStringLiteral("thunder"));
-        return {{modules.isArray() ? (names.isEmpty() ? text("None") : names.join(QStringLiteral(", "))) : empty, {}},
-                number("temperature_offset", QStringLiteral(" °C"), 1),
-                {thunder.isBool() ? (thunder.toBool() ? text("Assigned") : text("Rig default")) : empty, {}}};
+    if (record.metadata.contains("albedo") || record.metadata.contains("albedo_color")) {
+        return record.metadata;
     }
-    if (type == QString::fromLatin1(soundType)) {
-        return {{choice("playback_mode", {text("Random, avoid repeats"), text("Random"), text("Sequential")}), {}}, number("clip_count", {}, 0)};
-    }
-    if (type == QString::fromLatin1(clipType)) {
-        const QString format = metadata.value(QStringLiteral("format")).toString(QFileInfo(path).suffix().toUpper());
-        const QString source = metadata.value(QStringLiteral("source")).toString(empty);
-        const QString sourcePath = metadata.value(QStringLiteral("source_path")).toString();
-        return {{format, {}}, number("duration_seconds", QStringLiteral(" s"), 1), {source, {}, sourcePath}};
-    }
-    if (type == QString::fromLatin1(descriptorType)) {
-        return {reference("bus"), {metadata.value(QStringLiteral("loop")).toBool() ? text("Loop") : text("One shot"), {}},
-                number("gain_db", QStringLiteral(" dB"), 1)};
-    }
-    if (type == QString::fromLatin1(musicType)) {
-        return {number("track_count", {}, 0), number("priority", {}, 0), number("fade_seconds", QStringLiteral(" s"), 1)};
-    }
-    if (type == QString::fromLatin1(reverbType)) {
-        return {number("room_size", {}, 2), number("predelay_msec", QStringLiteral(" ms"), 0), number("wet", {}, 2)};
-    }
-    if (type == QString::fromLatin1(acousticType)) {
-        return {reference("reverb"), reference("ambience")};
-    }
-    if (isWorldObjectRecord(type)) {
-        return {reference("family"), reference("asset_kind")};
-    }
-    if (isImageRecord(type) || isMaterialRecord(type)) {
-        return {reference("resource_type"), reference("format")};
-    }
-    if (type == QString::fromLatin1(weatherLayerType)) {
-        return {{choice("driver", {text("Always"), text("Wind"), text("Rain"), text("Snow"), text("Dust")}), {}},
-                reference("sound"), number("covered_gain_db", QStringLiteral(" dB"), 1)};
-    }
-    return {};
+    return MaterialThumbnails::instance().lookup(record.path);
 }
 
-class RecordTable final : public QTableWidget {
+class PreviewDelegate final : public QStyledItemDelegate {
 public:
-    explicit RecordTable(QWidget *parent) : QTableWidget(0, 1, parent) {}
+    using QStyledItemDelegate::QStyledItemDelegate;
 
+    void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        QStyledItemDelegate::paint(painter, option, index);
+        const auto *model = static_cast<const RecordTableModel *>(index.model());
+        if (!model->previews() || index.column() != RecordTableModel::PreviewColumn) {
+            return;
+        }
+        const auto *record = model->record(index.row());
+        if (!record) {
+            return;
+        }
+        const auto icon = MaterialThumbnails::instance().icon(thumbnailMetadata(*record));
+        QRect square(0, 0, previewSide, previewSide);
+        square.moveCenter(option.rect.center());
+        if (icon.isNull()) {
+            painter->fillRect(square, option.palette.alternateBase());
+            painter->save();
+            painter->setPen(option.palette.mid().color());
+            painter->drawRect(square.adjusted(0, 0, -1, -1));
+            const int y = square.top() + previewSide / 2;
+            painter->drawLine(square.left() + 6, y, square.left() + previewSide - 6, y);
+            painter->restore();
+        } else {
+            icon.paint(painter, square);
+        }
+    }
+};
+
+class RecordTable final : public QTableView {
+public:
+    explicit RecordTable(QWidget *parent) : QTableView(parent), records(new RecordTableModel(this)) {
+        setModel(records);
+        setItemDelegate(new PreviewDelegate(this));
+        auto &service = MaterialThumbnails::instance();
+        connect(&service, &MaterialThumbnails::ready, this, [this](const QString &path) {
+            if (pendingPreview_.isValid() && pendingPreview_.data(RecordTableModel::PathRole) == path) {
+                const QModelIndex index = pendingPreview_;
+                pendingPreview_ = QModelIndex{};
+                if (isVisible() && currentIndex() == index) {
+                    preview(index);
+                }
+            }
+            if (visible_.contains(path)) {
+                viewport()->update();
+            }
+        });
+        connect(&service, &MaterialThumbnails::iconReady, this, [this](const QString &albedo) {
+            if (visible_.contains(albedo)) {
+                viewport()->update();
+            }
+        });
+        connect(&service, &MaterialThumbnails::invalidated, viewport(), qOverload<>(&QWidget::update));
+        connect(this, &QTableView::clicked, this, [this](const QModelIndex &index) {
+            pendingPreview_ = QModelIndex{};
+            if (records->previews() && index.column() == RecordTableModel::PreviewColumn) {
+                preview(index);
+            }
+        });
+        horizontalHeader()->setSectionsClickable(true);
+        horizontalHeader()->setSectionResizeMode(QHeaderView::Interactive);
+        horizontalHeader()->setMinimumSectionSize(45);
+        connect(horizontalHeader(), &QHeaderView::sectionResized, this, [this](int column) {
+            if (!configuring && column == 0) {
+                fitName = false;
+            }
+        });
+    }
+
+    void saveColumns(const QString &category) const {
+        if (category.isEmpty()) {
+            return;
+        }
+        QSettings settings;
+        settings.beginGroup("recordColumns/v1/" + category);
+        settings.setValue("header", horizontalHeader()->saveState());
+        settings.setValue("fitName", fitName);
+        settings.setValue("count", records->columnCount());
+    }
+
+    void restoreColumns(const QString &category) {
+        QSettings settings;
+        settings.beginGroup("recordColumns/v1/" + category);
+        auto *header = horizontalHeader();
+        fitName = true;
+        if (settings.value("count").toInt() == records->columnCount() && header->restoreState(settings.value("header").toByteArray())) {
+            fitName = settings.value("fitName", true).toBool();
+        } else {
+            header->moveSection(header->visualIndex(0), 0);
+            if (records->previews()) {
+                header->moveSection(header->visualIndex(RecordTableModel::PreviewColumn), 0);
+            }
+            header->setSortIndicator(0, Qt::AscendingOrder);
+        }
+        header->setStretchLastSection(false);
+        header->setSectionResizeMode(QHeaderView::Interactive);
+        configuring = false;
+        fitNameColumn();
+    }
+
+    bool configuring = false;
+    bool fitName = true;
+
+    void fitNameColumn() {
+        if (configuring || !fitName || !records->columnCount()) {
+            return;
+        }
+        configuring = true;
+        const int room = viewport()->width() - (horizontalHeader()->length() - columnWidth(0));
+        setColumnWidth(0, qMax(170, room));
+        configuring = false;
+    }
+
+    void resizeEvent(QResizeEvent *event) override {
+        QTableView::resizeEvent(event);
+        fitNameColumn();
+    }
+
+    RecordTableModel *const records;
+    QString project;
     std::function<void(int, const QPoint &)> recordMenuRequested;
     std::function<bool(const QStringList &)> canImportFiles;
     std::function<void(const QStringList &)> filesDropped;
 
 protected:
+    void paintEvent(QPaintEvent *event) override {
+        visible_.clear();
+        QStringList paths;
+        const int column = RecordTableModel::PreviewColumn;
+        if (records->previews() && columnViewportPosition(column) < viewport()->width()
+                && columnViewportPosition(column) + columnWidth(column) > 0) {
+            for (int row = rowAt(0); row >= 0 && row < records->rowCount()
+                    && rowViewportPosition(row) < viewport()->height(); ++row) {
+                const auto *item = records->record(row);
+                visible_.insert(item->path);
+                if (isMaterialRecord(item->type)) {
+                    if (!item->metadata.contains("albedo") && !item->metadata.contains("albedo_color")) {
+                        paths.append(item->path);
+                    }
+                    visible_.insert(thumbnailMetadata(*item).value("albedo").toString());
+                }
+            }
+        }
+        MaterialThumbnails::instance().setVisiblePaths(this, paths);
+        QTableView::paintEvent(event);
+    }
+
+    void hideEvent(QHideEvent *event) override {
+        visible_.clear();
+        MaterialThumbnails::instance().setVisiblePaths(this, {});
+        pendingPreview_ = QModelIndex{};
+        QTableView::hideEvent(event);
+    }
+
     void contextMenuEvent(QContextMenuEvent *event) override {
         const QPoint point = viewport()->mapFromGlobal(event->globalPos());
         const QModelIndex index = event->reason() == QContextMenuEvent::Keyboard ? currentIndex() : indexAt(point);
@@ -260,7 +331,21 @@ protected:
         event->accept();
     }
 
-    void startDrag(Qt::DropActions) override { QTableWidget::startDrag(Qt::CopyAction); }
+    void startDrag(Qt::DropActions) override {
+        auto *drag = records->createDrag(this, currentIndex());
+        if (!drag) {
+            return;
+        }
+        QPointer<RenderWindow> render = RenderWindow::instance();
+        if (render) {
+            render->beginObjectDrag(currentIndex().data(RecordTableModel::TypeRole).toString(),
+                    currentIndex().data(RecordTableModel::PathRole).toString());
+        }
+        drag->exec(Qt::CopyAction, Qt::CopyAction);
+        if (render) {
+            render->endObjectDrag();
+        }
+    }
     void dragEnterEvent(QDragEnterEvent *event) override { updateFileDrop(event); }
     void dragMoveEvent(QDragMoveEvent *event) override { updateFileDrop(event); }
 
@@ -275,23 +360,26 @@ protected:
         filesDropped(paths);
     }
 
-    QMimeData *mimeData(const QList<QTableWidgetItem *> &items) const override {
-        auto *data = new QMimeData;
-        if (!items.isEmpty()) {
-            const QTableWidgetItem *name = item(items.constFirst()->row(), 0);
-            if (name) {
-                const QString path = name->data(resourcePathRole).toString();
-                data->setText(path);
-                data->setData(QStringLiteral("application/x-dread-resource-paths"), path.toUtf8());
-                const QJsonObject asset{{QStringLiteral("type"), name->data(resourceTypeRole).toString()},
-                    {QStringLiteral("path"), path}, {QStringLiteral("name"), name->text()}};
-                data->setData(QStringLiteral("application/x-dread-origin-asset"), QJsonDocument(asset).toJson(QJsonDocument::Compact));
-            }
+private:
+    QSet<QString> visible_;
+    QPersistentModelIndex pendingPreview_;
+
+    void preview(const QModelIndex &index) {
+        const auto *record = records->record(index.row());
+        if (!record) {
+            return;
         }
-        return data;
+        const auto metadata = thumbnailMetadata(*record);
+        if (metadata.isEmpty() && MaterialThumbnails::instance().configured()) {
+            pendingPreview_ = index;
+            MaterialThumbnails::instance().request(record->path);
+            return;
+        }
+        const QString title = isMaterialRecord(record->type) ? tr("%1 - Albedo").arg(record->name) : record->name;
+        ImagePreview::openWindow(this, title, project, metadata.value("albedo").toString(),
+                MaterialThumbnails::baseColor(metadata.value("albedo_color").toArray()));
     }
 
-private:
     static QStringList localFiles(const QMimeData *data) {
         QStringList files;
         if (!data || !data->hasUrls() || data->hasFormat(QStringLiteral("application/x-dread-origin-asset"))) {
@@ -394,22 +482,11 @@ QTreeWidgetItem *category(QTreeWidgetItem *parent, const QString &name, const QS
     return item;
 }
 
-QString vegetationIconKey(const QString &categoryId) {
-    if (categoryId == QStringLiteral("flora")) {
-        return QStringLiteral("Flora");
-    }
-    if (categoryId == QStringLiteral("grass")) {
-        return QStringLiteral("Grass");
-    }
-    if (categoryId == QStringLiteral("tree")) {
-        return QStringLiteral("Tree");
-    }
-    return QStringLiteral("Plant");
-}
 
 }
 
 MainWindow::MainWindow(WorkspacePaths paths) : paths_(std::move(paths)) {
+    MaterialThumbnails::instance().configure(paths_);
     buildUi();
     resize(960, 620);
     setMinimumSize(620, 110);
@@ -466,6 +543,7 @@ void MainWindow::readWindowLayout() {
 
 void MainWindow::saveWindowLayout() const {
     QSettings settings;
+    static_cast<RecordTable *>(table_)->saveColumns(tableType_);
     settings.setValue(QString::fromLatin1(sidebarSettingsKey), objectSplitter_->saveState());
     settings.setValue(QStringLiteral("previewWeather/toolbarLayout"), saveState());
     settings.beginGroup(QString::fromLatin1(layoutGroup));
@@ -492,9 +570,12 @@ void MainWindow::rememberWindow(QWidget &window, bool open) {
 }
 
 void MainWindow::captureVisibleLayout() {
-    const QList<QWidget *> windows{
+    QList<QWidget *> windows{
         this, objectWindow_, cellView_, renderer3D_, regionsWindow_, textureLab_.data(), warnings_
     };
+    if (worldPreview_) {
+        windows.append(worldPreview_->previewTools());
+    }
     for (QWidget *window : windows) {
         if (window && !window->isHidden()) {
             rememberWindow(*window, true);
@@ -557,6 +638,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             switch (event->type()) {
             case QEvent::Hide:
                 if (!event->spontaneous() && window->isHidden()) {
+                    if (window == renderer3D_) {
+                        clearTerrainPreview();
+                    }
                     rememberWindow(*window, false);
                     layoutSave_.start();
                 }
@@ -582,6 +666,9 @@ void MainWindow::buildUi() {
     auto *file = menuBar()->addMenu(tr("&File"));
     file->setToolTipsVisible(true);
     openAction_ = file->addAction(tr("&Open Project..."), QKeySequence::Open, this, &MainWindow::openProject);
+    createWorldAction_ = file->addAction(tr("New &Worldspace..."), this, [this] { showWorldspaces(); });
+    createWorldAction_->setIcon(Appearance::recordIcon(QStringLiteral("World")));
+    createWorldAction_->setToolTip(tr("Create a new world with a terrain grid and a palette of texture sets."));
     importAudioAction_ = file->addAction(tr("&Import Sound Clips..."), this, [this] { browseImport(AssetImport::Kind::SoundClip); });
     importAudioAction_->setToolTip(tr("Copy WAV, OGG or MP3 files into the game and import them in Godot."));
     file->addSeparator();
@@ -605,21 +692,35 @@ void MainWindow::buildUi() {
     editMenu->addSeparator();
     newAction_ = editMenu->addAction(tr("&New Climate..."), QKeySequence::New, this, &MainWindow::newRecord);
     editAction_ = editMenu->addAction(tr("&Edit Record..."), this, &MainWindow::activateRecord);
+    editMenu->addSeparator();
+    auto *preferences = editMenu->addAction(tr("&Preferences..."), this, [this] { Appearance::showPreferences(this); });
+    preferences->setObjectName(QStringLiteral("editPreferences"));
+    preferences->setToolTip(tr("Choose Fusion Dark or Windows Light for the entire Creation Kit."));
     auto *viewMenu = menuBar()->addMenu(tr("&View"));
     viewMenu->setToolTipsVisible(true);
     auto *objectAction = viewMenu->addAction(tr("&Object Window"), QKeySequence(QStringLiteral("F2")), this, &MainWindow::showObjectWindow);
     auto *renderAction = viewMenu->addAction(tr("&3D Render Window"), QKeySequence(QStringLiteral("F3")), this, &MainWindow::showRenderWindow);
-    auto *cellAction = viewMenu->addAction(tr("&Cell View"), QKeySequence(QStringLiteral("F4")), this, &MainWindow::showCellView);
+    auto *cellAction = viewMenu->addAction(tr("&Cell View"), QKeySequence(QStringLiteral("F4")), this, [this] { showCellView(); });
     auto *warningsAction = viewMenu->addAction(tr("&Warnings"), this, &MainWindow::showWarnings);
     warningsAction->setToolTip(tr("Open the report of project checks and failed project operations."));
     viewMenu->addSeparator();
     refreshAction_ = viewMenu->addAction(tr("&Refresh"), QKeySequence::Refresh, this, &MainWindow::refresh);
+    connect(refreshAction_, &QAction::triggered, this, [] { MaterialThumbnails::instance().invalidate(); });
     auto *filterAction = viewMenu->addAction(tr("Focus &Filter"), QKeySequence::Find, this, [this] {
         showObjectWindow();
         search_->setFocus();
     });
     auto *worldMenu = menuBar()->addMenu(tr("&World"));
-    worldMenu->addAction(tr("&Regions..."), this, &MainWindow::showRegions);
+    worldMenu->setToolTipsVisible(true);
+    worldspacesAction_ = worldMenu->addAction(tr("&Worldspaces..."), this, [this] { showWorldspaces(); });
+    worldspacesAction_->setIcon(createWorldAction_->icon());
+    worldspacesAction_->setToolTip(tr("Browse saved worlds, open a terrain grid in Cell View or create a new world."));
+    auto *regions = worldMenu->addAction(tr("&Regions..."), this, &MainWindow::showRegions);
+    regions->setToolTip(tr("Draw or paint areas, preview landscape textures and edit regional weather. Save Regions publishes the result."));
+    regions->setIcon(Appearance::recordIcon(QStringLiteral("Regions")));
+    validate->setIcon(Appearance::recordIcon(QStringLiteral("Validate")));
+    warningsAction->setIcon(Appearance::recordIcon(QStringLiteral("Warnings")));
+    warningsAction->setToolTip(tr("Review validation results and project warnings."));
 
     auto *artMenu = menuBar()->addMenu(tr("&Art"));
     auto *textureLabAction = artMenu->addAction(tr("&Texture Lab..."), this, &MainWindow::showTextureLab);
@@ -642,13 +743,26 @@ void MainWindow::buildUi() {
     cellAction->setIcon(Appearance::recordIcon(QStringLiteral("Cells")));
     objectAction->setToolTip(tr("Open the record browser and editor."));
     renderAction->setToolTip(tr("Show the selected terrain cell. Choose a cell in Cell View first."));
-    cellAction->setToolTip(tr("Browse the level's authored streaming cells and climate boundaries."));
+    cellAction->setToolTip(tr("Browse the level's streaming cells and region boundaries for weather and generated terrain."));
 
     auto *toolsBar = addToolBar(tr("Tools"));
     toolsBar->setObjectName(QStringLiteral("mainToolbar"));
     toolsBar->setMovable(false);
     toolsBar->setIconSize(QSize(16, 16));
+    // Mirror scene actions without registering their keyboard shortcuts in
+    // unrelated windows. The scene keeps ownership of checked/enabled state.
+    const auto sceneTool = [this, toolsBar](const QString &key, const QString &icon, const QString &title, bool toggle) {
+        auto *action = toolsBar->addAction(Appearance::recordIcon(icon), title);
+        action->setObjectName("main_" + key);
+        action->setToolTip(title + tr(" — Open a cell in Cell View first."));
+        action->setEnabled(false);
+        action->setCheckable(toggle);
+        sceneTools_.insert(key, action);
+    };
     toolsBar->addAction(openAction_);
+    toolsBar->addAction(createWorldAction_);
+    sceneTool("terrainSaveAction", "SaveTerrain", tr("Save Terrain"), false);
+    sceneTool("renderSaveRegions", "SaveRegions", tr("Save Regions"), false);
     toolsBar->addSeparator();
     toolsBar->addAction(undoAction_);
     toolsBar->addAction(redoAction_);
@@ -658,7 +772,16 @@ void MainWindow::buildUi() {
     toolsBar->addAction(renderAction);
     toolsBar->addAction(cellAction);
     toolsBar->addSeparator();
+    sceneTool("terrainSculpt", "Landscape", tr("Landscape Edit Settings (H)"), true);
+    sceneTool("terrainCellBorders", "Grid", tr("Cell Borders (B)"), true);
+    toolsBar->addAction(regions);
+    sceneTool("renderRegionOverlay", "RegionOverlay", tr("Region Overlay (R)"), true);
     toolsBar->addAction(mountainGeneratorAction_);
+    textureLabAction->setIcon(Appearance::recordIcon(QStringLiteral("Texture")));
+    toolsBar->addAction(textureLabAction);
+    toolsBar->addSeparator();
+    toolsBar->addAction(validate);
+    toolsBar->addAction(warningsAction);
     addToolBar(Qt::TopToolBarArea, new PreviewWeatherToolBar(this));
     warnings_ = new WarningsWindow(this);
     renderer3D_ = new RenderWindow(this);
@@ -666,7 +789,6 @@ void MainWindow::buildUi() {
     setCentralWidget(new QWidget(this));
     objectWindow_ = new QWidget(this, Qt::Window);
     objectWindow_->setWindowTitle(tr("Object Window"));
-    objectWindow_->setWindowIcon(objectAction->icon());
     objectWindow_->setMinimumSize(590, 330);
     objectWindow_->resize(800, 475);
     auto *objectLayout = new QVBoxLayout(objectWindow_);
@@ -692,11 +814,10 @@ void MainWindow::buildUi() {
     objectFooter->addWidget(cancelImport_);
     objectLayout->addLayout(objectFooter);
     connect(cancelImport_, &QPushButton::clicked, this, [this] {
-        if (importProcess_ && importProcess_->state() != QProcess::NotRunning) {
-            importCancelled_ = true;
+        if (importJob_) {
             cancelImport_->setEnabled(false);
             importStatus_->setText(tr("Cancelling import…"));
-            importProcess_->kill();
+            importJob_->cancel();
         }
     });
     for (QAction *action : {undoAction_, redoAction_, newAction_, refreshAction_, filterAction}) {
@@ -744,6 +865,12 @@ void MainWindow::buildUi() {
     auto *worldData = new QTreeWidgetItem(objects_, {tr("World Data")});
     worldData->setIcon(0, Appearance::recordIcon(QStringLiteral("World")));
     auto *climate = category(worldData, tr("Climate"), QString::fromLatin1(climateType));
+    auto *environment = category(worldData, tr("Environment"), QString::fromLatin1(environmentType));
+    environment->setToolTip(0, tr("World sky, clock, lighting, atmosphere, effects and default climate."));
+    worldMenu->addAction(tr("&Environments..."), this, [this, environment] {
+        showObjectWindow();
+        objects_->setCurrentItem(environment);
+    })->setToolTip(environment->toolTip(0));
     auto *weather = category(worldData, tr("Weather"), QString::fromLatin1(weatherType));
     climate->setToolTip(0, tr("Weather probabilities and temperature rules for a place."));
     weather->setToolTip(0, tr("Reusable sky, lighting, fog, precipitation and wind settings."));
@@ -757,7 +884,7 @@ void MainWindow::buildUi() {
     const auto addVegetation = [worldObjects](const QString &label, const QString &id, const QString &help) {
         auto *item = category(worldObjects, label, QString::fromLatin1(vegetationType));
         item->setData(0, objectCategoryRole, id);
-        item->setIcon(0, Appearance::recordIcon(vegetationIconKey(id)));
+        item->setIcon(0, Appearance::recordIcon(RecordTableModel::vegetationIconKey(id)));
         item->setToolTip(0, help);
     };
     addVegetation(tr("Flora"), QStringLiteral("flora"), tr("Published shrubs, cacti and other plants."));
@@ -789,10 +916,12 @@ void MainWindow::buildUi() {
 
     auto *recordTable = new RecordTable(content);
     table_ = recordTable;
+    recordTable->project = paths_.project;
+    recordModel_ = recordTable->records;
     recordTable->recordMenuRequested = [this](int row, const QPoint &point) { showRecordMenu(row, point); };
     recordTable->canImportFiles = [this](const QStringList &files) {
         const auto kind = importKindForCategory(currentType_);
-        return !busy_ && !recordDialog_ && !paths_.project.isEmpty() && kind &&
+        return !busy_ && !importJob_ && !recordDialog_ && !paths_.project.isEmpty() && kind &&
                 std::any_of(files.cbegin(), files.cend(), [kind](const QString &file) {
                     return AssetImport::acceptsFile(file, *kind);
                 });
@@ -804,7 +933,6 @@ void MainWindow::buildUi() {
     };
     table_->setObjectName(QStringLiteral("recordTable"));
     table_->setAccessibleName(tr("Record table"));
-    table_->setHorizontalHeaderLabels({tr("Name")});
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -819,7 +947,7 @@ void MainWindow::buildUi() {
     table_->horizontalHeader()->setFixedHeight(table_->fontMetrics().height() + 4);
     table_->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     table_->setSortingEnabled(true);
-    table_->sortItems(0, Qt::AscendingOrder);
+    table_->sortByColumn(0, Qt::AscendingOrder);
     contentLayout->addWidget(table_, 1);
     audioPreview_ = new AudioPreview(paths_, recordContent_);
     audioPreview_->hide();
@@ -861,12 +989,23 @@ void MainWindow::buildUi() {
             layoutSave_.start();
         }
     });
-    connect(table_, &QTableWidget::itemSelectionChanged, this, &MainWindow::updateActions);
-    connect(table_, &QTableWidget::cellDoubleClicked, this, &MainWindow::activateRecord);
+    connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::updateActions);
+    connect(table_, &QTableView::doubleClicked, this, [this](const QModelIndex &index) {
+        if (!recordModel_->previews() || index.column() != RecordTableModel::PreviewColumn) {
+            activateRecord();
+        }
+    });
     objects_->setCurrentItem(climate);
 }
 
 void MainWindow::openProject() {
+    if (importJob_ || !pendingLabFiles_.isEmpty()) {
+        return;
+    }
+    if (worldspaces_ && worldspaces_->publishing()) {
+        presentToolWindow(*worldspaces_);
+        return;
+    }
     if (recordDialog_) {
         recordDialog_->activateWindow();
         return;
@@ -879,7 +1018,9 @@ void MainWindow::openProject() {
         QMessageBox::warning(this, tr("Open Project"), tr("The selected directory has no project.godot file."));
         return;
     }
-    if ((regionsWindow_ && !regionsWindow_->close()) || !closeMaterialEditors() || !closeGeneratorWindows()) {
+    if ((environment_ && !environment_->close()) ||
+            (worldPreview_ && !worldPreview_->allowClose()) || (regionsWindow_ && !regionsWindow_->close()) ||
+            !closeMaterialEditors() || !closeGeneratorWindows() || (textureLab_ && !textureLab_->close())) {
         return;
     }
     delete worldPreview_;
@@ -890,13 +1031,16 @@ void MainWindow::openProject() {
     if (cellView_) {
         cellView_->close();
     }
-    if (textureLab_) {
-        textureLab_->close();
-    }
     renderer3D_->clear();
     renderer3D_->hide();
     coordinates_->clear();
+    if (worldspaces_) {
+        worldspaces_->close();
+    }
+    firstWorldRead_ = true;
     paths_.project = project;
+    static_cast<RecordTable *>(table_)->project = project;
+    MaterialThumbnails::instance().configure(paths_);
     warnings_->resetForProject();
     PreviewWeatherState::instance()->setWeatherCatalogue({});
     readEditedForms();
@@ -922,12 +1066,12 @@ void MainWindow::showRecordMenu(int row, const QPoint &globalPosition) {
     if (newAction_->isEnabled()) {
         menu.addAction(newAction_);
     }
-    if (const auto kind = importKindForCategory(currentType_); kind && !recordDialog_ && !paths_.project.isEmpty()) {
+    if (const auto kind = importKindForCategory(currentType_); kind && !importJob_ && !recordDialog_ && !paths_.project.isEmpty()) {
         auto *action = menu.addAction(importTitle(*kind) + QStringLiteral("..."), this, [this, kind] { browseImport(*kind); });
         action->setToolTip(tr("Choose local files to import into the selected category."));
     }
-    if (row >= 0 && row < table_->rowCount()) {
-        table_->setCurrentCell(row, 0);
+    if (row >= 0 && row < recordModel_->rowCount()) {
+        table_->setCurrentIndex(recordModel_->index(row, 0));
         const Record *record = selectedRecord();
         if (record) {
             if (!menu.isEmpty()) {
@@ -973,114 +1117,120 @@ void MainWindow::browseImport(AssetImport::Kind kind) {
     importLocalFiles(kind, files);
 }
 
-void MainWindow::importLocalFiles(AssetImport::Kind kind, const QStringList &files) {
-    if (busy_ || recordDialog_ || paths_.project.isEmpty() || files.isEmpty()) {
+void MainWindow::importLocalFiles(AssetImport::Kind kind, const QStringList &files, bool fromLab) {
+    if (busy_ || importJob_ || (recordDialog_ && !fromLab) || paths_.project.isEmpty() || files.isEmpty()) {
         return;
     }
     const QString title = importTitle(kind);
     if (!QFileInfo(paths_.godot).isExecutable()) {
-        QMessageBox::warning(objectWindow_, title, tr("The project's Godot executable could not be opened."));
+        QMessageBox::warning(objectWindow_, title, tr("The project engine executable could not be opened."));
         return;
     }
-
-    const AssetImport::Result staged = AssetImport::stage(paths_, files, kind);
-    if (staged.importedPaths.isEmpty()) {
-        if (!staged.problems.isEmpty()) {
-            QMessageBox::warning(objectWindow_, title, staged.problems.join(u'\n'));
+    const QString type = importRecordType(kind);
+    QStringList catalogue;
+    for (const Record &record : std::as_const(records_)) {
+        if (record.type == type) {
+            catalogue.append(record.path);
         }
-        return;
     }
-
-    auto *process = new QProcess(this);
-    importProcess_ = process;
-    importCancelled_ = false;
-    importDiagnostics_.clear();
-    process->setWorkingDirectory(paths_.project);
-    process->setProcessChannelMode(QProcess::MergedChannels);
-    const auto finishImport = [this, process, kind, title, staged](const QStringList &ready, const QStringList &importProblems) {
-        if (importProcess_ != process) {
-            return;
-        }
-        importProcess_.clear();
-        process->deleteLater();
+    importJob_ = new AssetImport::Job(paths_, this);
+    importJob_->progress = [this](const QString &status) { importStatus_->setText(status); };
+    importJob_->finished = [this, title, fromLab](const QJsonArray &rows, const QStringList &created,
+                                                   const QStringList &problems, bool cancelled) {
+        importJob_->deleteLater();
+        importJob_.clear();
         cancelImport_->hide();
-        const QStringList problems = staged.problems + importProblems;
-        for (const QString &path : ready) {
-            if (staged.createdPaths.contains(path)) {
-                rememberEdit(path, {}, revisionFor(paths_.project, path));
+        if (!cancelled && !rows.isEmpty()) {
+            QStringList updated = created;
+            if (fromLab) {
+                for (const auto &row : rows) {
+                    updated.append(row.toObject().value("path").toString());
+                }
             }
+            showImported(rows, updated);
         }
-        importStatus_->setText(importCancelled_ ? tr("Import cancelled") :
-                ready.isEmpty() ? tr("No files imported") : tr("Imported %n file(s)", nullptr, ready.size()));
+        importStatus_->setText(cancelled ? tr("Import cancelled") :
+                rows.isEmpty() ? tr("No files imported") : tr("Imported %n file(s)", nullptr, rows.size()));
         QTimer::singleShot(5500, this, [this] {
-            if (!importProcess_) {
+            if (!importJob_) {
                 importStatus_->hide();
             }
         });
-        setBusy(false);
+        updateActions();
         if (!problems.isEmpty()) {
             QMessageBox::warning(objectWindow_, title, problems.join(u'\n'));
         }
-
-        if (!ready.isEmpty() && importKindForCategory(currentType_) == kind) {
-            table_->clearSelection();
-            table_->setCurrentItem(nullptr);
-            preferredPath_ = ready.first();
-        }
-        refresh();
+        runLabImport();
     };
-    connect(process, &QProcess::readyReadStandardOutput, this, [this, process] {
-        importDiagnostics_ = (importDiagnostics_ + process->readAllStandardOutput()).right(2500);
-    });
-    connect(process, &QProcess::finished, this, [this, process, finishImport, kind, paths = staged.importedPaths](int code,
-            QProcess::ExitStatus exit) {
-        if (importCancelled_) {
-            finishImport({}, {});
-            return;
-        }
-        if (code != 0 || exit != QProcess::NormalExit) {
-            const QString log = QString::fromUtf8(importDiagnostics_ + process->readAllStandardOutput()).trimmed();
-            const QString message = tr("Godot did not finish importing the files. Copied files are available for the next project import.");
-            finishImport({}, {log.isEmpty() ? message : message + u'\n' + log.right(1700)});
-            return;
-        }
-
-        cancelImport_->setEnabled(false);
-        importStatus_->setText(tr("Checking imported files…"));
-        bridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("validate_imports")},
-                {QStringLiteral("type"), importRecordType(kind)}, {QStringLiteral("paths"), QJsonArray::fromStringList(paths)}},
-                [finishImport](const QJsonObject &response) {
-            if (!response.value(QStringLiteral("ok")).toBool()) {
-                finishImport({}, {response.value(QStringLiteral("error")).toString(MainWindow::tr("Could not verify the imported files."))});
-                return;
-            }
-            QStringList ready;
-            for (const QJsonValue &path : response.value(QStringLiteral("ready")).toArray()) {
-                ready.append(path.toString());
-            }
-            QStringList problems;
-            for (const QJsonValue &problem : response.value(QStringLiteral("problems")).toArray()) {
-                problems.append(problem.toString());
-            }
-            finishImport(ready, problems);
-        });
-    });
-    connect(process, &QProcess::errorOccurred, this, [process, finishImport](QProcess::ProcessError error) {
-        if (error == QProcess::FailedToStart) {
-            finishImport({}, {MainWindow::tr("Godot could not start the import. %1").arg(process->errorString())});
-        }
-    });
-
-    if (!objectWindow_->isVisible()) {
+    if (!fromLab && !objectWindow_->isVisible()) {
         showObjectWindow();
     }
-    const QString status = tr("Importing %n file(s) in Godot…", nullptr, staged.importedPaths.size());
-    importStatus_->setText(status);
     importStatus_->show();
     cancelImport_->setEnabled(true);
     cancelImport_->show();
-    setBusy(true, status);
-    process->start(paths_.godot, {QStringLiteral("--headless"), QStringLiteral("--path"), paths_.project, QStringLiteral("--import")});
+    updateActions();
+    importJob_->start(kind, type, files, catalogue);
+}
+
+void MainWindow::runLabImport() {
+    if (busy_ || importJob_ || closingLayout_) {
+        return;
+    }
+    if (!pendingLabFiles_.isEmpty()) {
+        const auto files = std::exchange(pendingLabFiles_, QStringList{});
+        importLocalFiles(AssetImport::Kind::Texture, files, true);
+    } else if (refreshPending_) {
+        refresh();
+    }
+}
+
+void MainWindow::showImported(const QJsonArray &rows, const QStringList &created) {
+    // All import paths use native validation. Replace by identity so an
+    // existing selection never creates a second row during an async import.
+    for (const auto &value : rows) {
+        const QJsonObject row = value.toObject();
+        Record incoming{row.value("type").toString(), row.value("name").toString(),
+                        row.value("path").toString(), row.value("metadata").toObject()};
+        if (created.contains(incoming.path)) {
+            rememberEdit(incoming.path, {}, row.value("revision").toString());
+        }
+        if (incoming.type == QString::fromLatin1(textureType) && incoming.metadata.value("map").toBool()) {
+            for (const auto &editor : std::as_const(materialEditors_)) {
+                if (editor) {
+                    editor->offerTexture(incoming.path);
+                }
+            }
+        }
+        auto existing = std::find_if(records_.begin(), records_.end(), [&](const Record &record) {
+            return record.type == incoming.type && record.path == incoming.path;
+        });
+        if (existing == records_.end()) {
+            records_.append(incoming);
+        } else {
+            *existing = incoming;
+        }
+    }
+    const auto first = rows.first().toObject();
+    const QString type = first.value("type").toString();
+    const QString path = first.value("path").toString();
+    const QString filter = search_->text().trimmed();
+    if (!first.value("name").toString().contains(filter, Qt::CaseInsensitive) && !path.contains(filter, Qt::CaseInsensitive)) {
+        const QSignalBlocker block(search_);
+        search_->clear();
+    }
+    if (editedOnly_->isChecked() && !editedForms_.contains(path)) {
+        editedOnly_->setChecked(false);
+    }
+    preferredPath_ = path;
+    for (QTreeWidgetItemIterator it(objects_); *it; ++it) {
+        if ((*it)->data(0, Qt::UserRole).toString() == type) {
+            const QSignalBlocker block(objects_);
+            objects_->setCurrentItem(*it);
+            currentType_ = type;
+            break;
+        }
+    }
+    refillTable();
 }
 
 void MainWindow::duplicateRecord(const Record &record) {
@@ -1106,7 +1256,7 @@ void MainWindow::duplicateRecord(const Record &record) {
             ++historyPosition_;
         }
         table_->clearSelection();
-        table_->setCurrentItem(nullptr);
+        table_->setCurrentIndex({});
         preferredPath_ = path;
         refresh();
     });
@@ -1170,7 +1320,12 @@ void MainWindow::inspectRecordUse(const Record &record, bool deleting) {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
-    if (importProcess_) {
+    if (worldspaces_ && worldspaces_->publishing()) {
+        presentToolWindow(*worldspaces_);
+        event->ignore();
+        return;
+    }
+    if (importJob_ || !pendingLabFiles_.isEmpty()) {
         statusBar()->showMessage(tr("Finish or cancel the import before closing the Creation Kit."), 5500);
         event->ignore();
         return;
@@ -1178,8 +1333,10 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     captureVisibleLayout();
     layoutSave_.stop();
     closingLayout_ = true;
-    if ((recordDialog_ && !recordDialog_->close()) || (regionsWindow_ && !regionsWindow_->close()) ||
-            !closeMaterialEditors() || !closeGeneratorWindows()) {
+    if ((environment_ && !environment_->close()) ||
+            (worldPreview_ && !worldPreview_->allowClose(this)) || (recordDialog_ && !recordDialog_->close()) ||
+            (regionsWindow_ && !regionsWindow_->close()) ||
+            !closeMaterialEditors() || !closeGeneratorWindows() || (textureLab_ && !textureLab_->close())) {
         closingLayout_ = false;
         event->ignore();
         return;
@@ -1187,13 +1344,13 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     if (cellView_) {
         cellView_->close();
     }
-    if (textureLab_) {
-        textureLab_->close();
-    }
     delete worldPreview_;
     delete assetPreview_.data();
     if (imageInspector_) {
         imageInspector_->close();
+    }
+    if (worldspaces_) {
+        worldspaces_->close();
     }
     renderer3D_->close();
     warnings_->close();
@@ -1231,6 +1388,46 @@ void MainWindow::showObjectWindow() {
     presentToolWindow(*objectWindow_);
 }
 
+QJsonArray MainWindow::environments() const {
+    QJsonArray profiles;
+    for (const Record &record : std::as_const(records_)) {
+        if (record.type == QString::fromLatin1(environmentType)) {
+            profiles.append(QJsonObject{{QStringLiteral("name"), record.name}, {QStringLiteral("path"), record.path}});
+        }
+    }
+    return profiles;
+}
+
+void MainWindow::showEnvironment(const QString &path) {
+    if (environment_) {
+        if (environment_->property("profilePath").toString() == path || !environment_->close()) {
+            presentToolWindow(*environment_);
+            return;
+        }
+    }
+    auto *editor = new EnvironmentDialog(paths_, path, objectWindow_);
+    environment_ = editor;
+    editor->setAttribute(Qt::WA_DeleteOnClose);
+    editor->setProperty("profilePath", path);
+    editor->canAssign = [this](const QString &level) {
+        return !worldPreview_ || worldPreview_->suspendForAssignment(level);
+    };
+    editor->assignmentFinished = [this](const QString &level) {
+        if (worldPreview_) {
+            worldPreview_->resumeAfterAssignment(level);
+        }
+    };
+    editor->published = [this, editor](const QString &published) {
+        editor->setProperty("profilePath", published);
+        rememberEdit(published, {}, revisionFor(paths_.project, published));
+        if (currentType_ == QString::fromLatin1(environmentType)) {
+            preferredPath_ = published;
+        }
+        refresh();
+    };
+    presentToolWindow(*editor);
+}
+
 void MainWindow::showTextureLab() {
     if (paths_.project.isEmpty()) {
         QMessageBox::information(this, tr("Texture Lab"), tr("Open a Godot project before authoring textures."));
@@ -1243,59 +1440,123 @@ void MainWindow::showTextureLab() {
         watchWindow(*textureLab_, textureLayoutKey);
         connect(textureLab_, &TextureLabDialog::textureSaved, this, [this](const QString &filePath) {
             const QString relative = QDir(paths_.project).relativeFilePath(filePath);
-            if (!QDir::isAbsolutePath(relative) && !relative.startsWith(QStringLiteral("../"))) {
-                const QString path = QStringLiteral("res://") + relative;
-                rememberEdit(path, {}, revisionFor(paths_.project, path));
+            if (relative.startsWith(QStringLiteral("textures/"))) {
+                if (!pendingLabFiles_.contains(filePath)) {
+                    pendingLabFiles_.append(filePath);
+                }
+                runLabImport();
+            } else {
+                refresh();
             }
-            refresh();
         });
     }
     presentToolWindow(*textureLab_);
 }
 
 void MainWindow::showRenderWindow() {
-    if (renderer3D_->hasSource()) {
-        presentToolWindow(*renderer3D_);
+    if (worldPreview_ && renderer3D_->hasSource()) {
+        worldPreview_->showInRenderWindow();
     } else {
         showCellView();
     }
 }
 
-void MainWindow::showRegions() {
+void MainWindow::ensureRegionEditor() {
     if (paths_.project.isEmpty()) {
         return;
     }
     if (!regionsWindow_) {
         regionsWindow_ = new RegionDialog(paths_, this, RegionDialog::Mode::RegionMap);
+        regionsWindow_->linkRegionScene(worldPreview_);
+        regionsWindow_->openTextureSet = [this](const QString &path) {
+            if (!path.isEmpty()) {
+                editTextureSet(path);
+            }
+        };
+        regionsWindow_->terrainSaved = [this] {
+            if (cellView_) {
+                cellView_->refreshTerrain();
+            }
+        };
         regionsWindow_->setWindowFlag(Qt::Window, true);
-        regionsWindow_->setWindowTitle(tr("Regions"));
+        regionsWindow_->setWindowTitle(tr("Regions[*]"));
         regionsWindow_->setAttribute(Qt::WA_DeleteOnClose);
         restoreWindowPlacement(*regionsWindow_, regionLayoutKey);
         watchWindow(*regionsWindow_, regionLayoutKey);
         connect(regionsWindow_, &QObject::destroyed, this, [this] { regionsWindow_ = nullptr; });
     }
-    presentToolWindow(*regionsWindow_);
 }
 
-void MainWindow::showCellView() {
+void MainWindow::showRegions() {
+    ensureRegionEditor();
+    if (regionsWindow_) {
+        presentToolWindow(*regionsWindow_);
+    }
+}
+
+void MainWindow::showWorldspaces(bool onlyIfEmpty) {
+    if (worldspaces_) {
+        presentToolWindow(*worldspaces_);
+        return;
+    }
+    if (paths_.project.isEmpty() || busy_) {
+        statusBar()->showMessage(tr("Wait for the project catalogue to load before creating a world."), 4500);
+        return;
+    }
+    auto paths = paths_;
+    paths.bridge = QFileInfo(paths_.bridge).absolutePath() + QStringLiteral("/region_store.gd");
+    setBusy(true, tr("Reading worldspaces…"));
+    bridge_.submit(paths, {{QStringLiteral("action"), QStringLiteral("cell_catalog")}}, [this, onlyIfEmpty](const QJsonObject &response) {
+        setBusy(false, tr("Project loaded"));
+        if (!response.value(QStringLiteral("ok")).toBool()) {
+            showError(response);
+            return;
+        }
+        const auto levels = response.value(QStringLiteral("levels")).toArray();
+        if (closingLayout_ || (onlyIfEmpty && !levels.isEmpty())) {
+            return;
+        }
+        QJsonArray materials;
+        for (const auto &record : std::as_const(records_)) {
+            if (record.type == QString::fromLatin1(textureSetType)) {
+                materials.append(QJsonObject{{QStringLiteral("name"), record.name}, {QStringLiteral("path"), record.path}});
+            }
+        }
+        worldspaces_ = new WorldspaceDialog(paths_, levels, materials, this);
+        worldspaces_->setEnvironments(environments());
+        worldspaces_->setAttribute(Qt::WA_DeleteOnClose);
+        worldspaces_->canAssign = [this](const QString &level) {
+            return !worldPreview_ || worldPreview_->suspendForAssignment(level);
+        };
+        worldspaces_->assignmentFinished = [this](const QString &level) {
+            if (worldPreview_) {
+                worldPreview_->resumeAfterAssignment(level);
+            }
+        };
+        worldspaces_->environmentSaved = [this](const QString &path) {
+            rememberEdit(path, {}, revisionFor(paths_.project, path));
+            refresh();
+        };
+        worldspaces_->openWorld = [this](const QString &level) { showCellView(level); };
+        presentToolWindow(*worldspaces_);
+    });
+}
+
+void MainWindow::showCellView(const QString &preferred) {
     if (paths_.project.isEmpty()) {
         return;
     }
     if (!cellView_) {
-        cellView_ = new CellView(paths_, this);
+        cellView_ = new CellView(paths_, this, preferred);
+        cellView_->createWorld = [this] { showWorldspaces(); };
         cellView_->setAttribute(Qt::WA_DeleteOnClose);
         restoreWindowPlacement(*cellView_, cellLayoutKey);
         watchWindow(*cellView_, cellLayoutKey);
         connect(cellView_, &QObject::destroyed, this, [this] { cellView_ = nullptr; });
         cellView_->locateCell = [this](const QString &level, int x, int z, double size, const QString &name) {
-            if (!worldPreview_) {
-                worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
-                connect(worldPreview_, &QObject::destroyed, this, [this] { worldPreview_ = nullptr; });
-            }
-            worldPreview_->showCellInRenderWindow(level, x, z, size);
-            const QString position = tr("X %1 m  |  Z %2 m").arg(x).arg(z);
-            coordinates_->setText(name.isEmpty() ? position : tr("%1  |  %2").arg(name, position));
+            showTerrainCell(level, x, z, size, name);
         };
+        cellView_->openMaterial = [this](const QJsonObject &context) { openTerrainMaterial(context); };
         cellView_->locateRegion = [this](const QString &level, const QString &id) {
             showRegions();
             if (regionsWindow_) {
@@ -1303,16 +1564,113 @@ void MainWindow::showCellView() {
                 regionsWindow_->focusRegion(id);
             }
         };
+    } else if (!preferred.isEmpty()) {
+        cellView_->reloadWorlds(preferred);
     }
     presentToolWindow(*cellView_);
 }
 
-void MainWindow::refresh() {
-    if (busy_) {
+bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name) {
+    if (!worldPreview_) {
+        worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
+        if (regionsWindow_) {
+            regionsWindow_->linkRegionScene(worldPreview_);
+        }
+        worldPreview_->terrainSaved = [this] {
+            if (cellView_) {
+                cellView_->refreshTerrain();
+            }
+        };
+        worldPreview_->regionsRequested = [this](const QString &level, bool automatic) {
+            showRegions();
+            if (regionsWindow_) {
+                regionsWindow_->focusLevel(level, automatic);
+            }
+        };
+        worldPreview_->regionOverlayRequested = [this](const QString &level) {
+            ensureRegionEditor();
+            if (regionsWindow_) {
+                regionsWindow_->toggleRegionOverlay(level);
+            }
+        };
+        for (auto it = sceneTools_.cbegin(); it != sceneTools_.cend(); ++it) {
+            QAction *tool = it.value();
+            QAction *source = worldPreview_->findChild<QAction *>(it.key());
+            if (!source) {
+                continue;
+            }
+            const auto update = [tool, source] {
+                tool->setEnabled(source->isEnabled());
+                tool->setChecked(source->isChecked());
+                tool->setToolTip(tool->text() + "\n" + source->toolTip());
+            };
+            connect(source, &QAction::changed, tool, update);
+            connect(tool, &QAction::triggered, source, &QAction::trigger);
+            connect(source, &QObject::destroyed, tool, [tool] {
+                tool->setChecked(false);
+                tool->setEnabled(false);
+                tool->setToolTip(tool->text() + tr(" — Open a cell in Cell View first."));
+            });
+            update();
+        }
+        connect(worldPreview_, &QObject::destroyed, this, [this] { worldPreview_ = nullptr; });
+        for (auto *tool : worldPreview_->previewTools()) {
+            const auto key = QStringLiteral("render_") + tool->objectName();
+            restoreWindowPlacement(*tool, key);
+            watchWindow(*tool, key);
+        }
+    }
+    if (!worldPreview_->showCellInRenderWindow(level, x, z, size)) {
+        return false;
+    }
+    clearTerrainPreview();
+    const QString position = tr("X %1 m  |  Z %2 m").arg(x).arg(z);
+    coordinates_->setText(name.isEmpty() ? position : tr("%1  |  %2").arg(name, position));
+    return true;
+}
+
+void MainWindow::openTerrainMaterial(const QJsonObject &context) {
+    const auto path = context.value(QStringLiteral("path")).toString();
+    const bool editable = context.value(QStringLiteral("editable")).toBool();
+    if (editable && busy_ && !materialEditors_.value(path)) {
+        statusBar()->showMessage(tr("Wait for the project operation to finish before opening a terrain material."), 4500);
         return;
     }
-    if (const Record *selection = selectedRecord()) {
-        preferredPath_ = selection->path;
+    if (!showTerrainCell(context.value(QStringLiteral("level")).toString(), context.value(QStringLiteral("center_x")).toInt(),
+                         context.value(QStringLiteral("center_z")).toInt(), context.value(QStringLiteral("cell_size")).toDouble(),
+                         context.value(QStringLiteral("target")).toString()) || !editable || path.isEmpty()) {
+        return;
+    }
+    if (!materialEditors_.value(path)) {
+        editTextureSet(path);
+    }
+    terrainEditor_ = materialEditors_.value(path);
+    if (terrainEditor_) {
+        terrainEditor_->setTerrainContext(context);
+        presentToolWindow(*terrainEditor_);
+    }
+}
+
+void MainWindow::clearTerrainPreview() {
+    if (terrainEditor_) {
+        terrainEditor_->setTerrainContext({});
+        terrainEditor_.clear();
+        if (worldPreview_) {
+            worldPreview_->clearTerrainMaterial();
+        }
+    }
+}
+
+void MainWindow::refresh() {
+    if (busy_ || importJob_) {
+        refreshPending_ = true;
+        return;
+    }
+    refreshPending_ = false;
+    if (preferredPath_.isEmpty()) {
+        if (const Record *selection = selectedRecord()) {
+            preferredPath_ = selection->path;
+        }
     }
     project_->setText(paths_.project.isEmpty() ? tr("No project") : QDir(paths_.project).dirName());
     project_->setToolTip(QDir::toNativeSeparators(paths_.project));
@@ -1329,6 +1687,7 @@ void MainWindow::refresh() {
             item.value()->setHidden(!audioTypes.contains(QJsonValue(item.key())));
         }
         const QJsonArray rows = response.value(QStringLiteral("records")).toArray();
+        records_.reserve(rows.size());
         for (const QJsonValue &value : rows) {
             const QJsonObject row = value.toObject();
             records_.append({
@@ -1339,14 +1698,34 @@ void MainWindow::refresh() {
             });
         }
         QJsonArray weather;
-        for (const auto &record : records_) {
+        QJsonArray surfaces;
+        for (const auto &record : std::as_const(records_)) {
             if (record.type == QString::fromLatin1(weatherType)) {
                 weather.append(QJsonObject{{QStringLiteral("id"), record.path}, {QStringLiteral("name"), record.name}});
+            } else if (record.type == QString::fromLatin1(textureSetType)) {
+                QJsonObject surface{{"path", record.path}, {"name", record.name}};
+                for (const auto &key : {QStringLiteral("albedo"), QStringLiteral("albedo_color")}) {
+                    if (record.metadata.contains(key)) {
+                        surface.insert(key, record.metadata.value(key));
+                    }
+                }
+                surfaces.append(surface);
             }
+        }
+        if (worldspaces_) {
+            worldspaces_->setTextureSets(surfaces);
+            worldspaces_->setEnvironments(environments());
+        }
+        if (regionsWindow_) {
+            regionsWindow_->setTextureSets(surfaces);
         }
         PreviewWeatherState::instance()->setWeatherCatalogue(weather);
         refillTable();
         setBusy(false, tr("Project loaded"));
+        if (firstWorldRead_) {
+            firstWorldRead_ = false;
+            showWorldspaces(true);
+        }
     });
 }
 
@@ -1381,10 +1760,13 @@ void MainWindow::restoreRecord(bool undo) {
         RecordChange &change = history_[index];
         const QString updated = response.value(QStringLiteral("revision")).toString();
         rememberEdit(change.path, change.revision, updated);
+        if (change.path.startsWith(QString::fromLatin1(presetFolder))) {
+            PreviewWeatherState::instance()->weatherPublished(change.path);
+        }
         change.revision = updated;
         historyPosition_ += undo ? -1 : 1;
         preferredPath_ = change.revision.isEmpty() ? QString() : change.path;
-        table_->setCurrentItem(nullptr);
+        table_->setCurrentIndex({});
         refresh();
     });
 }
@@ -1393,41 +1775,44 @@ void MainWindow::updateRecordColumns() {
     if (tableType_ == currentType_) {
         return;
     }
+    auto *recordTable = static_cast<RecordTable *>(table_);
+    recordTable->saveColumns(tableType_);
+    recordTable->configuring = true;
     tableType_ = currentType_;
-    struct Column {
-        QString label;
-        QString tooltip;
-        int width;
-    };
+    using Column = RecordTableModel::Column;
     QVector<Column> columns {{tr("Name"), tr("The record's display name."), 0}};
-    if (currentType_ == QString::fromLatin1(climateType)) {
+    if (currentType_ == QString::fromLatin1(environmentType)) {
+        columns.append({tr("Default Climate"), tr("Global climate used outside regional overrides."), 190});
+        columns.append({tr("Starting Weather"), tr("Weather at world startup."), 170});
+        columns.append({tr("Worlds"), tr("Number of worldspaces using this environment."), 78, true});
+    } else if (currentType_ == QString::fromLatin1(climateType)) {
         columns.append({tr("Schedule"), tr("How often this climate chooses a weather profile, or Manual when automatic weather is disabled."), 130});
         columns.append({tr("Forecast"), tr("Whether the monthly forecast or the seasonal configuration supplies temperature and eligible weather."), 88});
-        columns.append({tr("Presets"), tr("Distinct nonzero weather choices configured in this climate's tables."), 70});
+        columns.append({tr("Presets"), tr("Distinct nonzero weather choices configured in this climate's tables."), 70, true});
     } else if (currentType_ == QString::fromLatin1(weatherType)) {
         columns[0].width = 148;
         columns.append({tr("Modules"), tr("Weather modules assigned to this preset."), 0});
-        columns.append({tr("Temp. Offset"), tr("Temperature change in Celsius when the active climate uses relative temperature."), 95});
+        columns.append({tr("Temp. Offset"), tr("Temperature change in Celsius when the active climate uses relative temperature."), 95, true});
         columns.append({tr("Thunder"), tr("Whether this weather assigns its own thunder sound or uses the sky rig's default."), 82});
     } else if (currentType_ == QString::fromLatin1(soundType)) {
         columns.append({tr("Playback"), tr("How this sound set selects the next clip."), 165});
-        columns.append({tr("Clips"), tr("The number of entries in the sound set."), 72});
+        columns.append({tr("Clips"), tr("The number of entries in the sound set."), 72, true});
     } else if (currentType_ == QString::fromLatin1(clipType)) {
         columns.append({tr("Format"), tr("The format of the imported audio file."), 72});
-        columns.append({tr("Duration"), tr("Playback length of the clip in seconds."), 82});
+        columns.append({tr("Duration"), tr("Playback length of the clip in seconds."), 82, true});
         columns.append({tr("Source"), tr("Known source of the imported file. Hover for the original path when available."), 110});
     } else if (currentType_ == QString::fromLatin1(descriptorType)) {
         columns.append({tr("Bus"), tr("Mixer bus used for this sound."), 84});
         columns.append({tr("Playback"), tr("Whether the source repeats until stopped."), 95});
-        columns.append({tr("Gain"), tr("Playback gain in decibels relative to the source."), 82});
+        columns.append({tr("Gain"), tr("Playback gain in decibels relative to the source."), 82, true});
     } else if (currentType_ == QString::fromLatin1(musicType)) {
-        columns.append({tr("Tracks"), tr("The number of entries in the weighted track list."), 70});
-        columns.append({tr("Priority"), tr("Lower numbers take precedence over other music types."), 78});
+        columns.append({tr("Tracks"), tr("The number of entries in the weighted track list."), 70, true});
+        columns.append({tr("Priority"), tr("Lower numbers take precedence over other music types."), 78, true});
         columns.append({tr("Fade"), tr("Transition duration in seconds."), 78});
     } else if (currentType_ == QString::fromLatin1(reverbType)) {
-        columns.append({tr("Room Size"), tr("Relative size of the reverberating space."), 90});
-        columns.append({tr("Predelay"), tr("Time before early reflections, in milliseconds."), 90});
-        columns.append({tr("Wet Mix"), tr("Gain of the reverberant signal."), 85});
+        columns.append({tr("Room Size"), tr("Relative size of the reverberating space."), 90, true});
+        columns.append({tr("Predelay"), tr("Time before early reflections, in milliseconds."), 90, true});
+        columns.append({tr("Wet Mix"), tr("Gain of the reverberant signal."), 85, true});
     } else if (currentType_ == QString::fromLatin1(acousticType)) {
         columns.append({tr("Reverb"), tr("Reverb profile applied inside this space."), 155});
         columns.append({tr("Ambience"), tr("Sound descriptor that provides the space's ambient audio."), 155});
@@ -1435,28 +1820,24 @@ void MainWindow::updateRecordColumns() {
         columns.append({tr("Family"), tr("Botanical family used by the vegetation generator."), 150});
         columns.append({tr("Kind"), tr("Whether this variation represents a plant or tree."), 78});
     } else if (isImageRecord(currentType_) || isMaterialRecord(currentType_)) {
+        columns.append({tr("Preview"), tr("Click a thumbnail for a larger preview. Double-click the name to edit the resource."), 72});
         columns.append({tr("Resource Type"), tr("The native Godot resource type."), 150});
         columns.append({tr("Format"), tr("The file format of the project asset."), 80});
     } else if (currentType_ == QString::fromLatin1(weatherLayerType)) {
         columns.append({tr("Driver"), tr("Weather condition controlling this sound layer."), 75});
         columns.append({tr("Sound"), tr("Sound descriptor used for this layer."), 125});
-        columns.append({tr("Covered Gain"), tr("Gain in decibels in covered areas."), 103});
+        columns.append({tr("Covered Gain"), tr("Gain in decibels in covered areas."), 103, true});
     }
-    table_->setColumnCount(static_cast<int>(columns.size()));
+    const bool previews = isImageRecord(currentType_) || isMaterialRecord(currentType_);
+    recordModel_->setColumns(columns, previews);
+    table_->verticalHeader()->setDefaultSectionSize(qMax(previews ? previewSide + 4 : 18, table_->fontMetrics().height() + 4));
     auto *header = table_->horizontalHeader();
-    for (int index = 0; index < table_->columnCount(); ++index) {
+    for (int index = 0; index < recordModel_->columnCount(); ++index) {
         const Column &column = columns.at(index);
-        auto *item = new QTableWidgetItem(column.label);
-        item->setToolTip(column.tooltip);
-        table_->setHorizontalHeaderItem(index, item);
-        if (column.width > 0) {
-            header->setSectionResizeMode(index, QHeaderView::Interactive);
-            table_->setColumnWidth(index, column.width);
-        } else {
-            header->setSectionResizeMode(index, QHeaderView::Stretch);
-        }
+        header->setSectionResizeMode(index, QHeaderView::Interactive);
+        table_->setColumnWidth(index, column.width > 0 ? column.width : 240);
     }
-    header->setSortIndicator(0, Qt::AscendingOrder);
+    recordTable->restoreColumns(tableType_);
 }
 
 void MainWindow::refillTable() {
@@ -1464,53 +1845,33 @@ void MainWindow::refillTable() {
     const auto *category = objects_->currentItem();
     const QString objectCategory = category ? category->data(0, objectCategoryRole).toString() : QString();
     const bool allWorldObjects = currentType_ == QString::fromLatin1(worldObjectsType);
-    const QTableWidgetItem *selected = table_->item(table_->currentRow(), 0);
-    const QString wanted = preferredPath_.isEmpty() && selected ? selected->data(resourcePathRole).toString() : preferredPath_;
-    const QSignalBlocker block(table_);
-    table_->setSortingEnabled(false);
-    table_->setRowCount(0);
+    const QString wanted = preferredPath_.isEmpty() ? table_->currentIndex().data(RecordTableModel::PathRole).toString() : preferredPath_;
+    const QSignalBlocker blockSelection(table_->selectionModel());
     updateRecordColumns();
-    for (qsizetype index = 0; index < records_.size(); ++index) {
+    QVector<int> matching;
+    matching.reserve(records_.size());
+    const bool editedOnly = editedOnly_->isChecked();
+    for (int index = 0; index < records_.size(); ++index) {
         const Record &record = records_.at(index);
         const bool sameCategory = allWorldObjects ? isWorldObjectRecord(record.type) : record.type == currentType_;
-        if (!sameCategory ||
-            (!objectCategory.isEmpty() && record.metadata.value(QStringLiteral("object_category")).toString() != objectCategory) ||
-            (editedOnly_->isChecked() && !editedForms_.contains(record.path) &&
-             !record.metadata.value(QStringLiteral("edited")).toBool())) {
-            continue;
-        }
-        const auto metadata = metadataValues(record.type, record.metadata, record.path);
-        if (!record.name.contains(filter, Qt::CaseInsensitive) && !record.path.contains(filter, Qt::CaseInsensitive) &&
-            std::none_of(metadata.cbegin(), metadata.cend(), [&filter](const MetadataValue &value) { return value.text.contains(filter, Qt::CaseInsensitive); })) {
-            continue;
-        }
-
-        const int row = table_->rowCount();
-        table_->insertRow(row);
-        const QString icon = record.type == QString::fromLatin1(vegetationType)
-                ? vegetationIconKey(record.metadata.value(QStringLiteral("object_category")).toString()) : record.type;
-        auto *name = new QTableWidgetItem(Appearance::recordIcon(icon), record.name);
-        name->setData(Qt::UserRole, QVariant::fromValue(index));
-        name->setData(resourcePathRole, record.path);
-        name->setData(resourceTypeRole, record.type);
-        name->setToolTip(record.path);
-        table_->setItem(row, 0, name);
-        for (int column = 1; column < table_->columnCount(); ++column) {
-            table_->setItem(row, column, new MetadataItem(metadata.at(column - 1)));
+        if (sameCategory &&
+                (objectCategory.isEmpty() || record.metadata.value(QStringLiteral("object_category")).toString() == objectCategory) &&
+                (!editedOnly || editedForms_.contains(record.path) || record.metadata.value(QStringLiteral("edited")).toBool()) &&
+                RecordTableModel::matches(record, filter)) {
+            matching.append(index);
         }
     }
-    table_->setSortingEnabled(true);
+    const auto *header = table_->horizontalHeader();
+    recordModel_->setRecords(records_, std::move(matching), header->sortIndicatorSection(), header->sortIndicatorOrder());
     if (!wanted.isEmpty()) {
-        for (int row = 0; row < table_->rowCount(); ++row) {
-            if (table_->item(row, 0)->data(resourcePathRole).toString() == wanted) {
-                table_->setCurrentCell(row, 0);
-                table_->scrollToItem(table_->item(row, 0));
-                preferredPath_.clear();
-                break;
-            }
+        const QModelIndex target = recordModel_->findPath(wanted);
+        if (target.isValid()) {
+            table_->setCurrentIndex(target);
+            table_->scrollTo(target);
+            preferredPath_.clear();
         }
     }
-    const int count = table_->rowCount();
+    const int count = recordModel_->rowCount();
     count_->setText(count == 1 ? tr("1 record") : tr("%1 records").arg(count));
     objectCount_->setText(count_->text());
     empty_->setVisible(count == 0);
@@ -1524,12 +1885,7 @@ void MainWindow::refillTable() {
 }
 
 const MainWindow::Record *MainWindow::selectedRecord() const {
-    const auto *item = table_->item(table_->currentRow(), 0);
-    if (!item) {
-        return nullptr;
-    }
-    const qsizetype index = item->data(Qt::UserRole).value<qsizetype>();
-    return index >= 0 && index < records_.size() ? &records_.at(index) : nullptr;
+    return recordModel_->record(table_->currentIndex().row());
 }
 
 void MainWindow::activateRecord() {
@@ -1538,6 +1894,10 @@ void MainWindow::activateRecord() {
         return;
     }
     const Record record = *current;
+    if (record.type == QString::fromLatin1(environmentType)) {
+        showEnvironment(record.path);
+        return;
+    }
     if (isWorldObjectRecord(record.type)) {
         inspectWorldObject(record);
         return;
@@ -1569,6 +1929,10 @@ void MainWindow::activateRecord() {
 
 void MainWindow::newRecord() {
     if (busy_) {
+        return;
+    }
+    if (currentType_ == QString::fromLatin1(environmentType)) {
+        showEnvironment();
         return;
     }
     if (currentType_ == QString::fromLatin1(textureSetType)) {
@@ -1684,7 +2048,7 @@ void MainWindow::editTextureSet(const QString &materialPath, const QString &albe
         return;
     }
     QStringList textures;
-    for (const Record &record : records_) {
+    for (const Record &record : std::as_const(records_)) {
         if (record.type == QString::fromLatin1(textureType) && record.metadata.value(QStringLiteral("map")).toBool()) {
             textures.append(record.path);
         }
@@ -1693,7 +2057,18 @@ void MainWindow::editTextureSet(const QString &materialPath, const QString &albe
     auto *dialog = new MaterialEditorDialog(paths_, textures, materialPath, albedoPath, objectWindow_);
     materialEditors_.insert(key, dialog);
     dialog->setAttribute(Qt::WA_DeleteOnClose);
+    connect(dialog, &MaterialEditorDialog::terrainCellRequested, this, &MainWindow::openTerrainMaterial);
+    connect(dialog, &MaterialEditorDialog::terrainPreviewRequested, this,
+            [this, dialog](const QJsonObject &context, const QString &path, const QString &revision,
+                           const QJsonArray &fields, bool saved) {
+        if (dialog == terrainEditor_ && worldPreview_) {
+            worldPreview_->previewTerrainMaterial(context, path, revision, fields, saved);
+        }
+    });
     connect(dialog, &QDialog::finished, this, [this, dialog] {
+        if (dialog == terrainEditor_) {
+            clearTerrainPreview();
+        }
         for (auto editor = materialEditors_.begin(); editor != materialEditors_.end(); ++editor) {
             if (editor.value().data() == dialog) {
                 materialEditors_.erase(editor);
@@ -1713,7 +2088,11 @@ void MainWindow::editTextureSet(const QString &materialPath, const QString &albe
         rememberEdit(path, path == previousPath ? previousRevision : QString(), revised);
         previousPath = path;
         previousRevision = revised;
-        table_->setCurrentItem(nullptr);
+        MaterialThumbnails::instance().invalidate(path);
+        if (worldPreview_) {
+            worldPreview_->regionMaterialSaved(path);
+        }
+        table_->setCurrentIndex({});
         preferredPath_ = path;
         refresh();
     });
@@ -1781,7 +2160,7 @@ void MainWindow::editRecord(const QString &type, const QJsonObject &data, const 
     };
     if (type == QString::fromLatin1(weatherType) || type == QString::fromLatin1(soundType)) {
         QMap<QString, QString> sounds;
-        for (const Record &record : records_) {
+        for (const Record &record : std::as_const(records_)) {
             if (record.type == QString::fromLatin1(clipType) || (type == QString::fromLatin1(weatherType) && record.type == QString::fromLatin1(soundType))) {
                 sounds.insert(record.path, record.name);
             }
@@ -1799,7 +2178,7 @@ void MainWindow::editRecord(const QString &type, const QJsonObject &data, const 
         }
     } else if (!nativeAudioFolder(type).isEmpty()) {
         AudioRecordDialog::Catalogues catalogues;
-        for (const Record &record : records_) {
+        for (const Record &record : std::as_const(records_)) {
             if (record.type == QString::fromLatin1(clipType) || record.type == QString::fromLatin1(soundType) ||
                 record.type == QString::fromLatin1(descriptorType) || record.type == QString::fromLatin1(reverbType)) {
                 catalogues[record.type].insert(record.path, record.name);
@@ -1809,7 +2188,7 @@ void MainWindow::editRecord(const QString &type, const QJsonObject &data, const 
         bindSession(dialog, &AudioRecordDialog::audioData);
     } else {
         QMap<QString, QString> weather;
-        for (const Record &record : records_) {
+        for (const Record &record : std::as_const(records_)) {
             if (record.type == QString::fromLatin1(weatherType)) {
                 weather.insert(record.path, record.name);
             }
@@ -1860,6 +2239,9 @@ void MainWindow::saveRecord(QJsonObject draft, const QString &filename) {
         const QString savedRevision = response.value(QStringLiteral("revision")).toString(history.value(QStringLiteral("revision")).toString());
         const QString name = response.value(QStringLiteral("data")).toObject().value(QStringLiteral("name")).toString(draft.value(QStringLiteral("name")).toString());
         rememberEdit(destination, previousRevision, savedRevision);
+        if (destination.startsWith(QString::fromLatin1(presetFolder))) {
+            PreviewWeatherState::instance()->weatherPublished(destination);
+        }
         if (dialog && recordDialog_ == dialog) {
             recordSession_.path = destination;
             recordSession_.revision = savedRevision;
@@ -1879,7 +2261,7 @@ void MainWindow::saveRecord(QJsonObject draft, const QString &filename) {
             search_->clear();
         }
         table_->clearSelection();
-        table_->setCurrentItem(nullptr);
+        table_->setCurrentIndex({});
         preferredPath_ = destination;
         refresh();
         if (response.contains(QStringLiteral("live_warning"))) {
@@ -1916,6 +2298,9 @@ void MainWindow::resetRecord() {
 
 void MainWindow::setBusy(bool busy, const QString &message) {
     busy_ = busy;
+    if (!busy_ && !importJob_ && (refreshPending_ || !pendingLabFiles_.isEmpty())) {
+        QTimer::singleShot(0, this, &MainWindow::runLabImport);
+    }
     statusBar()->showMessage(message, busy ? 0 : 5500);
     updateActions();
 }
@@ -1928,25 +2313,28 @@ void MainWindow::updateActions() {
     const bool sound = currentType_ == QString::fromLatin1(soundType);
     const auto nativeAudio = nativeAudioCategories_.value(currentType_);
     const bool textureSet = currentType_ == QString::fromLatin1(textureSetType);
-    const bool create = usable && (textureSet || (!recordDialog_ &&
+    const bool environment = currentType_ == QString::fromLatin1(environmentType);
+    const bool create = usable && (environment || textureSet || (!recordDialog_ &&
             (weather || climate || sound || (nativeAudio && !nativeAudio->isHidden()))));
     const Record *record = selectedRecord();
     const bool edit = usable && record && record->type != QString::fromLatin1(clipType) &&
         (!isImageRecord(record->type) || record->metadata.value(QStringLiteral("image")).toBool() || record->metadata.value(QStringLiteral("map")).toBool());
-    openAction_->setEnabled(!busy_ && !recordDialog_);
-    importAudioAction_->setEnabled(usable && !recordDialog_);
+    openAction_->setEnabled(!busy_ && !recordDialog_ && !importJob_ && pendingLabFiles_.isEmpty());
+    createWorldAction_->setEnabled(usable);
+    worldspacesAction_->setEnabled(usable);
+    importAudioAction_->setEnabled(usable && !recordDialog_ && !importJob_);
     refreshAction_->setEnabled(usable);
     newAction_->setEnabled(create);
     editAction_->setEnabled(edit);
     undoAction_->setEnabled(usable && !recordDialog_ && historyPosition_ > 0);
     redoAction_->setEnabled(usable && !recordDialog_ && historyPosition_ < history_.size());
     mountainGeneratorAction_->setEnabled(usable);
-    newAction_->setText(textureSet ? tr("&New Texture Set...") : nativeAudio ? tr("&New %1...").arg(currentType_) :
+    newAction_->setText(environment ? tr("&New Environment...") : textureSet ? tr("&New Texture Set...") : nativeAudio ? tr("&New %1...").arg(currentType_) :
                         weather ? tr("&New Weather...") : sound ? tr("&New Sound Set...") : tr("&New Climate..."));
     table_->setEnabled(!busy_);
     const bool clips = currentType_ == QString::fromLatin1(clipType);
-    table_->setDragEnabled(usable && table_->rowCount() > 0);
-    const bool acceptsImport = usable && !recordDialog_ && importKindForCategory(currentType_).has_value();
+    table_->setDragEnabled(usable && recordModel_->rowCount() > 0);
+    const bool acceptsImport = usable && !importJob_ && !recordDialog_ && importKindForCategory(currentType_).has_value();
     table_->setAcceptDrops(acceptsImport);
     table_->viewport()->setAcceptDrops(acceptsImport);
     audioPreview_->setSource(record && (clips || sound) ? record->path : QString());

@@ -1,4 +1,5 @@
 #include "AudioRecordDialog.h"
+#include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
 #include "AudioPreview.h"
@@ -94,8 +95,10 @@ void addMixerSections(QFormLayout &form, const QString &type, const QStringList 
     grid->setColumnStretch(1, 1);
     int nextRow = 0;
     for (const MixerSection &section : mixerSections(type)) {
-        auto *group = new QGroupBox(section.name, mixer);
-        auto *controls = new QHBoxLayout(group);
+        auto *group = new EnvironmentSection(section.name, mixer);
+        auto *controls = new QHBoxLayout(group->content);
+        controls->setContentsMargins(4, 0, 4, 4);
+        controls->setSpacing(7);
         for (const QString &field : section.fields) {
             if (QWidget *knob = knobs.take(field)) {
                 controls->addWidget(knob, 0, Qt::AlignTop);
@@ -110,8 +113,9 @@ void addMixerSections(QFormLayout &form, const QString &type, const QStringList 
         nextRow = qMax(nextRow, section.row + 1);
     }
     if (!knobs.isEmpty()) {
-        auto *group = new QGroupBox(QObject::tr("Controls"), mixer);
-        auto *controls = new QGridLayout(group);
+        auto *group = new EnvironmentSection(QObject::tr("Controls"), mixer);
+        auto *controls = new QGridLayout(group->content);
+        controls->setContentsMargins(4, 0, 4, 4);
         int index = 0;
         for (const QString &field : order) {
             if (auto *knob = knobs.value(field)) {
@@ -163,6 +167,8 @@ AudioRecordDialog::AudioRecordDialog(QString type, const QJsonObject &data, Cata
     const bool reverb = type_ == QStringLiteral("Reverb Profile");
     resize(660, reverb ? 590 : 550);
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(9, 9, 9, 9);
+    layout->setSpacing(5);
     auto *identity = new QFormLayout;
     layout->addLayout(identity);
     name_ = new QLineEdit(data.value(QStringLiteral("name")).toString(), this);
@@ -188,6 +194,8 @@ AudioRecordDialog::AudioRecordDialog(QString type, const QJsonObject &data, Cata
     auto *panel = new QWidget(scroll);
     auto *form = new QFormLayout(panel);
     form->setContentsMargins(0, 0, 8, 0);
+    form->setVerticalSpacing(5);
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     QHash<QString, QWidget *> knobs;
     QStringList knobOrder;
@@ -380,15 +388,18 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
     auto *container = new QWidget(parent);
     auto *layout = new QVBoxLayout(container);
     layout->setContentsMargins(0, 0, 0, 0);
-    auto *table = new QTableWidget(0, 2, container);
+    auto *table = new EnvironmentTable(container, 138, [](const QTableWidget &view, int row, int column) -> QVariant {
+        if (column == 1) {
+            return static_cast<AudioKnob *>(view.cellWidget(row, 1))->value();
+        }
+        return view.item(row, 0)->text();
+    });
     table->setMinimumHeight(135);
     table->setToolTip(field.value(QStringLiteral("tooltip")).toString());
     table->setHorizontalHeaderLabels({tr("Sound Descriptor"), tr("Weight")});
     table->horizontalHeaderItem(0)->setToolTip(tr("Double-click the track to assign another sound descriptor."));
     table->horizontalHeaderItem(1)->setToolTip(tr("Chance relative to other tracks. Weight 1 is the default and zero excludes it."));
-    table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
-    table->setColumnWidth(1, 160);
+    table->horizontalHeader()->setToolTip(tr("Click to sort the view or drag a divider to resize. A third click restores track order."));
     table->verticalHeader()->setVisible(false);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -498,6 +509,7 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
 void AudioRecordDialog::addReverbPreview(QVBoxLayout &layout) {
     auto *panel = new QGroupBox(tr("Reverb Preview"), this);
     auto *contents = new QVBoxLayout(panel);
+    contents->setSpacing(4);
     auto *controls = new QHBoxLayout;
     auto *source = new QPushButton(tr("Choose Sound..."), panel);
     source->setObjectName(QStringLiteral("reverbPreviewSource"));

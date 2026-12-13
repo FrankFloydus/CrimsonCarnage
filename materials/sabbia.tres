@@ -1,0 +1,9 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://bh0bl2sdh56ca"]
+
+[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/dune_sand_A.png" id="1_swcdp"]
+
+[resource]
+resource_name = "Sabbia"
+albedo_texture = ExtResource("1_swcdp")
+roughness = 0.9
+uv1_scale = Vector3(0.25, 0.25, 0.25)

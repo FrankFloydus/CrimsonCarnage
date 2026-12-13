@@ -5,47 +5,44 @@
 [ext_resource type="Shape3D" path="res://addons/dynamic_sky/demo/landscape/details/ridge_outcrop_small_collision.res" id="boulder_collision"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/materials/ridge_gneiss_outcrop.tres" id="boulder_material"]
 [ext_resource type="CameraAttributesPractical" path="res://addons/dynamic_sky/demo/lookout_camera_attributes.tres" id="camera_attributes"]
-[ext_resource type="Script" uid="uid://cdl3p2t7rg2kt" path="res://addons/dynamic_sky/demo/dynamic_sky_demo.gd" id="demo"]
-[ext_resource type="Texture2D" uid="uid://bx4w5o7263fk4" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_albedo.webp" id="flagstone_albedo"]
-[ext_resource type="Texture2D" uid="uid://dtmby4otud4jd" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_normal.webp" id="flagstone_normal"]
-[ext_resource type="Texture2D" uid="uid://ci5kjruldhuse" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_orm.webp" id="flagstone_orm"]
+[ext_resource type="Texture2D" uid="uid://bx4w5o7263fk4" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_A.webp" id="flagstone_albedo"]
+[ext_resource type="Texture2D" uid="uid://dtmby4otud4jd" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_N.webp" id="flagstone_normal"]
+[ext_resource type="Texture2D" uid="uid://ci5kjruldhuse" path="res://addons/dynamic_sky/demo/materials/pbr/slate_flagstone_ORM.webp" id="flagstone_orm"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/foliage_wind.tscn" id="foliage_wind"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/forest.tscn" id="forest"]
-[ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_cover.tscn" id="ground_cover"]
+[ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_cover.scn" id="ground_cover"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/lake_material.tres" id="lake_material"]
-[ext_resource type="Script" uid="uid://xugis6bq2sj6" path="res://addons/dynamic_sky/demo/landscape/lake_weather.gd" id="lake_weather"]
-[ext_resource type="Texture2D" uid="uid://biwy8pxvg5pp7" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_albedo.webp" id="meadow_albedo"]
-[ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/meadow_carpet.tscn" id="meadow_carpet"]
-[ext_resource type="Texture2D" uid="uid://c2mlblwyndwgv" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_normal.webp" id="meadow_normal"]
-[ext_resource type="Texture2D" uid="uid://f5qi8ammhl40" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_orm.webp" id="meadow_orm"]
+[ext_resource type="Texture2D" uid="uid://biwy8pxvg5pp7" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_A.webp" id="meadow_albedo"]
+[ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/meadow_carpet.scn" id="meadow_carpet"]
+[ext_resource type="Texture2D" uid="uid://c2mlblwyndwgv" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_N.webp" id="meadow_normal"]
+[ext_resource type="Texture2D" uid="uid://f5qi8ammhl40" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_meadow_ORM.webp" id="meadow_orm"]
 [ext_resource type="Resource" uid="uid://bg3hhq48ces10" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="partly_cloudy"]
 [ext_resource type="ArrayMesh" uid="uid://nsggrwf4edwf" path="res://addons/dynamic_sky/demo/landscape/vegetation/spruce/spruce_open_near.obj" id="pine"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/runoff/rain_runoff.tscn" id="rain_runoff"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/details/ridge_trail.tscn" id="ridge_trail"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/ridge_understory.tscn" id="ridge_understory"]
-[ext_resource type="Texture2D" uid="uid://d1yrern40adbg" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_albedo.webp" id="rock_albedo"]
-[ext_resource type="Texture2D" uid="uid://drryi55434gd4" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_macro_normal.webp" id="rock_macro_normal"]
-[ext_resource type="Texture2D" uid="uid://daavp0xxtsnx" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_macro_orm.webp" id="rock_macro_orm"]
-[ext_resource type="Texture2D" uid="uid://d1771rim0blo3" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_normal.webp" id="rock_normal"]
-[ext_resource type="Texture2D" uid="uid://r5xhfkypjh3y" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_orm.webp" id="rock_orm"]
-[ext_resource type="Texture2D" uid="uid://cawh447piippx" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_albedo.webp" id="roof_albedo"]
-[ext_resource type="Texture2D" uid="uid://c38gypfbgoq73" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_normal.webp" id="roof_normal"]
-[ext_resource type="Texture2D" uid="uid://dk6bowjv3rbpm" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_orm.webp" id="roof_orm"]
-[ext_resource type="Texture2D" uid="uid://0fpribi3md3c" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_albedo.webp" id="scree_albedo"]
-[ext_resource type="Texture2D" uid="uid://c42uj7jt4fp2f" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_normal.webp" id="scree_normal"]
-[ext_resource type="Texture2D" uid="uid://dr230jp46dct7" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_orm.webp" id="scree_orm"]
+[ext_resource type="Texture2D" uid="uid://d1yrern40adbg" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_A.webp" id="rock_albedo"]
+[ext_resource type="Texture2D" uid="uid://drryi55434gd4" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_macro_N.webp" id="rock_macro_normal"]
+[ext_resource type="Texture2D" uid="uid://daavp0xxtsnx" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_macro_ORM.webp" id="rock_macro_orm"]
+[ext_resource type="Texture2D" uid="uid://d1771rim0blo3" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_N.webp" id="rock_normal"]
+[ext_resource type="Texture2D" uid="uid://r5xhfkypjh3y" path="res://addons/dynamic_sky/demo/materials/pbr/mountain_granodiorite_ORM.webp" id="rock_orm"]
+[ext_resource type="Texture2D" uid="uid://cawh447piippx" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_A.webp" id="roof_albedo"]
+[ext_resource type="Texture2D" uid="uid://c38gypfbgoq73" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_N.webp" id="roof_normal"]
+[ext_resource type="Texture2D" uid="uid://dk6bowjv3rbpm" path="res://addons/dynamic_sky/demo/materials/pbr/standing_seam_zinc_ORM.webp" id="roof_orm"]
+[ext_resource type="Texture2D" uid="uid://0fpribi3md3c" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_A.webp" id="scree_albedo"]
+[ext_resource type="Texture2D" uid="uid://c42uj7jt4fp2f" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_N.webp" id="scree_normal"]
+[ext_resource type="Texture2D" uid="uid://dr230jp46dct7" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_scree_ORM.webp" id="scree_orm"]
 [ext_resource type="PackedScene" uid="uid://2fbk60pr8twj" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="sky"]
-[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="snowpack_albedo"]
-[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="snowpack_normal"]
-[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="snowpack_orm"]
-[ext_resource type="Script" uid="uid://dhoqvkso41mkx" path="res://addons/dynamic_sky/surfaces/weather_surface.gd" id="surface"]
+[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_A.webp" id="snowpack_albedo"]
+[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_N.webp" id="snowpack_normal"]
+[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_ORM.webp" id="snowpack_orm"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/terrace_understory.tscn" id="terrace_understory"]
 [ext_resource type="ArrayMesh" uid="uid://ftqbwadjlsm0" path="res://addons/dynamic_sky/demo/landscape/lookout_terrain.obj" id="terrain"]
 [ext_resource type="Shape3D" path="res://addons/dynamic_sky/demo/landscape/lookout_terrain_collision.res" id="terrain_collision"]
 [ext_resource type="Shader" uid="uid://dvcpduaykjg3l" path="res://addons/dynamic_sky/demo/landscape/terrain.gdshader" id="terrain_shader"]
-[ext_resource type="Texture2D" uid="uid://cjy4ayxh1qxlm" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_albedo.webp" id="timber_albedo"]
-[ext_resource type="Texture2D" uid="uid://1rboysbsx17b" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_normal.webp" id="timber_normal"]
-[ext_resource type="Texture2D" uid="uid://dh1pv6kk4fclb" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_orm.webp" id="timber_orm"]
+[ext_resource type="Texture2D" uid="uid://cjy4ayxh1qxlm" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_A.webp" id="timber_albedo"]
+[ext_resource type="Texture2D" uid="uid://1rboysbsx17b" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_N.webp" id="timber_normal"]
+[ext_resource type="Texture2D" uid="uid://dh1pv6kk4fclb" path="res://addons/dynamic_sky/demo/materials/pbr/weathered_larch_ORM.webp" id="timber_orm"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/exposure/water_region.tscn" id="water_region"]
 [ext_resource type="Shader" uid="uid://cgv6voouejeog" path="res://addons/dynamic_sky/surfaces/weather_surface.gdshader" id="weather_shader"]
 
@@ -388,8 +385,7 @@ corner_radius_bottom_left = 8
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_panel_toggle"]
 
-[node name="DynamicSkyDemo" type="Node3D" unique_id=1820071414]
-script = ExtResource("demo")
+[node name="DynamicSkyDemo" type="DynamicSkyDemo" unique_id=1820071414]
 scene_msaa = 3
 
 [node name="DynamicSky" parent="." unique_id=809160006 instance=ExtResource("sky")]
@@ -444,8 +440,7 @@ fov = 61.0
 material_override = SubResource("terrain_material")
 mesh = ExtResource("terrain")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/Terrain" unique_id=1736794313]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/Terrain" unique_id=1736794313]
 wetting_seconds = 5.0
 drying_seconds = 26.0
 snow_seconds = 8.0
@@ -459,14 +454,12 @@ collision_mask = 0
 [node name="Collider" type="CollisionShape3D" parent="Lookout/Valley/TerrainCollision" unique_id=2071391081]
 shape = ExtResource("terrain_collision")
 
-[node name="Lake" type="MeshInstance3D" parent="Lookout/Valley" unique_id=257488546]
+[node name="Lake" type="DynamicSkyDemoLake" parent="Lookout/Valley" unique_id=257488546]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -29, -237.5)
 cast_shadow = 0
 mesh = SubResource("lake_mesh")
-script = ExtResource("lake_weather")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/Lake" unique_id=747760377]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/Lake" unique_id=747760377]
 
 [node name="PineGroves" parent="Lookout/Valley" unique_id=1051154987 instance=ExtResource("forest")]
 
@@ -486,8 +479,7 @@ material_override = ExtResource("botanical_material")
 extra_cull_margin = 0.9
 mesh = ExtResource("pine")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/TerracePine" unique_id=310126860]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/TerracePine" unique_id=310126860]
 wetting_seconds = 5.8
 drying_seconds = 17.0
 snow_seconds = 10.0
@@ -506,8 +498,7 @@ material_override = ExtResource("botanical_material")
 extra_cull_margin = 0.9
 mesh = ExtResource("pine")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/SouthPine" unique_id=194409761]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/SouthPine" unique_id=194409761]
 wetting_seconds = 5.8
 drying_seconds = 17.0
 snow_seconds = 10.0
@@ -526,8 +517,7 @@ material_override = ExtResource("botanical_material")
 extra_cull_margin = 0.9
 mesh = ExtResource("pine")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/ClusterPine" unique_id=1470563555]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/ClusterPine" unique_id=1470563555]
 wetting_seconds = 5.8
 drying_seconds = 17.0
 snow_seconds = 10.0
@@ -545,8 +535,7 @@ material_override = ExtResource("botanical_material")
 extra_cull_margin = 0.9
 mesh = ExtResource("pine")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Valley/RimPine" unique_id=798728906]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Valley/RimPine" unique_id=798728906]
 wetting_seconds = 5.8
 drying_seconds = 17.0
 snow_seconds = 10.0
@@ -569,8 +558,7 @@ region = SubResource("lake_water_region")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.55, 0.024, -0.75)
 mesh = SubResource("terrace_mesh")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/Flagstone" unique_id=183117855]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/Flagstone" unique_id=183117855]
 wetting_seconds = 4.5
 drying_seconds = 20.0
 snow_seconds = 8.0
@@ -596,8 +584,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Lookout/Terrace/LeftBoulder/Collision" unique_id=595079029]
 shape = ExtResource("boulder_collision")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/LeftBoulder" unique_id=859984772]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/LeftBoulder" unique_id=859984772]
 wetting_seconds = 5.0
 drying_seconds = 24.0
 snow_seconds = 7.5
@@ -616,8 +603,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Lookout/Terrace/EdgeRock/Collision" unique_id=1763662708]
 shape = ExtResource("boulder_collision")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/EdgeRock" unique_id=1792456306]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/EdgeRock" unique_id=1792456306]
 wetting_seconds = 5.0
 drying_seconds = 24.0
 snow_seconds = 7.5
@@ -636,8 +622,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Lookout/Terrace/RimRock/Collision" unique_id=1324351128]
 shape = ExtResource("boulder_collision")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/RimRock" unique_id=430931803]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/RimRock" unique_id=430931803]
 wetting_seconds = 5.0
 drying_seconds = 24.0
 snow_seconds = 7.5
@@ -656,8 +641,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Lookout/Terrace/RimShard/Collision" unique_id=1320035352]
 shape = ExtResource("boulder_collision")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/RimShard" unique_id=1442048917]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/RimShard" unique_id=1442048917]
 wetting_seconds = 5.0
 drying_seconds = 24.0
 snow_seconds = 7.5
@@ -676,8 +660,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Lookout/Terrace/SouthRock/Collision" unique_id=1753328686]
 shape = ExtResource("boulder_collision")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Terrace/SouthRock" unique_id=1391719501]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Terrace/SouthRock" unique_id=1391719501]
 wetting_seconds = 5.0
 drying_seconds = 24.0
 snow_seconds = 7.5
@@ -696,8 +679,7 @@ drop_rate_per_meter = 10.0
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.027, 0)
 mesh = SubResource("shelter_mesh")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Shelter/Floor" unique_id=269951280]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Shelter/Floor" unique_id=269951280]
 wetting_seconds = 4.5
 drying_seconds = 20.0
 snow_seconds = 8.0
@@ -723,8 +705,7 @@ shape = SubResource("roof_shape")
 transform = Transform3D(5.3179617, -0.02083778, 0, 0.93770015, 0.11817692, 0, 0, 0, 9.8, -2.62, 4.64, 0)
 mesh = SubResource("roof_mesh")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Shelter/WestRoof" unique_id=551070961]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Shelter/WestRoof" unique_id=551070961]
 wetting_seconds = 4.5
 drying_seconds = 20.0
 snow_seconds = 7.0
@@ -784,8 +765,7 @@ mesh = SubResource("stone_mesh")
 transform = Transform3D(5.3179617, 0.02083778, 0, -0.93770015, 0.11817692, 0, 0, 0, 9.8, 2.62, 4.64, 0)
 mesh = SubResource("roof_mesh")
 
-[node name="WeatherResponse" type="Node" parent="Lookout/Shelter/EastRoof" unique_id=918869111]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Lookout/Shelter/EastRoof" unique_id=918869111]
 wetting_seconds = 4.5
 drying_seconds = 20.0
 snow_seconds = 7.0

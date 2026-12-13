@@ -1,0 +1,11 @@
+[gd_resource type="WeatherMaterial3D" format=3]
+
+[resource]
+resource_name = "Coconut Palm Frond Stems"
+albedo_color = Color(0.39, 0.43, 0.23, 1)
+roughness = 0.74
+metallic_specular = 0.3
+vertex_color_use_as_albedo = true
+foliage_wind = Vector4(0, 10.1, 0.058, 0.22)
+foliage_wind_speed = 0.71
+metadata/_dynamic_sky_foliage_vertex_weights = true

@@ -1,0 +1,8 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://coh1xh0m25n4s"]
+
+[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/salt_clay_A.png" id="1_i8xwy"]
+
+[resource]
+resource_name = "Argilla Salina"
+albedo_texture = ExtResource("1_i8xwy")
+uv1_scale = Vector3(0.4, 0.4, 0.4)

@@ -1,6 +1,4 @@
-[gd_resource type="Resource" script_class="DynamicSkyDustFogLighting" format=3 uid="uid://boalk0r03uc26"]
-
-[ext_resource type="Script" uid="uid://dbvbthxholeeo" path="res://addons/dynamic_sky/weather/airborne/dust_fog_lighting.gd" id="1_profile"]
+[gd_resource type="DynamicSkyDustFogLighting" format=3 uid="uid://boalk0r03uc26"]
 
 [sub_resource type="Gradient" id="Gradient_lunar"]
 interpolation_color_space = 1
@@ -13,8 +11,7 @@ offsets = PackedFloat32Array(0, 0.194, 0.28349364, 0.38792804, 0.4434805, 0.49, 
 colors = PackedColorArray(0, 0, 0, 1, 0, 0, 0, 1, 0.00287529, 0.002513123, 0.003081198, 1, 0.024987893, 0.021637177, 0.02346748, 1, 0.030129125, 0.024099771, 0.025598746, 1, 0.09053559, 0.04494336, 0.025810054, 1, 0.10191312, 0.053362545, 0.033552844, 1, 0.16090347, 0.11220089, 0.080364846, 1, 0.21195327, 0.15493478, 0.11136402, 1, 0.25546, 0.1908403, 0.1380609, 1, 0.2936186, 0.2234155, 0.16399327, 1, 0.31804037, 0.24592318, 0.18381517, 1, 0.33257872, 0.26068324, 0.19814223, 1, 0.3474884, 0.27754912, 0.21598928, 1, 0.36013234, 0.29306677, 0.23337345, 1, 0.3723971, 0.30807325, 0.25033855, 1, 0.38662168, 0.3243698, 0.26843476, 1, 0.4028524, 0.34120855, 0.2866219, 1, 0.41836143, 0.35557982, 0.3016995, 1, 0.42957518, 0.36494666, 0.31127915, 1, 0.44520694, 0.3765756, 0.3228359, 1)
 
 [resource]
-resource_name = "Source Dust Height Fog Lighting"
-script = ExtResource("1_profile")
 solar_scattering = SubResource("Gradient_solar")
 lunar_scattering = SubResource("Gradient_lunar")
 night_ambient = Color(0.002516958, 0.003740964, 0.00662645, 1)
+resource_name = "Source Dust Height Fog Lighting"

@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/weather/sandstorm/source_dust_particles.gd" id="1_dust"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/weather/sandstorm/source_dust_process.gdshader" id="2_motion"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/weather/sandstorm/source_dust_draw.gdshader" id="3_optics"]
 [ext_resource type="Texture2D" path="res://addons/dynamic_sky/weather/sandstorm/textures/dust_card_sheet.png" id="4_cards"]
@@ -30,8 +29,7 @@ shader = ExtResource("3_optics")
 shader_parameter/atlas = ExtResource("5_spots")
 shader_parameter/spot = true
 
-[node name="SourceDustParticles" type="Node3D"]
-script = ExtResource("1_dust")
+[node name="SourceDustParticles" type="SkySourceDustNative"]
 
 [node name="DustCards" type="GPUParticles3D" parent="."]
 visible = false

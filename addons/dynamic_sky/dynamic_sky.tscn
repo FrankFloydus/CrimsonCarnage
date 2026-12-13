@@ -1,18 +1,13 @@
 [gd_scene format=4 uid="uid://2fbk60pr8twj"]
 
-[ext_resource type="Script" uid="uid://c886o107xnalo" path="res://addons/dynamic_sky/dynamic_sky.gd" id="1_sky"]
 [ext_resource type="Shader" uid="uid://di76ut38qwnkc" path="res://addons/dynamic_sky/rendering/dynamic_sky.gdshader" id="2_shader"]
-[ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_otm1v"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/precipitation.tscn" id="3_precipitation"]
 [ext_resource type="Resource" uid="uid://bmt7ebvnv2sd1" path="res://addons/dynamic_sky/presets/clear.tres" id="4_clear"]
-[ext_resource type="Script" uid="uid://bispqjiw8rkqv" path="res://addons/dynamic_sky/weather/modules/weather_clouds.gd" id="4_jrfec"]
 [ext_resource type="Resource" uid="uid://bg3hhq48ces10" path="res://addons/dynamic_sky/presets/partly_cloudy.tres" id="4_laj2a"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/lightning/lightning.tscn" id="5_lightning"]
 [ext_resource type="Resource" uid="uid://cbaqhtigfquvy" path="res://addons/dynamic_sky/presets/cloudy.tres" id="5_pnr7m"]
-[ext_resource type="Script" uid="uid://cf5uoa7ih3asa" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="5_sah0b"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/audio/weather_audio.tscn" id="6_audio"]
 [ext_resource type="Resource" uid="uid://bb37wkkc1215i" path="res://addons/dynamic_sky/presets/overcast.tres" id="6_qm54g"]
-[ext_resource type="Script" uid="uid://dte2svh4vdl13" path="res://addons/dynamic_sky/weather/modules/weather_wind.gd" id="7_c5mok"]
 [ext_resource type="Resource" uid="uid://cpq6pxqkhq8bu" path="res://addons/dynamic_sky/presets/foggy.tres" id="7_qnkwh"]
 [ext_resource type="CompressedTexture3D" uid="uid://dfdfkdivt7cfo" path="res://addons/dynamic_sky/rendering/atmosphere_view.png" id="7_view"]
 [ext_resource type="Resource" uid="uid://cahaumnqbp3ex" path="res://addons/dynamic_sky/presets/light_rain.tres" id="8_spfla"]
@@ -38,6 +33,8 @@
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/screen/screen_weather.tscn" id="19_screen"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/wind_camera_shake.tscn" id="20_shake"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/exposure/weather_exposure.tscn" id="21_exposure"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/exposure/volumetric_fog_settings.tres" id="authoring_volumetric_fog_settings"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/weather/exposure/interior_adjustments.tres" id="authoring_interior_adjustments"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/airborne_settings.tres" id="authoring_airborne_settings"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/configuration/effects/particle_settings.tres" id="authoring_particles"]
 [ext_resource type="Resource" uid="uid://qo1nr4p2n8s" path="res://addons/dynamic_sky/astronomy/reference_celestial_settings.tres" id="authoring_celestial"]
@@ -62,24 +59,20 @@
 [ext_resource type="CameraAttributesPractical" path="res://addons/dynamic_sky/weather/exposure/reference_histogram_exposure.tres" id="reference_exposure"]
 [ext_resource type="ImageTexture3D" path="res://addons/dynamic_sky/rendering/reference_sdr_filmic_remap.res" id="reference_filmic"]
 
-[sub_resource type="Resource" id="Resource_w60qv"]
-script = ExtResource("4_jrfec")
+[sub_resource type="DynamicSkyWeatherClouds" id="Resource_w60qv"]
 cloud_coverage = 0.38
 
-[sub_resource type="Resource" id="Resource_c77ll"]
-script = ExtResource("5_sah0b")
+[sub_resource type="DynamicSkyWeatherFog" id="Resource_c77ll"]
 fog_density = 0.0002647296
 fog_height_falloff = 0.004158883083
 fog_start_distance = 73.480335723
 fog_amount = 0.1
 
-[sub_resource type="Resource" id="Resource_f086y"]
-script = ExtResource("7_c5mok")
+[sub_resource type="DynamicSkyWeatherWind" id="Resource_f086y"]
 wind = Vector2(0, 4)
 
-[sub_resource type="Resource" id="Resource_aeeth"]
+[sub_resource type="DynamicSkyWeather" id="Resource_aeeth"]
 resource_local_to_scene = true
-script = ExtResource("3_otm1v")
 clouds = SubResource("Resource_w60qv")
 fog = SubResource("Resource_c77ll")
 wind_module = SubResource("Resource_f086y")
@@ -306,14 +299,13 @@ volumetric_fog_temporal_reprojection_amount = 0.72
 adjustment_enabled = true
 adjustment_color_correction = ExtResource("reference_filmic")
 
-[node name="DynamicSky" type="Node3D" unique_id=516336137]
+[node name="DynamicSky" type="DynamicSky" unique_id=516336137]
 inspector_exposed_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
 _inspector_override_nodes = Array[NodePath]([NodePath("WorldEnvironment"), NodePath("Sun"), NodePath("Moon")])
-script = ExtResource("1_sky")
 clock_settings = ExtResource("authoring_clock")
 celestial_settings = ExtResource("authoring_celestial")
 start_weather = SubResource("Resource_aeeth")
-weather_presets = Array[ExtResource("3_otm1v")]([ExtResource("4_clear"), ExtResource("4_laj2a"), ExtResource("5_pnr7m"), ExtResource("6_qm54g"), ExtResource("7_qnkwh"), ExtResource("8_spfla"), ExtResource("9_af33j"), ExtResource("10_ec45c"), ExtResource("11_djdwj"), ExtResource("12_pin6p"), ExtResource("13_ug4vc"), ExtResource("14_qwul5"), ExtResource("15_psm5t")])
+weather_presets = Array[DynamicSkyWeather]([ExtResource("4_clear"), ExtResource("4_laj2a"), ExtResource("5_pnr7m"), ExtResource("6_qm54g"), ExtResource("7_qnkwh"), ExtResource("8_spfla"), ExtResource("9_af33j"), ExtResource("10_ec45c"), ExtResource("11_djdwj"), ExtResource("12_pin6p"), ExtResource("13_ug4vc"), ExtResource("14_qwul5"), ExtResource("15_psm5t")])
 radial_storm_spawning = ExtResource("radial_storm_spawning")
 cloud_settings = ExtResource("authoring_cloud")
 look_settings = ExtResource("authoring_look")
@@ -325,6 +317,8 @@ particle_settings = ExtResource("authoring_particles")
 airborne_settings = ExtResource("authoring_airborne_settings")
 wind_fog_settings = ExtResource("authoring_wind_fog_settings")
 screen_settings = ExtResource("authoring_screen_settings")
+volumetric_fog_settings = ExtResource("authoring_volumetric_fog_settings")
+interior_adjustments = ExtResource("authoring_interior_adjustments")
 wind_shake_settings = ExtResource("authoring_wind_shake_settings")
 wind_debris_settings = ExtResource("authoring_wind_debris_settings")
 weather_audio_settings = ExtResource("authoring_weather_audio_settings")
@@ -340,8 +334,8 @@ camera_attributes = ExtResource("reference_exposure")
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1146701177]
 transform = Transform3D(0.5669153, -0.57716167, 0.58778524, 0, 0.71352553, 0.7006293, -0.8237761, -0.39719746, 0.4045085, 0, 0, 0)
 light_energy = 1.10921
-light_angular_distance = 0.54
 shadow_enabled = true
+directional_shadow_blend_splits = true
 sky_mode = 1
 
 [node name="Moon" type="DirectionalLight3D" parent="." unique_id=1070462989]
@@ -349,6 +343,7 @@ transform = Transform3D(-0.6196377, -0.50182724, -0.60350513, 0, 0.7689061, -0.6
 light_color = Color(0.6984618, 0.7720143, 0.9379375, 1)
 light_energy = 0.0
 shadow_enabled = true
+directional_shadow_blend_splits = true
 sky_mode = 1
 
 [node name="Lightning" type="DirectionalLight3D" parent="." unique_id=1604965783]

@@ -1,0 +1,309 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/demos/vegetation_demo_camera.gd" id="1_camera"]
+[ext_resource type="PackedScene" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="2_sky"]
+[ext_resource type="Resource" path="res://addons/dynamic_sky/presets/clear.tres" id="3_clear"]
+
+[ext_resource type="PackedScene" path="res://scenes/demos/vegetation_demo_browser_controls.tscn" id="controls"]
+
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/saguaro_stand/saguaro_stand_01.gltf" id="plant_10"]
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/ball_and_barrel_cacti/ball_and_barrel_cacti_01.gltf" id="plant_13"]
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/leafless_low_scrub/leafless_low_scrub_01.tscn" id="plant_32"]
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/reeds/reeds_02.gltf" id="plant_34"]
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/shrub/shrub_01.gltf" id="plant_40"]
+
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/desert_dune_grass/desert_dune_grass.tscn" id="grass_01"]
+[ext_resource type="PackedScene" path="res://models/vegetation/plants/spinifex_grass/spinifex_grass.tscn" id="grass_02"]
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+resource_name = "Warm Gray Ground"
+albedo_color = Color(0.35, 0.33, 0.29, 1)
+roughness = 0.94
+
+[sub_resource type="PlaneMesh" id="GroundMesh"]
+material = SubResource("GroundMaterial")
+size = Vector2(1200, 1200)
+
+[sub_resource type="StandardMaterial3D" id="PlotMaterial"]
+resource_name = "Matte Limestone Gray"
+albedo_color = Color(0.46, 0.435, 0.39, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="PlotMesh"]
+material = SubResource("PlotMaterial")
+size = Vector3(1, 0.12, 1)
+
+[sub_resource type="StyleBoxFlat" id="ControlsBackground"]
+content_margin_left = 22.0
+content_margin_right = 22.0
+content_margin_top = 9.0
+content_margin_bottom = 9.0
+bg_color = Color(0.096, 0.097, 0.084, 0.85)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_left = 5
+corner_radius_bottom_right = 5
+
+[node name="PlantDemo" type="Node3D"]
+
+[node name="DynamicSky" parent="." instance=ExtResource("2_sky")]
+time_of_day = 13.65
+clock_settings = null
+cloud_mode = 2
+sun_energy = 1.03
+start_weather = ExtResource("3_clear")
+
+[node name="Ground" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.125, 0)
+mesh = SubResource("GroundMesh")
+
+[node name="Plants" type="Node3D" parent="."]
+
+[node name="Plot10_SaguaroStand" type="Node3D" parent="Plants"]
+position = Vector3(-5.3, 0, -4.5)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Plot10_SaguaroStand"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(3.8584486, 1, 4.3059436)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Plot10_SaguaroStand" instance=ExtResource("plant_10")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Plot10_SaguaroStand"]
+position = Vector3(0, 2.6501076, 0)
+metadata/inspection_distance = 11.203161
+
+[node name="Label" type="Label3D" parent="Plants/Plot10_SaguaroStand"]
+position = Vector3(0, 0.24, 1.8929718)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 9.904
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Saguaro Stand"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Plot13_BallAndBarrelCacti" type="Node3D" parent="Plants"]
+position = Vector3(0, 0, -4.5)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Plot13_BallAndBarrelCacti"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(2.45, 1, 2.7322272)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Plot13_BallAndBarrelCacti" instance=ExtResource("plant_13")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Plot13_BallAndBarrelCacti"]
+position = Vector3(0, 0.44323307, 0)
+metadata/inspection_distance = 4.2367525
+
+[node name="Label" type="Label3D" parent="Plants/Plot13_BallAndBarrelCacti"]
+position = Vector3(0, 0.24, 1.1061136)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6.284
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Ball and Barrel Cacti"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Plot32_LeaflessLowScrub" type="Node3D" parent="Plants"]
+position = Vector3(5.3, 0, -4.5)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Plot32_LeaflessLowScrub"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(2.45, 1, 2.45)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Plot32_LeaflessLowScrub" instance=ExtResource("plant_32")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Plot32_LeaflessLowScrub"]
+position = Vector3(0, 0.33500001, 0)
+metadata/inspection_distance = 2.5311819
+
+[node name="Label" type="Label3D" parent="Plants/Plot32_LeaflessLowScrub"]
+position = Vector3(0, 0.24, 0.965)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Leafless Low Scrub"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Plot34_Reeds" type="Node3D" parent="Plants"]
+position = Vector3(-5.3, 0, 0.0)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Plot34_Reeds"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(2.45, 1, 2.4645356)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Plot34_Reeds" instance=ExtResource("plant_34")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Plot34_Reeds"]
+position = Vector3(0, 0.77486449, 0)
+metadata/inspection_distance = 4.6394671
+
+[node name="Label" type="Label3D" parent="Plants/Plot34_Reeds"]
+position = Vector3(0, 0.24, 0.9722678)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Reeds"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Plot40_Shrub" type="Node3D" parent="Plants"]
+position = Vector3(0, 0, 0.0)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Plot40_Shrub"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(2.45, 1, 2.45)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Plot40_Shrub" instance=ExtResource("plant_40")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Plot40_Shrub"]
+position = Vector3(0, 0.54922789, 0)
+metadata/inspection_distance = 4.0250676
+
+[node name="Label" type="Label3D" parent="Plants/Plot40_Shrub"]
+position = Vector3(0, 0.24, 0.965)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Shrub"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Grass1DesertDuneGrass" type="Node3D" parent="Plants"]
+position = Vector3(5.3, 0, 0.0)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Grass1DesertDuneGrass"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(1.7, 1, 1.7)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Grass1DesertDuneGrass" instance=ExtResource("grass_01")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Grass1DesertDuneGrass"]
+position = Vector3(0, 0.251, 0)
+metadata/inspection_distance = 1.65
+
+[node name="Label" type="Label3D" parent="Plants/Grass1DesertDuneGrass"]
+position = Vector3(0, 0.25, 0.63)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Desert Dune Grass"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="Grass2SpinifexGrass" type="Node3D" parent="Plants"]
+position = Vector3(-5.3, 0, 4.2)
+
+[node name="Plot" type="MeshInstance3D" parent="Plants/Grass2SpinifexGrass"]
+position = Vector3(0, -0.06, 0)
+scale = Vector3(1.7, 1, 1.7)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Plants/Grass2SpinifexGrass" instance=ExtResource("grass_02")]
+position = Vector3(0, 0, 0)
+
+[node name="Focus" type="Marker3D" parent="Plants/Grass2SpinifexGrass"]
+position = Vector3(0, 0.220, 0)
+metadata/inspection_distance = 1.65
+
+[node name="Label" type="Label3D" parent="Plants/Grass2SpinifexGrass"]
+position = Vector3(0, 0.25, 0.63)
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+visibility_range_end = 6
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Spinifex Grass"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="InspectionCamera" type="Camera3D" parent="." node_paths=PackedStringArray("focus_targets")]
+transform = Transform3D(1, 0, 0, 0, 0.48912107, -0.8722159, 0, 0.8722159, 0.48912107, 0, 14.2, 7.54)
+current = true
+fov = 43.0
+near = 0.07
+far = 1400.0
+script = ExtResource("1_camera")
+overview_target = Vector3(0, 0.75, 0)
+focus_targets = Array[NodePath]([NodePath("../Plants/Plot10_SaguaroStand/Focus"), NodePath("../Plants/Plot13_BallAndBarrelCacti/Focus"), NodePath("../Plants/Plot32_LeaflessLowScrub/Focus"), NodePath("../Plants/Plot34_Reeds/Focus"), NodePath("../Plants/Plot40_Shrub/Focus"), NodePath("../Plants/Grass1DesertDuneGrass/Focus"), NodePath("../Plants/Grass2SpinifexGrass/Focus")])
+inspection_distance = 3.2
+
+[node name="InspectionControls" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Help" type="PanelContainer" parent="InspectionControls"]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -281.0
+offset_top = -57.0
+offset_right = 281.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ControlsBackground")
+
+[node name="Controls" type="Label" parent="InspectionControls/Help"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.935, 0.915, 0.84, 1)
+theme_override_font_sizes/font_size = 15
+text = "Drag to orbit · Middle drag to pan · Wheel to zoom · Home overview"
+horizontal_alignment = 1
+
+[node name="FamilyBar" parent="InspectionControls" instance=ExtResource("controls")]

@@ -2,10 +2,10 @@
 
 [ext_resource type="Shader" uid="uid://cat6ig73fvtr" path="res://addons/dynamic_sky/demo/udw_comparison/materials/demo_checker.gdshader" id="checker"]
 [ext_resource type="Texture2D" uid="uid://c440xq8bstt2a" path="res://addons/dynamic_sky/demo/udw_comparison/materials/rain_pool_normal_atlas.png" id="rain_pool_normals"]
-[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="snow_albedo"]
-[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="snow_normal"]
-[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="snow_orm"]
-[ext_resource type="Texture2D" uid="uid://6ap5t5qxxu83" path="res://textures/prototype/grid_worn_concrete_normal.webp" id="substrate"]
+[ext_resource type="Texture2D" uid="uid://c0fd0txfhog3g" path="res://addons/dynamic_sky/surfaces/textures/snowpack_A.webp" id="snow_albedo"]
+[ext_resource type="Texture2D" uid="uid://dg2nrhp1wvtiy" path="res://addons/dynamic_sky/surfaces/textures/snowpack_N.webp" id="snow_normal"]
+[ext_resource type="Texture2D" uid="uid://cphuhxij3015c" path="res://addons/dynamic_sky/surfaces/textures/snowpack_ORM.webp" id="snow_orm"]
+[ext_resource type="Texture2D" uid="uid://6ap5t5qxxu83" path="res://textures/prototype/grid_worn_concrete_N.webp" id="substrate"]
 
 [resource]
 resource_name = "UDW Landscape Example"

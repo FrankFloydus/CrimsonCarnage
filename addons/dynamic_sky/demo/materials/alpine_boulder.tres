@@ -1,14 +1,14 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://addons/dynamic_sky/surfaces/weather_surface.gdshader" id="1_shader"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_albedo.webp" id="2_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_normal.webp" id="3_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_orm.webp" id="4_orm"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_macro_normal.webp" id="5_macro_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_macro_orm.webp" id="6_macro_orm"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="7_snow_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="8_snow_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="9_snow_orm"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_A.webp" id="2_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_N.webp" id="3_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_ORM.webp" id="4_orm"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_macro_N.webp" id="5_macro_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/demo/materials/pbr/alpine_rock_macro_ORM.webp" id="6_macro_orm"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_A.webp" id="7_snow_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_N.webp" id="8_snow_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_ORM.webp" id="9_snow_orm"]
 
 [resource]
 resource_name = "Alpine Rock - World Projection"

@@ -1,38 +1,65 @@
 extends SceneTree
 
 const PREVIEW_CAMERA := preload("preview_camera_navigation.gd")
-const MAX_POINTS := 512
-const MIN_EDGE_SQUARED := 0.0001
-const MIN_HANDLE_PIXELS := 12.0
-const TRACE_STEP_PIXELS := 14.0
+const TerrainPreview := preload("terrain_preview.gd")
+const TerrainCatalog := preload("terrain_catalog.gd")
+const CellCoordinates := preload("cell_coordinates.gd")
+const PropPreview := preload("prop_preview.gd")
+const ViewHistory := preload("terrain_view_history.gd")
+const RegionEdit := preload("region_view_edit.gd")
+const RegionDraft := preload("region_draft_preview.gd")
+const MaterialStore := preload("material_store.gd")
+const WorldWeather := preload("world_weather_preview.gd")
 const SAVE_LIMIT := 1000000.0
 const SCENE_DISTANCE := 34.0
 const SCENE_ELEVATION := 0.39
-const DRAG_BUTTONS := MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT
 
-class RegionOverlay extends Node2D:
+class SceneOverlay extends Node2D:
 	var render: Callable
 
 	func _draw() -> void:
 		render.call(self)
 
+var _level_path: String
+var _region_edit: RegionEdit
+var _region_draft: RegionDraft
+var _region_draft_id := -1
+var _region_snapshot_id := -1
+var _region_snapshot := []
+var _open_regions := 0
+var _authoring: TerrainPreview
+var _props: PropPreview
+var _history: ViewHistory
+var _stroke_cursor := 0
+var _prop_revision := 0
+var _props_navigating := false
+var _landscape_revision := 0
+var _landscape_toggle := 0
+var _border_toggle := 0
+var _cell_borders := false
+var _cell_labels: CellCoordinates
+var _history_sequence := 0
+var _history_commands: Array[String] = []
+var _terrain_revision := 0
+var _last_status_frame := -1
+var _queued_status := {}
+var _save_shortcut := 0
+var _pending_writes := {}
 var _directory: String
 var _last_request := -1
+var _last_payload := PackedByteArray()
+var _request_timer: Timer
+var _fast_poll_until := 0
 var _camera: Camera3D
 var _navigation: PREVIEW_CAMERA
-var _overlay: RegionOverlay
+var _overlay: SceneOverlay
 var _sky: DynamicSky
-var _level_weather: DynamicSkyWeather
-var _active_weather: DynamicSkyWeather
-var _level_hour := 12.0
-var _weather_override := ""
+var _weather: WorldWeather
 var _bounds: AABB
 var _terrains: Array[Terrain] = []
 var _preview_sources: Array[Node3D] = []
+var _streaming_focus := Vector3.INF
 var _grid_worlds: Array[StreamingWorld] = []
-var _map_view := false
-var _focus: Vector2
-var _zoom := 1.0
 var _scene_start: Vector3
 var _scene_start_azimuth := 0.0
 var _cell_world: StreamingWorld
@@ -40,20 +67,7 @@ var _cell_coordinate: Vector2i
 var _cell_local_centre: Vector2
 var _cell_size: Vector2
 var _cell_origin_offset: Vector3
-var _regions: Array[Dictionary] = []
-var _selected := ""
-var _draft_region := ""
-var _points := PackedVector2Array()
-var _closed := false
-var _finished := false
-var _draft_revision := 0
-var _selection_revision := 0
 var _focus_revision := 0
-var _pointer := Vector2(-1, -1)
-var _trace := false
-var _move_point := -1
-var _draft_dirty := false
-var _ignore_drag := false
 
 
 func _initialize() -> void:
@@ -63,26 +77,25 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() < 2 or args.size() > 3 or not args[0].is_absolute_path() or not DirAccess.dir_exists_absolute(args[0]):
-		printerr("Usage: region_preview.gd -- <session directory> <res://level.tscn> [scene|map]")
+		printerr("Usage: region_preview.gd -- <session directory> <res://level.tscn> [scene]")
 		quit(2)
 		return
 	_directory = args[0]
-	var mode := args[2] if args.size() == 3 else "scene"
-	if mode != "scene" and mode != "map":
-		_startup_failure("Choose Scene or Region Map.")
+	if args.size() == 3 and args[2] != "scene":
+		_startup_failure("This preview supports only the 3D scene.")
 		return
-	_map_view = mode == "map"
 	var path := args[1]
 	if not path.begins_with("res://scenes/levels/") or path.simplify_path() != path or path.get_extension() != "tscn":
 		_startup_failure("Choose a project level scene.")
 		return
+	var scene_revision := FileAccess.get_sha256(path)
 	var packed := ResourceLoader.load(path, "PackedScene") as PackedScene
 	if packed == null:
 		_startup_failure("The saved level could not be opened.")
 		return
 	var level := packed.instantiate() as Node3D
 	if level == null:
-		_startup_failure("The map requires a 3D level.")
+		_startup_failure("The preview requires a 3D level.")
 		return
 	var terrains := level.find_children("*", "Terrain", true, false)
 	if level is Terrain:
@@ -94,10 +107,11 @@ func _run() -> void:
 
 	var initial := {}
 	var initial_path := _directory.path_join("preview_environment.json")
-	if not _map_view and FileAccess.file_exists(initial_path):
+	if FileAccess.file_exists(initial_path):
 		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(initial_path))
 		if data is Dictionary:
 			initial = data
+	_cell_borders = bool(initial.get("cell_borders", false))
 	var opening_cell: Variant = initial.get("cell", {})
 	if not opening_cell is Dictionary or (not opening_cell.is_empty() and not _requested_cell_point(opening_cell).is_finite()):
 		level.free()
@@ -105,16 +119,13 @@ func _run() -> void:
 		return
 	var opening_point := _requested_cell_point(opening_cell)
 
-	Engine.max_fps = 40
-	root.title = "Dread Creation Kit — Region Map" if _map_view else "Dread Creation Kit — Render Window"
-	root.set_flag(Window.FLAG_NO_FOCUS, _map_view)
+	Engine.max_fps = 120
+	root.title = "Dread Creation Kit — Render Window"
+	root.set_flag(Window.FLAG_NO_FOCUS, false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.window_input.connect(_preview_input)
-	root.size_changed.connect(_place_camera)
 	root.focus_exited.connect(_release_input)
-	if _map_view:
-		root.mouse_exited.connect(_release_input)
 	var explorer := level.find_child("Player", true, false) as CharacterBody3D
 	var has_spawn := explorer != null
 	if has_spawn:
@@ -125,24 +136,51 @@ func _run() -> void:
 		# The runtime explorer captures the pointer from its _ready callback.
 		explorer.get_parent().remove_child(explorer)
 		explorer.free()
-	if not _map_view:
-		_sky = level.find_child("DynamicSky", true, false) as DynamicSky
-		if _sky == null:
-			var skies := level.find_children("*", "DynamicSky", true, false)
-			if not skies.is_empty():
-				_sky = skies[0] as DynamicSky
+	_sky = level.find_child("DynamicSky", true, false) as DynamicSky
+	if _sky == null:
+		var skies := level.find_children("*", "DynamicSky", true, false)
+		if not skies.is_empty():
+			_sky = skies[0] as DynamicSky
 	if _sky != null:
-		_prepare_sky()
+		_weather = WorldWeather.new()
+		_weather.prepare(level, _sky, initial)
 	_remove_gameplay(level)
 	for world: StreamingWorld in level.find_children("*", "StreamingWorld", true, false):
 		_prepare_streaming(world, has_spawn, opening_point)
 	if level is StreamingWorld:
 		_prepare_streaming(level, has_spawn, opening_point)
 	_create_view()
+	_props = PropPreview.new(level, _camera)
+	_props.status_changed.connect(_publish_prop_status)
+	_props.redraw_requested.connect(_overlay.queue_redraw)
+	_props.transform_committed.connect(_on_prop_transform)
+	_props.group_committed.connect(_on_group_transform)
+	root.mouse_exited.connect(_props.cancel_transform)
+	_props.focus_requested.connect(_focus_prop)
 	root.add_child(level)
+	_cell_labels = CellCoordinates.new(_camera, _grid_worlds)
+	_cell_labels.visible = _cell_borders
+	_overlay.add_child(_cell_labels)
+	_authoring = TerrainPreview.new(level, scene_revision, _camera)
+	_authoring.attach_overlay(_overlay)
+	_authoring.set_overlay_mode(str(initial.get("brush_overlay", "compact")))
+	process_frame.connect(_tick_brush_overlay)
+	_history = ViewHistory.new(_authoring, _props)
+	_authoring.status_changed.connect(_on_terrain_command)
+	_authoring.status_changed.connect(_cell_labels.invalidate.unbind(1))
+	_authoring.scene_published.connect(_props.terrain_published)
+	_authoring.landscape_changed.connect(_publish_landscape)
+	_authoring.redraw_requested.connect(_overlay.queue_redraw)
+	_navigation.pose_changed.connect(_overlay.queue_redraw)
+	root.mouse_exited.connect(_authoring.cancel_stroke)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	for terrain: Terrain in terrains:
 		_terrains.append(terrain)
+		# Framing and navigation need the actual surface before the first stroke.
+		if not terrain.storage_path.is_empty():
+			var partition := terrain.get_parent() as StreamingWorld
+			if partition == null or not partition.has_meta(&"cell_offset"):
+				terrain.hydrate_terrain_source()
 		var size := Vector2(terrain.get_cell_count()) * terrain.get_cell_size()
 		var local := AABB(Vector3(0, -128, 0), Vector3(size.x, 256, size.y))
 		var authored := terrain.get_region_bounds(Rect2i(Vector2i.ZERO, terrain.get_cell_count()))
@@ -150,6 +188,14 @@ func _run() -> void:
 			local = authored
 		var area := terrain.global_transform * local
 		_bounds = _bounds.merge(area) if _bounds.has_surface() else area
+	_level_path = path
+	_region_draft = RegionDraft.new(path, _grid_worlds)
+	_region_draft.status.connect(func(message: String) -> void:
+		_write("region_draft_status.json", {"id": _region_draft_id, "message": message}))
+	_region_edit = RegionEdit.new(path, _grid_worlds, _camera, _props)
+	_region_edit.redraw.connect(_overlay.queue_redraw)
+	_region_edit.changed.connect(func(data: Dictionary) -> void: _write("region_stroke.json", data))
+	_authoring.open_regions.connect(_request_regions)
 	if not has_spawn:
 		_scene_start = _bounds.get_center()
 	_scene_start.y = _ground_height(_scene_start, _scene_start.y) + 1.0
@@ -160,23 +206,26 @@ func _run() -> void:
 		if not focused.ok:
 			_startup_failure(focused.error)
 			return
-	if not _map_view:
-		for world in _grid_worlds:
-			world.origin_shifted.connect(_rebase_preview_camera.bind(world))
-		if _sky != null and not initial.is_empty():
-			_environment(initial)
-	var timer := Timer.new()
-	timer.wait_time = 0.08
-	timer.timeout.connect(_poll)
-	root.add_child(timer)
-	timer.start()
+	_publish_prop_status(_props.status())
+	_publish_landscape(_authoring.landscape_state())
+	for world in _grid_worlds:
+		world.origin_shifted.connect(_rebase_preview_camera.bind(world))
+	if _weather:
+		var applied := _environment(initial)
+		if not applied.ok:
+			_startup_failure(applied.error)
+			return
+	_request_timer = Timer.new()
+	_request_timer.timeout.connect(_poll)
+	root.add_child(_request_timer)
+	_request_timer.start(0.08)
 	var ready := {
 		"ok": true, "level": path,
 		"renderer": RenderingServer.get_current_rendering_driver_name(),
 		"window": str(DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)),
 		"bounds": [_bounds.position.x, _bounds.position.z, _bounds.end.x, _bounds.end.z],
-		"time_minutes": roundi(_level_hour * 60.0) % 1440,
-		"view": mode,
+		"time_minutes": roundi(_weather.level_hour * 60.0) % 1440 if _weather else 720,
+		"view": "scene",
 	}
 	if is_instance_valid(_cell_world):
 		ready.merge(_cell_status())
@@ -200,14 +249,15 @@ func _prepare_streaming(world: StreamingWorld, has_spawn: bool, opening: Vector2
 	source.position = to_local * _scene_start if has_spawn else Vector3(size.x * 0.5, 0.0, size.y * 0.5)
 	if opening.is_finite():
 		var point := to_local * Vector3(opening.x, 0.0, opening.y)
-		if Rect2(Vector2.ZERO, Vector2(size)).has_point(Vector2(point.x, point.z)):
+		if world.has_meta(&"cell_offset") or Rect2(Vector2.ZERO, Vector2(size)).has_point(Vector2(point.x, point.z)):
 			source.position = point
 	world.add_child(source)
 	_preview_sources.append(source)
 	_grid_worlds.append(world)
 	world.set_streaming_source(NodePath(source.name))
+	world.set_meta(&"creation_kit_preview", true)
 	world.set_load_distance(world.get_cell_size())
-	world.set_show_cell_grid(false)
+	world.set_show_cell_grid(_cell_borders)
 	world.set_show_cell_coordinates(false)
 	world.set_show_runtime_debug(false)
 
@@ -225,26 +275,6 @@ func _remove_gameplay(parent: Node) -> void:
 			_remove_gameplay(child)
 
 
-func _prepare_sky() -> void:
-	_level_hour = _sky.time_of_day
-	_level_weather = _sky.start_weather
-	_sky.use_system_time = false
-	_sky.day_length_seconds = 0.0
-	if _sky.clock_settings != null:
-		_sky.clock_settings = _sky.clock_settings.duplicate() as DynamicSkyClockSettings
-		_sky.clock_settings.time_speed = 0.0
-	if _sky.climate != null:
-		_sky.climate = _sky.climate.duplicate() as DynamicSkyClimate
-		_sky.climate.automatic_weather_enabled = false
-	_sky.radial_storm_spawning = null
-	_sky.wind_shake_enabled = false
-	# Preserve the real lighting and weather rig while keeping the map silent.
-	var audio := _sky.get_node_or_null("WeatherAudio")
-	if audio != null:
-		_sky.remove_child(audio)
-		audio.free()
-
-
 func _create_view() -> void:
 	if _sky == null:
 		_create_fallback_light()
@@ -252,14 +282,13 @@ func _create_view() -> void:
 	_camera.fov = 58.0
 	root.add_child(_camera)
 	_camera.make_current()
-	if not _map_view:
-		_navigation = PREVIEW_CAMERA.new()
-		root.add_child(_navigation)
-		_navigation.attach(_camera, root)
+	_navigation = PREVIEW_CAMERA.new()
+	root.add_child(_navigation)
+	_navigation.attach(_camera, root)
 	var canvas := CanvasLayer.new()
 	canvas.layer = 20
 	root.add_child(canvas)
-	_overlay = RegionOverlay.new()
+	_overlay = SceneOverlay.new()
 	_overlay.render = _draw_overlay
 	canvas.add_child(_overlay)
 
@@ -269,25 +298,20 @@ func _create_fallback_light() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color("#292829")
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("#edeaf4") if not _map_view else Color.WHITE
-	environment.ambient_light_energy = 0.62 if _map_view else 0.55
+	environment.ambient_light_color = Color("#edeaf4")
+	environment.ambient_light_energy = 0.55
 	var lighting := WorldEnvironment.new()
 	lighting.environment = environment
 	root.add_child(lighting)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-58.0, -25.0, 0.0) if _map_view else Vector3(-39.0, -22.0, 0.0)
-	sun.light_color = Color.WHITE if _map_view else Color("#fff0dc")
+	sun.rotation_degrees = Vector3(-39.0, -22.0, 0.0)
+	sun.light_color = Color("#fff0dc")
 	sun.light_energy = 0.95
 	root.add_child(sun)
 
 
 func _reset_camera() -> void:
-	if _map_view:
-		var center := _bounds.get_center()
-		_focus = Vector2(center.x, center.z)
-		_zoom = 1.0
-		_place_camera()
-	elif is_instance_valid(_cell_world):
+	if is_instance_valid(_cell_world):
 		_frame_scene_cell()
 	else:
 		_place_scene_camera(_scene_start, SCENE_DISTANCE, _initial_camera_direction())
@@ -296,20 +320,6 @@ func _reset_camera() -> void:
 func _initial_camera_direction() -> Vector3:
 	var horizontal := cos(SCENE_ELEVATION)
 	return Vector3(sin(_scene_start_azimuth) * horizontal, sin(SCENE_ELEVATION), cos(_scene_start_azimuth) * horizontal)
-
-
-func _place_camera() -> void:
-	if not _map_view or not is_instance_valid(_camera) or not _bounds.has_surface():
-		return
-	var view := root.get_visible_rect().size
-	var aspect := view.x / maxf(view.y, 1.0)
-	_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_camera.size = maxf(_bounds.size.z, _bounds.size.x / maxf(aspect, 0.01)) * 1.10 * _zoom
-	var from := Vector3(_focus.x, _bounds.end.y + 240.0, _focus.y)
-	_camera.far = maxf(_bounds.size.y + 480.0, 500.0)
-	_camera.look_at_from_position(from, from + Vector3.DOWN, Vector3.FORWARD)
-	_update_streaming_focus(Vector3(_focus.x, 0.0, _focus.y))
-	_overlay.queue_redraw()
 
 
 func _place_scene_camera(target: Vector3, distance: float, backward: Vector3) -> void:
@@ -321,46 +331,98 @@ func _place_scene_camera(target: Vector3, distance: float, backward: Vector3) ->
 	var up := Vector3.FORWARD if absf(eye.direction_to(target).dot(Vector3.UP)) > 0.999 else Vector3.UP
 	_camera.look_at_from_position(eye, target, up)
 	_navigation.adopt_view(target, distance)
-	_update_streaming_focus(target)
+	_update_streaming_focus(true)
 
 
-func _update_streaming_focus(position: Vector3) -> void:
+func _update_streaming_focus(force := false) -> void:
+	var focus := _navigation.streaming_focus()
+	if not force:
+		# Filter axes separately so travel along a seam cannot toggle rows.
+		if absf(focus.x - _streaming_focus.x) <= 1.0:
+			focus.x = _streaming_focus.x
+		if absf(focus.z - _streaming_focus.z) <= 1.0:
+			focus.z = _streaming_focus.z
+		if focus.x == _streaming_focus.x and focus.z == _streaming_focus.z:
+			return
+	_streaming_focus = focus
+	# All partitions share one half-open world rectangle. Clamping to each
+	# partition would load a near-detail cell even in every distant corner.
+	var bounded := focus
+	if _bounds.has_surface():
+		# Keep the exclusive end representable even at the 1,000 km limit.
+		bounded.x = clampf(focus.x, _bounds.position.x, _bounds.end.x - 0.125)
+		bounded.z = clampf(focus.z, _bounds.position.z, _bounds.end.z - 0.125)
 	for source in _preview_sources:
 		var world := source.get_parent() as StreamingWorld
-		var offset := world.get_origin_offset()
-		var observer := world.to_local(position) + offset
-		var size := world.get_world_size()
-		observer.x = clampf(observer.x, 0.0, size.x - 0.01)
-		observer.z = clampf(observer.z, 0.0, size.y - 0.01)
-		var local := observer - offset
-		if source.position.distance_squared_to(local) > 1.0:
-			source.position = local
+		if world.has_meta(&"cell_offset"):
+			source.position = world.to_local(bounded)
+		else:
+			var offset := world.get_origin_offset()
+			var observer := world.to_local(focus) + offset
+			var size := world.get_world_size()
+			observer.x = clampf(observer.x, 0.0, size.x - 0.01)
+			observer.z = clampf(observer.z, 0.0, size.y - 0.01)
+			source.position = observer - offset
 
 
 func _ground_height(point: Vector3, fallback: float) -> float:
 	for terrain in _terrains:
 		var offset := Vector3.ZERO
-		if not _map_view and terrain.get_parent() is StreamingWorld:
+		if terrain.get_parent() is StreamingWorld:
 			var world := terrain.get_parent() as StreamingWorld
 			offset = world.global_basis * world.get_origin_offset()
 		var local := terrain.to_local(point + offset)
+		var size := Vector2(terrain.get_cell_count()) * terrain.get_cell_size()
+		if not Rect2(Vector2.ZERO, size).has_point(Vector2(local.x, local.z)):
+			continue
 		var sample := terrain.sample_foliage_ground(Vector2(local.x, local.z))
 		if not sample.is_empty():
 			return (terrain.to_global(sample.position) - offset).y
 	return fallback
 
 
+func _tick_brush_overlay() -> void:
+	if _region_edit:
+		_region_edit.tick()
+	if _region_draft:
+		_region_draft.tick()
+	var navigating := _navigation.is_navigating()
+	_authoring.tick_overlay(navigating)
+	if _cell_borders and RenderingServer.is_render_loop_enabled():
+		var cursor := root.get_mouse_position() if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else root.get_visible_rect().get_center()
+		_cell_labels.update_view(_navigation.pivot(), cursor, _authoring.is_dragging())
+	if not _authoring.is_enabled() and navigating != _props_navigating:
+		_props_navigating = navigating
+		_overlay.queue_redraw()
+
+
 func _poll() -> void:
-	if _map_view and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif not _map_view:
-		_update_streaming_focus(_navigation.pivot())
-	if _draft_dirty:
-		_publish_draft()
+	if _fast_poll_until and Time.get_ticks_msec() >= _fast_poll_until:
+		_fast_poll_until = 0
+		_request_timer.start(0.08)
+	# A Windows reader can briefly block replacement. Retry the result,
+	# never the command that produced it (especially a completed bake).
+	for name: String in _pending_writes.keys():
+		_write(name, _pending_writes[name])
+	_navigation.keep_above_ground()
+	_update_streaming_focus()
+	if _weather and RenderingServer.is_render_loop_enabled():
+		var info := _weather.status(_camera)
+		if not info.is_empty():
+			_write("world_weather.json", info)
+	if _props and _props.poll_asset_drag(_directory, not _authoring.is_enabled() and not _region_edit.painting()):
+		_fast_poll_until = Time.get_ticks_msec() + 250
+		_request_timer.start(0.016)
 	var source := _directory.path_join("request.json")
 	if not FileAccess.file_exists(source):
 		return
-	var request: Variant = JSON.parse_string(FileAccess.get_file_as_string(source))
+	# Qt atomically replaces a single file. Large region snapshots otherwise
+	# get decoded and reparsed up to 60 times a second after just one edit.
+	var payload := FileAccess.get_file_as_bytes(source)
+	if payload.is_empty() or payload == _last_payload:
+		return
+	_last_payload = payload
+	var request: Variant = JSON.parse_string(payload.get_string_from_utf8())
 	if not request is Dictionary:
 		return
 	var id := int(request.get("id", -1))
@@ -368,40 +430,11 @@ func _poll() -> void:
 		return
 	_last_request = id
 	var action := str(request.get("action", ""))
-	if not _map_view and action in ["show", "draw", "undo", "clear", "finish", "cancel", "focus_region"]:
-		_write("response.json", {"id": id, "ok": false, "error": "Open World → Regions to edit climate boundaries."})
-		return
 	var result := {"ok": true}
 	match action:
-		"show":
-			_regions.clear()
-			for entry: Variant in request.get("regions", []):
-				if entry is Dictionary:
-					entry.geometry = _decode_points(entry.get("points", []))
-					_regions.append(entry)
-			_regions.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("priority", 0)) < int(b.get("priority", 0)))
-			_selected = str(request.get("selected", ""))
-			_cancel()
-		"draw":
-			_release_input()
-			_draft_region = str(request.get("region", ""))
-			_selected = _draft_region
-			_points = _decode_points(request.get("points", []))
-			_closed = _valid_polygon(_points)
-			_finished = false
-			_publish_draft()
-		"undo":
-			_undo_point()
-		"clear":
-			_points.clear()
-			_closed = false
-			_finished = false
-			_publish_draft()
-		"finish":
-			result = _finish()
-		"cancel":
-			_cancel()
 		"reset_camera":
+			if _props:
+				_props.cancel_transform()
 			_reset_camera()
 		"release_input":
 			_release_input()
@@ -410,44 +443,193 @@ func _poll() -> void:
 			if not visible:
 				_release_input()
 			RenderingServer.set_render_loop_enabled(visible)
-			Engine.max_fps = 40 if visible else 12
+			Engine.max_fps = 120 if visible else 12
+		"cell_borders":
+			_cell_borders = bool(request.get("enabled", false))
+			_cell_labels.visible = _cell_borders
+			_cell_labels.invalidate()
+			for world in _grid_worlds:
+				world.set_show_cell_grid(_cell_borders)
+		"brush_overlay":
+			var mode := str(request.get("mode", ""))
+			if _authoring == null or mode not in ["compact", "full", "minimal", "off"]:
+				result = _failure("Choose a brush overlay in the 3D Render Window.")
+			else:
+				_authoring.set_overlay_mode(mode)
 		"environment":
 			result = _environment(request)
 		"focus_cell":
+			if _props:
+				_props.cancel_transform()
 			result = _focus_cell(request)
-		"focus_region":
-			result = _focus_region(str(request.get("region", "")))
+			if result.get("ok", false):
+				_publish_landscape(_authoring.landscape_state())
+		"props":
+			if _props == null:
+				result = _failure("Open an authored cell in 3D Render Window.")
+			elif _authoring.is_dragging():
+				result = _failure("Finish the current stroke before changing objects.")
+			elif request.get("command") == "drop" and (_authoring.is_enabled() or _region_edit.painting()):
+				result = _failure("Turn off Landscape Editing and region painting before placing a model.")
+			else:
+				var record: bool = not _props.is_dragging() and request.get("command") not in ["gizmo", "save", "place", "move", "abort"]
+				var before := _props.snapshot() if record else {}
+				result = _props.command(request)
+				if record and result.get("ok", false):
+					_record_prop_edit(before)
+				result["prop_sequence"] = _prop_revision
+		"region_draft":
+			_region_draft_id = id
+			result = _preview_draft(request, id)
+			if not result.get("ok", false):
+				_region_draft_id = -1
+			_fast_poll_until = Time.get_ticks_msec() + 500
+			_request_timer.start(0.016)
+		"region_material_saved":
+			if request.get("level") != _level_path:
+				result = _failure("The active world changed before the texture update.")
+			else:
+				for path: String in request.get("paths", []):
+					_region_draft.material_saved(path)
+		"region_generated":
+			result = _preview_generated(request)
+		"region_overlay":
+			result = _region_edit.configure(request)
+			if result.get("paint", false):
+				_props.cancel_placement()
+				_props.cancel_transform()
+				_authoring.cancel_stroke()
+			_fast_poll_until = Time.get_ticks_msec() + 500
+			_request_timer.start(0.016)
+		"auto_material":
+			# Poll at display cadence only while the user is adjusting a rule.
+			if request.get("mode") == "draft":
+				_fast_poll_until = Time.get_ticks_msec() + 500
+				_request_timer.start(0.016)
+			result = _authoring.preview_auto_material(request, _terrains)
+		"terrain_material", "terrain_restore", "sculpt":
+			if not is_instance_valid(_cell_world):
+				result = _failure("Open an authored cell in 3D Render Window.")
+			elif action == "terrain_material":
+				result = _authoring.preview_material(request)
+				if result.get("ok", false) and request.get("saved", false):
+					_publish_landscape(_authoring.landscape_state())
+			elif action == "terrain_restore":
+				result = _authoring.restore_material()
+			else:
+				var command := str(request.get("command", ""))
+				if command in ["undo", "redo"]:
+					_props.cancel_transform()
+					_authoring.cancel_stroke()
+					result = _history.apply(command)
+					_publish_terrain_status(result)
+				else:
+					if command == "brush" and request.get("enabled", true):
+						_props.cancel_placement()
+					result = _authoring.sculpt(request)
+					if command == "save" and result.get("ok", false) and not result.get("dirty", true):
+						_region_draft.terrain_saved()
+					if command in ["palette", "layers"] and not result.get("ok", false):
+						_publish_landscape(_authoring.landscape_state())
+					if command == "discard" and result.ok:
+						_history.clear()
+						_publish_terrain_status(_history.status())
+					result = _history.decorate(result)
+				if result.has("dirty"):
+					result["sculpt_sequence"] = _terrain_revision
 		"close":
 			quit()
 		_:
-			result = _failure("Unknown region map action.")
+			result = _failure("Unknown 3D preview action.")
 	result.id = id
 	_overlay.queue_redraw()
 	_write("response.json", result)
 
 
+func _preview_draft(request: Dictionary, id: int) -> Dictionary:
+	# A slider update replaces only changed rows. A new list never mutates
+	# records being read by a worker from the previous request.
+	if request.get("level") != _level_path:
+		return _failure("Open this world in the 3D Render Window.")
+	if request.has("region_changes"):
+		if not request.get("region_changes") is Array or _region_snapshot_id < 0 \
+				or request.get("base_id") != _region_snapshot_id:
+			return _failure("Outdated landscape preview. Adjust the rule to refresh it.")
+		var rows := _region_snapshot.duplicate()
+		for change: Variant in request.region_changes:
+			if not change is Dictionary or not change.get("row") is Dictionary:
+				return _failure("Invalid landscape preview change.")
+			var index := int(change.get("index", -1))
+			if index < 0 or index >= rows.size() or not rows[index] is Dictionary \
+					or rows[index].get("id") != change.row.get("id"):
+				return _failure("Landscape preview selection changed.")
+			rows[index] = change.row
+		request.unified_regions = rows
+	var result := _region_draft.configure(request, _camera.global_position)
+	if result.get("ok", false):
+		_region_snapshot = request.unified_regions if request.active else []
+		_region_snapshot_id = id if request.active else -1
+	return result
+
+
+func _preview_generated(request: Dictionary) -> Dictionary:
+	var paths: Variant = request.get("generated_paths")
+	if request.get("level") != _level_path or not paths is Dictionary:
+		return _failure("Generate regions in the world open in the 3D Render Window.")
+	var partitions := {}
+	for terrain in _terrains:
+		if terrain.get_parent() is StreamingWorld and not terrain.storage_path.is_empty():
+			partitions[terrain.storage_path] = terrain
+	var folder := "res://world/%s/generated" % _level_path.get_file().get_basename()
+	var loaded := {}
+	# Check all paths and resources before replacing any resident terrain.
+	for key: Variant in paths:
+		var path: Variant = paths[key]
+		if not key is String or not partitions.has(key) or not path is String or path.get_base_dir() != folder \
+				or path.get_extension() != "res" or not MaterialStore._project_path(path) or not FileAccess.file_exists(path):
+			return _failure("A generated landscape resource is missing or belongs to a different world.")
+		# Identical partitions can share a content-addressed file.
+		if not loaded.has(path):
+			var data := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
+			if not _valid_generated(data):
+				return _failure("Invalid generated landscape resource " + path.get_file())
+			loaded[path] = _region_draft.with_material_updates(data) if _region_draft else data
+	for key: String in partitions:
+		var terrain: Terrain = partitions[key]
+		# Missing partitions must forget their previous generation, even on a future stream-in.
+		if not terrain.call("preview_generated_paint", loaded.get(paths.get(key, ""))):
+			return _failure("Could not display generated paint on " + key)
+	if _region_draft:
+		_region_draft_id = -1
+		_region_snapshot_id = -1
+		_region_snapshot = []
+		_region_draft.published(paths, loaded)
+	return {"ok": true}
+
+
+static func _valid_generated(data: Resource) -> bool:
+	if not data or data.get_class() != "Resource" or data.get_script() != null:
+		return false
+	var uv: Variant = data.get_meta(&"uv", false)
+	var weights: Variant = data.get_meta(&"weights", [])
+	var materials: Variant = data.get_meta(&"materials", [])
+	if not uv is Vector4 or not uv.is_finite() or not weights is Array or not materials is Array \
+			or weights.is_empty() or weights.size() != materials.size():
+		return false
+	for i in weights.size():
+		if not weights[i] is Image:
+			return false
+		var mask: Image = weights[i]
+		if mask.is_empty() or mask.get_format() != Image.FORMAT_R8 or not materials[i] is BaseMaterial3D \
+				or mask.get_size() != weights[0].get_size() or mask.has_mipmaps() != weights[0].has_mipmaps():
+			return false
+	return true
+
+
 func _environment(request: Dictionary) -> Dictionary:
-	if _sky == null:
+	if not _weather:
 		return _failure("The level has no Dynamic Sky rig.")
-	var path := str(request.get("weather", ""))
-	var weather := _level_weather
-	if not path.is_empty():
-		if not path.begins_with("res://") or path.simplify_path() != path or path.get_extension() != "tres":
-			return _failure("Choose a project weather preset.")
-		weather = ResourceLoader.load(path, "DynamicSkyWeather") as DynamicSkyWeather
-		if weather == null:
-			return _failure("The weather preset could not be opened.")
-	_weather_override = path
-	if weather != null and weather != _active_weather:
-		_sky.set_weather(weather)
-		_active_weather = weather
-	if request.get("time_default", false):
-		_sky.time_of_day = _level_hour
-	elif request.has("time_minutes"):
-		_sky.time_of_day = clampi(int(request.time_minutes), 0, 1439) / 60.0
-	var sun := _sky.get_sun_direction()
-	return {"ok": true, "time_minutes": roundi(_sky.time_of_day * 60.0) % 1440,
-		"weather": _weather_override, "sun": [sun.x, sun.y, sun.z]}
+	return _weather.apply(request)
 
 
 func _requested_cell_point(request: Dictionary) -> Vector2:
@@ -461,15 +643,7 @@ func _requested_cell_point(request: Dictionary) -> Vector2:
 
 
 func _focus_cell(request: Dictionary) -> Dictionary:
-	if not _map_view:
-		return _focus_scene_cell(_requested_cell_point(request))
-	var size := clampf(float(request.get("cell_size", 64.0)), 1.0, SAVE_LIMIT)
-	var x := float(request.get("world_x", (float(request.get("x", 0)) + 0.5) * size))
-	var z := float(request.get("world_z", (float(request.get("z", 0)) + 0.5) * size))
-	if not is_finite(x) or not is_finite(z) or maxf(absf(x), absf(z)) > SAVE_LIMIT:
-		return _failure("Invalid map cell.")
-	_focus_bounds(Rect2(Vector2(x - size / 2.0, z - size / 2.0), Vector2(size, size)))
-	return {"ok": true}
+	return _focus_scene_cell(_requested_cell_point(request))
 
 
 func _focus_scene_cell(point: Vector2) -> Dictionary:
@@ -486,11 +660,29 @@ func _focus_scene_cell(point: Vector2) -> Dictionary:
 		if not world.has_authored_cell(cell):
 			continue
 		var minimum := Vector2(cell) * step
+		var selection := _authoring.select(world, cell)
+		if not selection.ok:
+			return selection
+		if world != _cell_world and world.has_meta(&"cell_offset"):
+			# Load and revision-check once while opening the view. H then only
+			# activates the brush. Keep read-only navigation for uneditable levels.
+			var selected_terrain := TerrainCatalog._terrain(world)
+			if not _authoring.prepare_session().ok and selected_terrain.hydrate_terrain_source() != OK:
+				return _failure("Could not read the selected region's terrain.")
+		if selection.get("reset_history", false):
+			_history.clear()
+			_stroke_cursor = 0
+			_publish_terrain_status(_history.status())
 		_cell_world = world
-		_cell_coordinate = cell
+		_cell_coordinate = cell + Vector2i(world.get_meta(&"cell_offset", Vector2i.ZERO))
 		_cell_size = (size - minimum).min(Vector2.ONE * step)
 		_cell_local_centre = minimum + _cell_size * 0.5
 		_cell_origin_offset = world.get_origin_offset()
+		var origin := world.to_global(-_cell_origin_offset)
+		var limits := Rect2(Vector2(origin.x, origin.z), size)
+		if world.has_meta(&"cell_offset"):
+			limits = Rect2(Vector2(_bounds.position.x, _bounds.position.z), Vector2(_bounds.size.x, _bounds.size.z))
+		_navigation.set_landscape(limits, _ground_height)
 		_frame_scene_cell()
 		return _cell_status()
 	return _failure("This level has no authored terrain cell at the requested coordinates.")
@@ -502,6 +694,12 @@ func _frame_scene_cell() -> void:
 	target.y = _ground_height(target, target.y) + 1.0
 	var distance := maxf(maxf(_cell_size.x, _cell_size.y) * 1.35, 7.0)
 	_place_scene_camera(target, distance, _initial_camera_direction())
+
+
+func _focus_prop(center: Vector3, extent: float) -> void:
+	var aspect := float(root.size.x) / maxf(root.size.y, 1)
+	var half_fov := atan(tan(deg_to_rad(_camera.fov) * 0.5) * minf(aspect, 1.0))
+	_place_scene_camera(center, maxf(2.0, extent * 1.12 / sin(half_fov)), _initial_camera_direction())
 
 
 func _cell_status() -> Dictionary:
@@ -517,293 +715,173 @@ func _rebase_preview_camera(offset: Vector3, world: StreamingWorld) -> void:
 		_cell_origin_offset = offset
 
 
-func _focus_region(id: String) -> Dictionary:
-	for region: Dictionary in _regions:
-		var points: PackedVector2Array = region.geometry
-		if str(region.get("id", "")) == id and not points.is_empty():
-			var area := Rect2(points[0], Vector2.ZERO)
-			for point in points:
-				area = area.expand(point)
-			_focus_bounds(area)
-			return {"ok": true}
-	return _failure("This region has no mapped footprint yet.")
-
-
-func _focus_bounds(area: Rect2) -> void:
-	_focus = area.get_center()
-	var level_size := Vector2(_bounds.size.x, _bounds.size.z)
-	_zoom = clampf(maxf(area.size.x / level_size.x, area.size.y / level_size.y) * 1.4, 0.025, 5.0)
-	_place_camera()
+func _request_regions(command := "open") -> void:
+	_open_regions += 1
+	_write("region_open.json", {"sequence": _open_regions, "command": command})
 
 
 func _preview_input(event: InputEvent) -> void:
+	if _region_edit and not _props.is_dragging() and not _authoring.is_dragging():
+		if _region_edit.handle_input(event, _navigation.is_navigating()):
+			if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
+				_navigation.cancel_input()
+			root.set_input_as_handled()
+			return
+		if event is InputEventKey and event.keycode == KEY_R and not event.ctrl_pressed and not event.meta_pressed \
+				and not event.shift_pressed and not event.alt_pressed:
+			if event.pressed and not event.echo:
+				_request_regions("toggle")
+			root.set_input_as_handled()
+			return
+	if _region_edit and _region_edit.painting():
+		if not (event is InputEventKey and event.keycode in [KEY_B, KEY_ESCAPE]):
+			if _navigation.handle_input(event):
+				root.set_input_as_handled()
+			return
+	# A drag owns the pointer through release. Only the final transform
+	# enters history. Camera movement starts after cancelling the preview.
+	if _props != null and _props.is_dragging():
+		if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_Z:
+			_props.cancel_transform()
+		elif not _props.handle_input(event):
+			_navigation.handle_input(event)
+		root.set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.alt_pressed and not event.shift_pressed:
+		if event.ctrl_pressed and event.keycode in [KEY_Z, KEY_Y]:
+			if not event.echo:
+				_history_sequence += 1
+				_history_commands.append("undo" if event.keycode == KEY_Z else "redo")
+				if _history_commands.size() > 16:
+					_history_commands.pop_front()
+				_write("history_shortcut.json", {"sequence": _history_sequence, "commands": _history_commands})
+			return
+		if not event.ctrl_pressed and not event.meta_pressed and event.keycode in [KEY_H, KEY_B]:
+			if not event.echo:
+				if event.keycode == KEY_B:
+					_border_toggle += 1
+				else:
+					_landscape_toggle += 1
+				_write("landscape_toggle.json", {"sequence": _landscape_toggle, "borders": _border_toggle})
+			return
+	if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_S:
+		# The viewport owns keyboard focus. Let Qt queue the same guarded save
+		# as the File menu, so closing the window cannot kill a bake.
+		if not event.echo and not event.alt_pressed and not event.shift_pressed:
+			_save_shortcut += 1
+			_write("save_shortcut.json", {"sequence": _save_shortcut})
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		_release_input()
+		if _props != null:
+			_props.cancel_placement()
 		_focus_revision += 1
 		_write("focus.json", {"revision": _focus_revision})
 		return
-	if not _map_view:
-		if _navigation.handle_input(event):
-			root.set_input_as_handled()
+	if _authoring == null:
 		return
-	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
-		_ignore_drag = false
-	elif event is InputEventMouseMotion and _ignore_drag:
-		if event.button_mask & DRAG_BUTTONS:
+	if not _authoring.is_enabled():
+		# Motion, picking and switching modes should not copy a world full of props.
+		var record: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and _props.is_placing()) \
+				or (event is InputEventKey and event.pressed and not event.echo and \
+				(event.keycode in [KEY_DELETE, KEY_1, KEY_F] or event.physical_keycode in [KEY_DELETE, KEY_1, KEY_F] \
+				or (event.ctrl_pressed and event.keycode == KEY_D)))
+		var before := _props.snapshot() if record else {}
+		if _props.handle_input(event):
+			if _props.is_dragging():
+				_navigation.cancel_input()
+			elif record:
+				_record_prop_edit(before)
+			root.set_input_as_handled()
 			return
-		_ignore_drag = false
-	if event is InputEventMouse:
-		_pointer = event.position
-	if event is InputEventMouseMotion:
-		if event.button_mask & (MOUSE_BUTTON_MASK_MIDDLE | MOUSE_BUTTON_MASK_RIGHT):
-			_focus -= event.relative * _camera.size / maxf(root.get_visible_rect().size.y, 1.0)
-			_place_camera()
-		elif event.button_mask & MOUSE_BUTTON_MASK_LEFT and _move_point >= 0:
-			_points[_move_point] = _world_point(event.position)
-			_draft_dirty = true
-		elif event.button_mask & MOUSE_BUTTON_MASK_LEFT and _trace and not _points.is_empty() and _screen(_points[-1]).distance_to(event.position) >= TRACE_STEP_PIXELS:
-			_append(_world_point(event.position))
-		elif not event.button_mask & MOUSE_BUTTON_MASK_LEFT and (_trace or _move_point >= 0):
-			_release_input()
-	elif event is InputEventMouseButton:
-		_mouse_button(event)
-	elif event is InputEventKey and event.pressed and not event.echo and not _draft_region.is_empty():
-		if event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-			_finish()
-		elif event.keycode == KEY_BACKSPACE:
-			_undo_point()
+	if _authoring.handle_input(event) or _navigation.handle_input(event):
+		root.set_input_as_handled()
+
+
+func _publish_prop_status(state: Dictionary) -> void:
+	_prop_revision += 1
+	_write("props.json", {"sequence": _prop_revision, "state": state})
 	_overlay.queue_redraw()
 
 
+func _on_prop_transform(id: String, before: Transform3D, after: Transform3D) -> void:
+	_history.record_transform(id, before, after)
+	_publish_terrain_status(_history.status())
+
+
+func _on_group_transform(before: Dictionary, after: Dictionary) -> void:
+	_history.record_group(before, after)
+	_publish_terrain_status(_history.status())
+
+
+func _record_prop_edit(before: Dictionary) -> void:
+	if _history.record_props(before):
+		_publish_terrain_status(_history.status())
+
+
+func _publish_landscape(state: Dictionary) -> void:
+	_landscape_revision += 1
+	_write("landscape.json", {"sequence": _landscape_revision, "state": state})
+
+
+func _on_terrain_command(state: Dictionary) -> void:
+	var cursor := int(state.get("history_cursor", _stroke_cursor))
+	if cursor > _stroke_cursor and not _history.is_applying():
+		_history.record_stroke()
+	_stroke_cursor = cursor
+	if not _history.is_applying():
+		var can_batch: bool = state.get("ok", false) and state.get("dirty", false) and not state.get("active", false)
+		_publish_terrain_status(_history.decorate(state), can_batch)
+
+
+func _publish_terrain_status(state: Dictionary, can_batch := false) -> void:
+	# Record every command above. Only the latest status snapshot is consumed by Qt.
+	# Send the first change immediately, then merge repeated clicks in this frame.
+	_terrain_revision += 1
+	var frame := Engine.get_process_frames()
+	var snapshot := {"sequence": _terrain_revision, "state": state}
+	if can_batch and frame == _last_status_frame:
+		if _queued_status.is_empty():
+			_flush_terrain_status.call_deferred()
+		_queued_status = snapshot
+		return
+	_queued_status = {}
+	_last_status_frame = frame if can_batch else -1
+	_write("sculpt.json", snapshot)
+
+
+func _flush_terrain_status() -> void:
+	if not _queued_status.is_empty():
+		_write("sculpt.json", _queued_status)
+		_queued_status = {}
+
+
 func _release_input() -> void:
-	if not _map_view:
-		if is_instance_valid(_navigation):
-			_navigation.cancel_input()
-		return
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_ignore_drag = bool(Input.get_mouse_button_mask() & DRAG_BUTTONS)
-	_pointer = Vector2(-1, -1)
-	_trace = false
-	if _move_point >= 0:
-		_move_point = -1
-		_closed = _valid_polygon(_points)
-		_finished = false
-		_publish_draft()
-	if is_instance_valid(_overlay) and _map_view:
-		_overlay.queue_redraw()
-
-
-func _mouse_button(event: InputEventMouseButton) -> void:
-	if event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		var factor := 0.84 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 0.84
-		var before := _world_point(event.position)
-		_zoom = clampf(_zoom * factor, 0.025, 5.0)
-		_place_camera()
-		_focus += before - _world_point(event.position)
-		_place_camera()
-	if event.button_index != MOUSE_BUTTON_LEFT:
-		return
-	if not event.pressed:
-		_release_input()
-		return
-	if _draft_region.is_empty():
-		_select(_world_point(event.position))
-		return
-	if _closed:
-		for i in _points.size():
-			if _screen(_points[i]).distance_to(event.position) <= MIN_HANDLE_PIXELS:
-				_move_point = i
-				break
-		return
-	if _points.size() >= 3 and _screen(_points[0]).distance_to(event.position) <= MIN_HANDLE_PIXELS:
-		_finish()
-		return
-	_trace = true
-	_append(_world_point(event.position))
-
-
-func _select(point: Vector2) -> void:
-	_selected = ""
-	for i in range(_regions.size() - 1, -1, -1):
-		var region := _regions[i]
-		if region.geometry.size() >= 3 and Geometry2D.is_point_in_polygon(point, region.geometry):
-			_selected = str(region.get("id", ""))
-			break
-	_selection_revision += 1
-	_write("selection.json", {"id": _selected, "revision": _selection_revision})
-
-
-func _append(point: Vector2) -> void:
-	if _points.size() < MAX_POINTS and point.is_finite() and maxf(absf(point.x), absf(point.y)) <= SAVE_LIMIT:
-		if _points.is_empty() or _points[-1].distance_squared_to(point) >= MIN_EDGE_SQUARED:
-			_points.append(point)
-			_draft_dirty = true
-
-
-func _undo_point() -> void:
-	if not _points.is_empty():
-		_points.resize(_points.size() - 1)
-		_closed = false
-		_finished = false
-		_publish_draft()
-
-
-func _cancel() -> void:
-	_draft_region = ""
-	_points.clear()
-	_closed = false
-	_finished = false
-	_trace = false
-	_move_point = -1
-	_publish_draft()
-
-
-func _finish() -> Dictionary:
-	if _draft_region.is_empty() or not _valid_polygon(_points):
-		return _failure("Draw a closed region with at least three points and no crossing edges.")
-	_closed = true
-	_finished = true
-	_trace = false
-	_publish_draft()
-	return {"ok": true, "draft": _draft()}
-
-
-func _valid_polygon(points: PackedVector2Array) -> bool:
-	if points.size() < 3 or Geometry2D.triangulate_polygon(points).is_empty():
-		return false
-	for a in points.size():
-		var next := (a + 1) % points.size()
-		if points[a].distance_squared_to(points[next]) < MIN_EDGE_SQUARED:
-			return false
-		for b in range(a + 2, points.size()):
-			var end := (b + 1) % points.size()
-			if end != a and Geometry2D.segment_intersects_segment(points[a], points[next], points[b], points[end]) != null:
-				return false
-	return true
-
-
-func _decode_points(data: Variant) -> PackedVector2Array:
-	var result := PackedVector2Array()
-	if data is Array and data.size() <= MAX_POINTS:
-		for pair: Variant in data:
-			if pair is Array and pair.size() == 2 and (pair[0] is float or pair[0] is int) and (pair[1] is float or pair[1] is int):
-				var point := Vector2(float(pair[0]), float(pair[1]))
-				if point.is_finite() and maxf(absf(point.x), absf(point.y)) <= SAVE_LIMIT:
-					result.append(point)
-	return result
-
-
-func _screen(point: Vector2) -> Vector2:
-	return _camera.unproject_position(Vector3(point.x, 0.0, point.y))
-
-
-func _world_point(position: Vector2) -> Vector2:
-	var point := _camera.project_position(position, _camera.position.y)
-	return Vector2(point.x, point.z)
+	if _region_edit:
+		_region_edit.cancel()
+	if _props != null:
+		_props.cancel_transform()
+	if _authoring != null:
+		_authoring.cancel_stroke()
+	if is_instance_valid(_navigation):
+		_navigation.cancel_input()
 
 
 func _draw_overlay(canvas: Node2D) -> void:
-	if not _map_view or not is_instance_valid(_camera):
+	if _region_edit and _region_edit.painting():
+		_region_edit.draw(canvas, _ground_height)
 		return
-	_draw_cell_grid(canvas)
-	for region: Dictionary in _regions:
-		if str(region.get("id", "")) == _draft_region:
-			continue
-		var points: PackedVector2Array = region.geometry
-		if points.size() >= 3:
-			_draw_region(canvas, region, points)
-	if not _draft_region.is_empty():
-		var highlight := Color("#ffdb83")
-		_draw_polygon(canvas, _points, highlight, _closed, 2.5)
-		for i in _points.size():
-			var pixel := _screen(_points[i])
-			canvas.draw_circle(pixel, 6.0 if i == 0 else 4.0, Color("#292829"), true, -1, true)
-			canvas.draw_circle(pixel, 6.0 if i == 0 else 4.0, highlight, false, 1.5, true)
-		if not _closed and not _points.is_empty() and _pointer.x >= 0:
-			canvas.draw_dashed_line(_screen(_points[-1]), _pointer, highlight, 1.0, 7.0, true, true)
-	var step := _camera.size / maxf(root.get_visible_rect().size.y, 1.0)
-	var meters := maxf(1.0, snappedf(step * 100.0, pow(10.0, floorf(log(maxf(step * 100.0, 1.0)) / log(10.0)))))
-	var scale := Vector2(18.0, root.get_visible_rect().size.y - 20.0)
-	canvas.draw_line(scale, scale + Vector2(meters / step, 0.0), Color.WHITE, 2.0)
-	canvas.draw_string(ThemeDB.fallback_font, scale + Vector2(0, -5), "%d m" % roundi(meters), HORIZONTAL_ALIGNMENT_LEFT, -1, 13)
+	if _authoring != null:
+		if not _authoring.is_enabled():
+			_props.draw(canvas, _props_navigating)
+		_authoring.draw_brush(canvas)
 
 
-func _draw_cell_grid(canvas: Node2D) -> void:
-	const GRID_COLOR := Color(0.82, 0.88, 0.95, 0.30)
-	for world in _grid_worlds:
-		var count := world.get_cell_count()
-		var size := world.get_world_size()
-		var step := float(world.get_cell_size())
-		var origin := world.to_global(Vector3.ZERO)
-		var next := world.to_global(Vector3(step, 0.0, 0.0))
-		var pixels := _screen(Vector2(origin.x, origin.z)).distance_to(_screen(Vector2(next.x, next.z)))
-		var stride := maxi(1, ceili(12.0 / maxf(pixels, 0.01)))
-		for i in range(0, count.x, stride):
-			_draw_grid_edge(canvas, world, Vector3(i * step, 0.0, 0.0), Vector3(i * step, 0.0, size.y), GRID_COLOR)
-		for i in range(0, count.y, stride):
-			_draw_grid_edge(canvas, world, Vector3(0.0, 0.0, i * step), Vector3(size.x, 0.0, i * step), GRID_COLOR)
-		_draw_grid_edge(canvas, world, Vector3(size.x, 0.0, 0.0), Vector3(size.x, 0.0, size.y), GRID_COLOR)
-		_draw_grid_edge(canvas, world, Vector3(0.0, 0.0, size.y), Vector3(size.x, 0.0, size.y), GRID_COLOR)
-
-
-func _draw_grid_edge(canvas: Node2D, world: StreamingWorld, local_start: Vector3, local_end: Vector3, color: Color) -> void:
-	var first := world.to_global(local_start)
-	var last := world.to_global(local_end)
-	canvas.draw_line(_screen(Vector2(first.x, first.z)), _screen(Vector2(last.x, last.z)), color, 1.0, true)
-
-
-func _draw_region(canvas: Node2D, region: Dictionary, points: PackedVector2Array) -> void:
-	var id := str(region.get("id", ""))
-	var selected := id == _selected
-	var color := Color("#ffdb83") if selected else Color.from_hsv(float(absi(id.hash()) % 360) / 360.0, 0.52, 0.95)
-	if not region.get("enabled", true):
-		color = Color("#aaa9aa")
-	_draw_polygon(canvas, points, color, true, 2.25 if selected else 1.5)
-	if selected:
-		var falloff: float = region.get("falloff", 0.0)
-		if falloff > 0.0:
-			for outline: PackedVector2Array in Geometry2D.offset_polygon(points, falloff, Geometry2D.JOIN_ROUND):
-				for i in outline.size():
-					var first := _screen(outline[i])
-					var last := _screen(outline[(i + 1) % outline.size()])
-					canvas.draw_dashed_line(first, last, Color(0.13, 0.12, 0.11, 0.78), 3.0, 6.0, true, true)
-					canvas.draw_dashed_line(first, last, color, 1.3, 6.0, true, true)
-	var center := Vector2.ZERO
-	for point in points:
-		center += point
-	var label := str(region.get("name", id))
-	var location := _screen(center / points.size())
-	var font := ThemeDB.fallback_font
-	location.x -= font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x * 0.5
-	canvas.draw_string_outline(font, location, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 4, Color("#292829"))
-	canvas.draw_string(font, location, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
-
-
-func _draw_polygon(canvas: Node2D, points: PackedVector2Array, color: Color, closed: bool, width: float) -> void:
-	if points.size() < 2:
-		return
-	var pixels := PackedVector2Array()
-	for point in points:
-		pixels.append(_screen(point))
-	if closed:
-		if not Geometry2D.triangulate_polygon(pixels).is_empty():
-			canvas.draw_colored_polygon(pixels, Color(color, 0.22))
-		pixels.append(pixels[0])
-	canvas.draw_polyline(pixels, Color(0.13, 0.12, 0.11, 0.78), width + 2.0, true)
-	canvas.draw_polyline(pixels, color, width, true)
-
-
-func _draft() -> Dictionary:
-	var result: Array = []
-	for point in _points:
-		result.append([point.x, point.y])
-	return {"region": _draft_region, "points": result, "closed": _finished, "revision": _draft_revision}
-
-
-func _publish_draft() -> void:
-	_draft_revision += 1
-	_draft_dirty = false
-	_write("draft.json", _draft())
+func _finalize() -> void:
+	if _region_draft:
+		_region_draft.shutdown()
+	if _region_edit:
+		_region_edit.shutdown()
 
 
 func _startup_failure(reason: String) -> void:
@@ -820,9 +898,18 @@ func _write(name: String, data: Dictionary) -> void:
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
-		printerr("Could not write region map response: ", path)
+		_retry_write(name, data)
 		return
-	file.store_string(JSON.stringify(data))
+	file.store_string(JSON.stringify(data, "", true, name == "region_stroke.json"))
+	var error := file.get_error()
 	file.close()
-	if DirAccess.rename_absolute(temporary, path) != OK:
-		printerr("Could not publish region map response: ", path)
+	if error != OK or DirAccess.rename_absolute(temporary, path) != OK:
+		_retry_write(name, data)
+		return
+	_pending_writes.erase(name)
+
+
+func _retry_write(name: String, data: Dictionary) -> void:
+	if not _pending_writes.has(name):
+		printerr("Retrying 3D preview response: ", _directory.path_join(name))
+	_pending_writes[name] = data

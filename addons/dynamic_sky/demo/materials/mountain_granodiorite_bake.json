@@ -7,7 +7,7 @@
     4096,
     4096
   ],
-  "height_source": "masters/mountain_granodiorite_height.png",
+  "height_source": "masters/mountain_granodiorite_H.png",
   "grain_full_height_range_meters": 0.0001,
   "albedo_multiplier": 1.0,
   "albedo_wrap": {

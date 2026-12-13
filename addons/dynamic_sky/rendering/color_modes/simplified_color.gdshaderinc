@@ -28,6 +28,11 @@ float simple_twilight(float sun_y) {
 	return smoothstep(-0.24, -0.085, sun_y) * (1.0 - smoothstep(0.02, 0.25, sun_y));
 }
 
+vec3 weather_sky_tint(float sun_y) {
+	vec3 tint = mix(simple_night_sky_tint, simple_day_sky_tint, simple_daylight(sun_y));
+	return mix(tint, simple_twilight_sky_tint, simple_twilight(sun_y));
+}
+
 float simple_lut_elevation(float elevation) {
 	return 0.5 + 0.5 * sign(elevation) * sqrt(clamp(abs(elevation), 0.0, 1.0));
 }
@@ -61,7 +66,6 @@ vec3 simple_sky_color(
 		float lunar_phase, float coverage, float dust_amount
 ) {
 	float day = simple_daylight(solar_dir.y);
-	float twilight = simple_twilight(solar_dir.y);
 	vec3 sun_size = vec3(textureSize(simple_sun_lut, 0));
 	vec3 moon_size = vec3(textureSize(simple_moon_lut, 0));
 	vec3 color;
@@ -76,8 +80,7 @@ vec3 simple_sky_color(
 		vec3 encoded = textureLod(simple_moon_lut, simple_lut_coordinates(view_ray, lunar_dir, moon_size), 0.0).rgb;
 		color += pow(encoded, vec3(2.2)) * moon_weight;
 	}
-	vec3 palette_tint = mix(simple_night_sky_tint, simple_day_sky_tint, day);
-	color *= mix(palette_tint, simple_twilight_sky_tint, twilight);
+	color *= weather_sky_tint(solar_dir.y);
 	float overcast = smoothstep(0.61, 1.0, coverage);
 	float haze = 1.0 - smoothstep(-0.08, 0.48, abs(view_ray.y));
 	vec3 neutral_horizon = mix(vec3(0.012, 0.016, 0.025), vec3(0.34, 0.39, 0.46), day);

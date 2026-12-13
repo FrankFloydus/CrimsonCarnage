@@ -65,6 +65,9 @@ TextureCanvas::TextureCanvas(QWidget *parent)
 
 void TextureCanvas::setImage(const QImage &image) {
     image_ = image;
+    if (!image_.isNull() && image_.devicePixelRatio() != 1.0) {
+        image_.setDevicePixelRatio(1.0);
+    }
     resetInteraction();
     clearMarks();
     fitImage();
@@ -79,6 +82,16 @@ void TextureCanvas::setTiled(bool tiled) {
     if (fitted_) {
         fitImage();
     } else {
+        update();
+    }
+}
+
+void TextureCanvas::setUvTransform(const QPointF &scale, const QPointF &offset, qreal rotation) {
+    if (!materialMap_ || uvScale_ != scale || uvOffset_ != offset || uvRotation_ != rotation) {
+        materialMap_ = true;
+        uvScale_ = scale;
+        uvOffset_ = offset;
+        uvRotation_ = rotation;
         update();
     }
 }
@@ -103,23 +116,40 @@ QRectF TextureCanvas::sourceRect() const {
     return QRectF(QPointF(), QSizeF(image_.size()));
 }
 
-QRectF TextureCanvas::displayRect() const {
-    const QRectF source = sourceRect();
-    if (!tiled_) {
-        return source;
-    }
-    return source.adjusted(-source.width(), -source.height(), source.width(), source.height());
+QRectF TextureCanvas::visibleSourceRect() const {
+    // All visible copies are editable. A stroke on any copy maps back into the original tile.
+    return tiled_ ? QRectF(sourcePosition(contentsRect().topLeft()), QSizeF(contentsRect().size()) / zoom_) : sourceRect();
 }
 
 void TextureCanvas::fitImage() {
     finishMark();
     fitted_ = true;
+    actualSize_ = false;
     if (!image_.isNull()) {
         const QRectF view = QRectF(contentsRect()).adjusted(fittedMargin, fittedMargin, -fittedMargin, -fittedMargin);
-        const QRectF imageArea = displayRect();
-        zoom_ = qBound(minimumZoom, qMin(view.width() / imageArea.width(), view.height() / imageArea.height()), maximumZoom);
-        origin_ = view.center() - imageArea.center() * zoom_;
+        // Repeat starts with three tiles along the limiting axis. There is no limit on the drawn extent.
+        const qreal copies = tiled_ ? 3.0 : 1.0;
+        const qreal fit = qMin(view.width() / image_.width(), view.height() / image_.height()) / copies;
+        zoom_ = qBound(minimumZoom, fit, maximumZoom);
+        origin_ = view.center() - sourceRect().center() * zoom_;
     }
+    emit zoomChanged(zoomPercent());
+    update();
+}
+
+void TextureCanvas::actualSize() {
+    if (image_.isNull()) {
+        return;
+    }
+    finishMark();
+    fitted_ = false;
+    actualSize_ = true;
+    // At 100% one source pixel occupies one screen pixel, including fractional Windows scaling.
+    const qreal scale = devicePixelRatioF();
+    zoom_ = 1.0 / scale;
+    const QPointF pixels = QRectF(contentsRect()).center() * scale - sourceRect().center();
+    origin_ = QPointF(pixels.toPoint()) / scale;
+    emit zoomChanged(zoomPercent());
     update();
 }
 
@@ -134,7 +164,7 @@ bool TextureCanvas::isMarking() const {
 void TextureCanvas::addMarkSegment(const QPointF &from, const QPointF &to) {
     QPointF start = sourcePosition(from);
     QPointF end = sourcePosition(to);
-    if (!clipSegment(start, end, displayRect())) {
+    if (!clipSegment(start, end, visibleSourceRect())) {
         return;
     }
     if (interaction_ == Interaction::MarkPending) {
@@ -268,22 +298,103 @@ void TextureCanvas::paintEvent(QPaintEvent *) {
         return;
     }
     painter.setClipRect(contentsRect());
-    const QRectF area = displayRect();
-    const QRectF paintedArea(origin_ + area.topLeft() * zoom_, area.size() * zoom_);
+    const QRectF tile(origin_, QSizeF(image_.size()) * zoom_);
     if (image_.hasAlphaChannel()) {
-        painter.drawTiledPixmap(paintedArea, checkerboard());
+        painter.drawTiledPixmap(tiled_ ? QRectF(contentsRect()) : tile, checkerboard());
     }
 
-    painter.translate(origin_);
-    painter.scale(zoom_, zoom_);
-    const QRectF imageRect = sourceRect();
-    const int repeat = tiled_ ? 1 : 0;
-    for (int row = -repeat; row <= repeat; ++row) {
-        for (int column = -repeat; column <= repeat; ++column) {
-            painter.drawImage(imageRect.translated(column * imageRect.width(), row * imageRect.height()), image_, imageRect);
+    // A texture brush repeats into the clipped viewport in one draw even when zoomed far out.
+    const auto repeat = [&](const QImage &pattern) {
+        QBrush brush(pattern);
+        QTransform transform;
+        transform.translate(origin_.x(), origin_.y());
+        transform.scale(tile.width() / pattern.width(), tile.height() / pattern.height());
+        brush.setTransform(transform);
+        painter.fillRect(contentsRect(), brush);
+    };
+    if (materialMap_) {
+        // The fixed UV frame is independent of viewport pan/zoom. Invert
+        // UV = rotate(input * scale, -rotation) + offset to place source pixels.
+        const auto fraction = [](qreal value) { return value - std::floor(value); };
+        QPointF shift(fraction(uvOffset_.x()), fraction(uvOffset_.y()));
+        auto scale = uvScale_;
+        auto map = image_;
+        if (uvRotation_ != 0) {
+            // A rotated line cannot be represented by the single row/column
+            // below. Keep the inverse defined within a sub-texel footprint.
+            if (scale.x() == 0) {
+                scale.setX(1e-9);
+            }
+            if (scale.y() == 0) {
+                scale.setY(1e-9);
+            }
+        } else if (scale.x() == 0 || scale.y() == 0) {
+            // A zero axis samples one column or row, not an inverse of zero.
+            QRect sample = image_.rect();
+            if (scale.x() == 0) {
+                sample.setX(int(shift.x() * map.width()));
+                sample.setWidth(1);
+                scale.setX(1);
+            }
+            if (scale.y() == 0) {
+                sample.setY(int(shift.y() * map.height()));
+                sample.setHeight(1);
+                scale.setY(1);
+            }
+            map = image_.copy(sample);
+        }
+        QTransform transform;
+        transform.translate(origin_.x(), origin_.y());
+        transform.scale(tile.width() / scale.x(), tile.height() / scale.y());
+        transform.rotateRadians(uvRotation_);
+        transform.translate(-shift.x(), -shift.y());
+        transform.scale(1.0 / map.width(), 1.0 / map.height());
+        QBrush brush(map);
+        brush.setTransform(transform);
+        painter.fillRect(tiled_ ? QRectF(contentsRect()) : tile, brush);
+    } else if (tiled_) {
+        repeat(image_);
+    } else {
+        painter.drawImage(tile, image_, sourceRect());
+    }
+    if (hasMarks()) {
+        if (tiled_ && qMin(tile.width(), tile.height()) < 96.0) {
+            // Rasterize the guide once at small scales instead of drawing thousands of paths per frame.
+            const QSize pixels = (tile.size() * devicePixelRatioF()).toSize().boundedTo(QSize(2048, 2048)).expandedTo(QSize(1, 1));
+            QImage guide(pixels, QImage::Format_ARGB32_Premultiplied);
+            guide.fill(Qt::transparent);
+            QPainter pen(&guide);
+            pen.scale(qreal(pixels.width()) / image_.width(), qreal(pixels.height()) / image_.height());
+            paintMarks(pen, sourceRect());
+            pen.end();
+            repeat(guide);
+        } else {
+            painter.save();
+            painter.translate(origin_);
+            painter.scale(zoom_, zoom_);
+            paintMarks(painter, visibleSourceRect());
+            painter.restore();
         }
     }
-    paintMarks(painter, area);
+    if (tiled_ && !materialMap_) {
+        // This frame is a display aid only and never enters clean or annotated references.
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QColor(231, 30, 36), 2.0));
+        painter.drawRect(tile);
+    }
+}
+
+bool TextureCanvas::event(QEvent *event) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+    if (event->type() == QEvent::DevicePixelRatioChange) {
+        if (actualSize_) {
+            actualSize();
+        } else {
+            emit zoomChanged(zoomPercent());
+        }
+    }
+#endif
+    return QWidget::event(event);
 }
 
 void TextureCanvas::resizeEvent(QResizeEvent *event) {
@@ -307,9 +418,12 @@ void TextureCanvas::wheelEvent(QWheelEvent *event) {
         return;
     }
     const QPointF point = sourcePosition(event->position());
-    zoom_ = qBound(minimumZoom, zoom_ * std::pow(1.22, wheelSteps), maximumZoom);
+    const qreal minScale = qMax(minimumZoom, qMin(zoom_, 8.0 / qMin(image_.width(), image_.height())));
+    zoom_ = qBound(minScale, zoom_ * std::pow(1.22, wheelSteps), maximumZoom);
     origin_ = event->position() - point * zoom_;
     fitted_ = false;
+    actualSize_ = false;
+    emit zoomChanged(zoomPercent());
     update();
     event->accept();
 }

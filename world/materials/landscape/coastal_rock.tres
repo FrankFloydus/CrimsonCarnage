@@ -1,0 +1,15 @@
+[gd_resource type="WeatherMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/rock_face_03_diff_1k.jpg" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/rock_face_03_nor_gl_1k.png" id="2_normal"]
+
+[resource]
+albedo_texture = ExtResource("1_albedo")
+normal_texture = ExtResource("2_normal")
+roughness = 0.94000
+metallic_specular = 0.0
+resource_name = "Landscape Rock"
+uv1_scale = Vector3(0.085, 0.085, 0.085)
+uv1_offset = Vector3(0.045, 0, 0)
+normal_enabled = true
+normal_scale = 0.45

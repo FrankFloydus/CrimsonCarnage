@@ -1,17 +1,15 @@
 #include "CodexImageSession.h"
+#include "TextureLabStorage.h"
 
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
-#include <QImage>
 #include <QImageReader>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMimeDatabase>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
-#include <QStandardPaths>
-#include <QSysInfo>
-#include <QUuid>
 
 #include <utility>
 
@@ -24,73 +22,6 @@ namespace {
 constexpr auto outputLimit = 1024 * 1024;
 constexpr auto diagnosticsLimit = 4096;
 constexpr auto generationTimeout = 10 * 60 * 1000;
-
-#ifdef Q_OS_WIN
-constexpr auto filesystemCase = Qt::CaseInsensitive;
-#else
-constexpr auto filesystemCase = Qt::CaseSensitive;
-#endif
-
-QString nativeCodex() {
-#ifdef Q_OS_WIN
-    // Resolve npm's launcher to the native binary so process termination has a single owner.
-    QStringList npmDirectories;
-    const QString shim = QStandardPaths::findExecutable(QStringLiteral("codex.cmd"));
-    if (!shim.isEmpty()) {
-        npmDirectories.append(QFileInfo(shim).absolutePath());
-    }
-    const QString appData = qEnvironmentVariable("APPDATA");
-    if (!appData.isEmpty()) {
-        npmDirectories.append(QDir(appData).filePath(QStringLiteral("npm")));
-    }
-    const bool arm64 = QSysInfo::currentCpuArchitecture() == QStringLiteral("arm64");
-    const QString platform = arm64 ? QStringLiteral("arm64") : QStringLiteral("x64");
-    const QString target = arm64 ? QStringLiteral("aarch64-pc-windows-msvc") : QStringLiteral("x86_64-pc-windows-msvc");
-    for (const QString &directory : std::as_const(npmDirectories)) {
-        const QDir vendor(QDir(directory).filePath(QStringLiteral("node_modules/@openai/codex/node_modules/@openai/codex-win32-%1/vendor/%2")
-                                                 .arg(platform, target)));
-        for (const QString &binary : {QStringLiteral("bin/codex.exe"), QStringLiteral("codex/codex.exe")}) {
-            const QFileInfo candidate(vendor.filePath(binary));
-            if (candidate.isFile() && candidate.isExecutable()) {
-                return candidate.canonicalFilePath();
-            }
-        }
-    }
-    return QStandardPaths::findExecutable(QStringLiteral("codex.exe"));
-#else
-    return QStandardPaths::findExecutable(QStringLiteral("codex"));
-#endif
-}
-
-bool validThreadId(const QString &id) {
-    const QUuid uuid(id);
-    return !uuid.isNull() && id.compare(uuid.toString(QUuid::WithoutBraces), Qt::CaseInsensitive) == 0;
-}
-
-QString exactChild(const QDir &parent, const QString &name) {
-    const QString expected = parent.absoluteFilePath(name);
-    const QFileInfo child(expected);
-    const QString actual = child.canonicalFilePath();
-    if (actual.isEmpty() || child.isSymLink() || QDir::cleanPath(actual).compare(QDir::cleanPath(expected), filesystemCase) != 0) {
-        return {};
-    }
-    return actual;
-}
-
-QFileInfoList generatedFiles(const QString &root, const QString &thread) {
-    if (!validThreadId(thread)) {
-        return {};
-    }
-    const QString canonicalRoot = QFileInfo(root).canonicalFilePath();
-    if (canonicalRoot.isEmpty()) {
-        return {};
-    }
-    const QString threadDirectory = exactChild(QDir(canonicalRoot), thread);
-    if (threadDirectory.isEmpty()) {
-        return {};
-    }
-    return QDir(threadDirectory).entryInfoList({QStringLiteral("exec-*.png")}, QDir::Files | QDir::Readable | QDir::NoSymLinks, QDir::Time);
-}
 
 QString safeError(QString message) {
     message = message.simplified();
@@ -152,7 +83,7 @@ bool CodexImageSession::start(const QString &prompt, const QStringList &imagePat
         emit failed(tr("The Texture Lab working directory is unavailable."));
         return false;
     }
-    const QString executable = nativeCodex();
+    const QString executable = TextureLabCli::executable();
     if (executable.isEmpty()) {
         emit failed(tr("Codex CLI is unavailable. Install it and sign in with ChatGPT to enable texture generation."));
         return false;
@@ -173,17 +104,11 @@ bool CodexImageSession::start(const QString &prompt, const QStringList &imagePat
         references.append(file);
     }
 
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    for (const QString &name : {QStringLiteral("OPENAI_API_KEY"), QStringLiteral("CODEX_API_KEY"),
-                                QStringLiteral("OPENAI_BASE_URL"), QStringLiteral("OPENAI_API_BASE")}) {
-        environment.remove(name);
-    }
-    const QString configuredHome = environment.value(QStringLiteral("CODEX_HOME"));
-    const QString codexHome = configuredHome.isEmpty() ? QDir::home().filePath(QStringLiteral(".codex")) :
-                                QDir(workingDirectory_).absoluteFilePath(configuredHome);
+    const QProcessEnvironment environment = TextureLabCli::environment();
+    const QString codexHome = TextureLabCli::home(workingDirectory_);
     generatedDirectory_ = QDir(codexHome).filePath(QStringLiteral("generated_images"));
     previousImages_.clear();
-    for (const QFileInfo &image : generatedFiles(generatedDirectory_, threadId_)) {
+    for (const QFileInfo &image : TextureLabCli::generatedFiles(generatedDirectory_, threadId_)) {
         previousImages_.insert(image.fileName().toCaseFolded());
     }
 
@@ -209,13 +134,14 @@ bool CodexImageSession::start(const QString &prompt, const QStringList &imagePat
     }
     arguments.append({QStringLiteral("--"), QStringLiteral("-")});
 
-    request_ = (QStringLiteral("Use Codex's built-in image generation tool to create or edit one bitmap texture for the Dread Creation Kit. "
-                               "Use the supplied description and any attached image references. Keep the generated PNG in Codex's default output location. "
-                               "Respond with a short summary after generating the texture.\n\n") + text).toUtf8();
+    request_ = (QString::fromLatin1(TextureLabCli::requestMarker) +
+                QStringLiteral("Use the supplied description and any attached image references. Keep the generated PNG in Codex's default output location. "
+                               "Skip progress updates. Only mention actionable issues with the result, if any.\n\n") + text).toUtf8();
     output_.clear();
     diagnostics_.clear();
     observedThreadId_.clear();
     reportedError_.clear();
+    finalText_.clear();
     requestStarted_ = QDateTime::currentDateTimeUtc();
     turnCompleted_ = false;
     timedOut_ = false;
@@ -225,10 +151,12 @@ bool CodexImageSession::start(const QString &prompt, const QStringList &imagePat
     process_.setWorkingDirectory(workingDirectory_);
     process_.setProcessEnvironment(environment);
     emit busyChanged(true);
-    emit statusChanged(tr("Opening Codex…"));
+    emit statusChanged(tr("Generating…"));
     watchdog_.start();
     process_.start(executable, arguments);
-    return true;
+    // On Windows FailedToStart can run synchronously inside start(). Let the
+    // caller retain its draft and queued references when launch failed.
+    return running_;
 }
 
 void CodexImageSession::cancel() {
@@ -287,11 +215,9 @@ void CodexImageSession::handleEvent(const QByteArray &line) {
     const QString type = event.value(QStringLiteral("type")).toString();
     if (type == QStringLiteral("thread.started")) {
         const QString id = event.value(QStringLiteral("thread_id")).toString();
-        if (validThreadId(id) && (threadId_.isEmpty() || id.compare(threadId_, Qt::CaseInsensitive) == 0)) {
+        if (TextureLabCli::validThreadId(id) && (threadId_.isEmpty() || id.compare(threadId_, Qt::CaseInsensitive) == 0)) {
             observedThreadId_ = id;
         }
-    } else if (type == QStringLiteral("turn.started")) {
-        emit statusChanged(tr("Codex is preparing the texture…"));
     } else if (type == QStringLiteral("turn.completed")) {
         turnCompleted_ = true;
     } else if (type == QStringLiteral("turn.failed")) {
@@ -301,9 +227,9 @@ void CodexImageSession::handleEvent(const QByteArray &line) {
     } else if (type == QStringLiteral("item.completed")) {
         const QJsonObject item = event.value(QStringLiteral("item")).toObject();
         if (item.value(QStringLiteral("type")).toString() == QStringLiteral("agent_message")) {
-            const QString text = item.value(QStringLiteral("text")).toString().trimmed();
-            if (!text.isEmpty()) {
-                emit assistantText(text);
+            // Some CLI versions omit the phase. Keep only the last answer of the turn.
+            if (item.value(QStringLiteral("phase")).toString() != QStringLiteral("commentary")) {
+                finalText_ = item.value(QStringLiteral("text")).toString().trimmed();
             }
         }
     }
@@ -311,21 +237,17 @@ void CodexImageSession::handleEvent(const QByteArray &line) {
 
 QString CodexImageSession::locateImage() const {
     // Exec streams turn events, while the image itself is saved by the built-in tool.
-    static const QRegularExpression generatedName(QStringLiteral("^exec-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\.png$"),
-                                                 QRegularExpression::CaseInsensitiveOption);
-    for (const QFileInfo &image : generatedFiles(generatedDirectory_, observedThreadId_)) {
-        if (!generatedName.match(image.fileName()).hasMatch() ||
-            previousImages_.contains(image.fileName().toCaseFolded()) ||
+    for (const QFileInfo &image : TextureLabCli::generatedFiles(generatedDirectory_, observedThreadId_)) {
+        if (previousImages_.contains(image.fileName().toCaseFolded()) ||
             image.lastModified().toUTC() < requestStarted_.addSecs(-1)) {
             continue;
         }
-        const QString path = exactChild(image.absoluteDir(), image.fileName());
-        if (path.isEmpty()) {
-            continue;
-        }
+        const QString path = image.absoluteFilePath();
         QImageReader reader(path);
         reader.setDecideFormatFromContent(true);
-        if (reader.format() == "png" && !reader.read().isNull()) {
+        // The pane decodes the original for display and export. Avoid a
+        // duplicate full-resolution decode in the GUI thread.
+        if (reader.format() == "png" && reader.canRead() && reader.size().isValid()) {
             return path;
         }
     }
@@ -365,6 +287,13 @@ void CodexImageSession::processFinished(int exitCode, QProcess::ExitStatus exitS
         complete(tr("Codex finished without a new PNG for this request."));
         return;
     }
+#ifdef Q_OS_WIN
+    // Another running Kit can clean up too. Its exclusive open must skip
+    // this PNG while the generating tab is still alive.
+    auto *activeImage = new QFile(image, this);
+    activeImage->open(QIODevice::ReadOnly);
+#endif
+    TextureLabCli::recordOutput(generatedDirectory_, observedThreadId_, image);
     complete({}, image);
 }
 
@@ -374,10 +303,19 @@ void CodexImageSession::complete(const QString &error, const QString &imagePath)
     output_.clear();
     diagnostics_.clear();
     running_ = false;
-    emit statusChanged(cancelled_ ? tr("Cancelled") : error.isEmpty() ? tr("Texture ready") : tr("Generation failed"));
+    emit statusChanged(cancelled_ ? tr("Cancelled") : error.isEmpty() ? QString() : tr("Generation failed"));
     if (!cancelled_ && !error.isEmpty()) {
         emit failed(error);
     } else if (!cancelled_ && !imagePath.isEmpty()) {
+        static const QRegularExpression filler(
+            QStringLiteral(R"(^(?:(?:the |your )?(?:image|texture|png)(?: is)? (?:ready|generated|created|saved)|(?:done|ready|generated|created)|(?:immagine|texture) (?:pronta|generata|creata)|fatto)[.!\s]*$)"),
+            QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression progress(
+            QStringLiteral(R"(^(?:sto |adesso |procedo |i(?:'m|’m| am| will|’ll|'ll) |working on |generating ))"),
+            QRegularExpression::CaseInsensitiveOption);
+        if (!finalText_.isEmpty() && !filler.match(finalText_).hasMatch() && !progress.match(finalText_).hasMatch()) {
+            emit assistantText(finalText_);
+        }
         emit imageReady(imagePath);
     }
     emit busyChanged(false);

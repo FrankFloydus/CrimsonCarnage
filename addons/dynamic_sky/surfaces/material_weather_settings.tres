@@ -1,10 +1,9 @@
-[gd_resource type="Resource" script_class="DynamicSkyMaterialWeatherSettings" format=3 uid="uid://bex81htn0wk4h"]
+[gd_resource type="DynamicSkyMaterialWeatherSettings" format=3 uid="uid://bex81htn0wk4h"]
 
-[ext_resource type="Script" uid="uid://87lq5nckh2nx" path="res://addons/dynamic_sky/surfaces/material_weather_settings.gd" id="1"]
 [ext_resource type="Resource" uid="uid://b1kj52vu5qbdc" path="res://addons/dynamic_sky/surfaces/deposits/deposit_catalog.tres" id="2_catalog"]
 
 [resource]
 resource_local_to_scene = true
 resource_name = "Material Weather Response"
-script = ExtResource("1")
 deposit_catalog = ExtResource("2_catalog")
+startup_coating_mode = 1

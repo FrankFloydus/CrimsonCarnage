@@ -1,10 +1,10 @@
 [gd_resource type="ShaderMaterial" format=3]
 
 [ext_resource type="Shader" path="res://addons/dynamic_sky/demo/udw_comparison/materials/demo_checker.gdshader" id="checker"]
-[ext_resource type="Texture2D" path="res://textures/prototype/grid_worn_concrete_normal.webp" id="substrate"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_albedo.webp" id="snow_albedo"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_normal.webp" id="snow_normal"]
-[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_orm.webp" id="snow_orm"]
+[ext_resource type="Texture2D" path="res://textures/prototype/grid_worn_concrete_N.webp" id="substrate"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_A.webp" id="snow_albedo"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_N.webp" id="snow_normal"]
+[ext_resource type="Texture2D" path="res://addons/dynamic_sky/surfaces/textures/snowpack_ORM.webp" id="snow_orm"]
 
 [resource]
 resource_name = "UDW Landscape Example Distant"

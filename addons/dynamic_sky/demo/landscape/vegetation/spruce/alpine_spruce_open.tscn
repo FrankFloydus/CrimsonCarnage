@@ -6,7 +6,6 @@
 [ext_resource type="Mesh" path="res://addons/dynamic_sky/demo/landscape/vegetation/spruce/spruce_open_distant.obj" id="4_distant"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/spruce/spruce_material.tres" id="5_material"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/foliage_wind.tscn" id="6_wind"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/weather_surface.gd" id="7_surface"]
 
 [node name="AlpineSpruceOpen" type="Node3D"]
 
@@ -21,8 +20,7 @@ visibility_range_fade_mode = 1
 flexible_height = 10.2
 bend_per_wind_speed = 0.014
 
-[node name="Weather" type="Node" parent="Near"]
-script = ExtResource("7_surface")
+[node name="Weather" type="DynamicSkySurface" parent="Near"]
 
 [node name="Middle" type="MeshInstance3D" parent="."]
 mesh = ExtResource("2_mid")
@@ -37,8 +35,7 @@ visibility_range_fade_mode = 1
 flexible_height = 10.2
 bend_per_wind_speed = 0.014
 
-[node name="Weather" type="Node" parent="Middle"]
-script = ExtResource("7_surface")
+[node name="Weather" type="DynamicSkySurface" parent="Middle"]
 
 [node name="Far" type="MeshInstance3D" parent="."]
 mesh = ExtResource("3_far")
@@ -53,8 +50,7 @@ visibility_range_fade_mode = 1
 flexible_height = 10.2
 bend_per_wind_speed = 0.014
 
-[node name="Weather" type="Node" parent="Far"]
-script = ExtResource("7_surface")
+[node name="Weather" type="DynamicSkySurface" parent="Far"]
 
 [node name="Distant" type="MeshInstance3D" parent="."]
 mesh = ExtResource("4_distant")
@@ -63,6 +59,5 @@ visibility_range_begin = 650.0
 visibility_range_begin_margin = 40.0
 visibility_range_fade_mode = 1
 
-[node name="Weather" type="Node" parent="Distant"]
-script = ExtResource("7_surface")
+[node name="Weather" type="DynamicSkySurface" parent="Distant"]
 

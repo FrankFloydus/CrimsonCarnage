@@ -28,7 +28,8 @@ void vertex() {
 	crown_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	canopy_normal = normalize(mat3(MODEL_MATRIX) * normalize(vec3(VERTEX.x * 0.36, 0.67, VERTEX.z * 0.36)));
 	float flexible = smoothstep(0.14, 1.6, length(VERTEX.xz)) * (1.0 - step(1.10, UV.x));
-	VERTEX = dynamic_sky_bend_foliage(VERTEX, MODEL_MATRIX, TIME, flexible);
+	VERTEX = dynamic_sky_bend_weighted_foliage(VERTEX, MODEL_MATRIX, TIME, vec2(flexible, flexible * flexible),
+		dynamic_sky_wind_velocity, dynamic_sky_foliage_settings);
 }
 
 void fragment() {

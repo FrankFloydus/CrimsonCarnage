@@ -87,7 +87,6 @@ private:
     bool previewDirty_ = false;
     bool channelDirty_ = false;
     bool environmentDirty_ = false;
-    bool previewSuspended_ = false;
     bool resetPending_ = false;
     bool canSave_ = false;
     bool dimensionsEditedTogether_ = false;
@@ -117,6 +116,10 @@ private:
     QDoubleSpinBox *textureDensity_ = nullptr;
     QCheckBox *collision_ = nullptr;
     QFormLayout *shape_ = nullptr;
+    QFormLayout *detail_ = nullptr;
+    QFormLayout *scatter_ = nullptr;
+    QToolButton *detailToggle_ = nullptr;
+    QToolButton *scatterToggle_ = nullptr;
     QHash<QString, QDoubleSpinBox *> parameters_;
     QLabel *status_ = nullptr;
     QLabel *assetName_ = nullptr;

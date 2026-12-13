@@ -2,7 +2,7 @@
 
 `ridge_gneiss_outcrop.tres` is a separate material for the fractured ridge outcrop. It does not replace the existing alpine rock used by the mountains. Its diffuse source is original built-in ImageGen artwork in `masters/ridge_gneiss.png`, at its original **1254 × 1254** resolution. The source is retained without overwriting the previous rock master.
 
-`bake_ridge_gneiss.py` writes five **4096 × 4096 derived storage maps** into `pbr/`: albedo, tangent normal, packed ORM, macro tangent normal, and macro ORM. Upsampling does not create native 4K photographic detail. The bake uses the project's existing periodic-boundary correction and wrapped resampling. The derived relief, AO, and roughness are conservative authored estimates from diffuse contrast, not measured scan channels.
+[`bake_ridge_gneiss.py`](../../../../native/dynamic_sky/tools/demo/materials/bake_ridge_gneiss.py) writes five **4096 × 4096 derived storage maps** into `pbr/`: albedo, tangent normal, packed ORM, macro tangent normal, and macro ORM. Upsampling does not create native 4K photographic detail. The bake uses the project's existing periodic-boundary correction and wrapped resampling. The derived relief, AO, and roughness are conservative authored estimates from diffuse contrast, not measured scan channels.
 
 The material uses the existing weather-surface shader. Its main world-space tile covers 6 m; the macro normal covers 18 m. The mesh supplies the large silhouette, joint openings, ridges, and sloping planes. Normal maps supply only smaller surface relief. Base and macro ORM maps store AO in R, roughness in G, and zero dielectric metalness in B. Snow and wet response reuse the existing shader and original snowpack maps. There are no emission or lighting gains.
 

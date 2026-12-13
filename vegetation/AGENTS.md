@@ -6,9 +6,9 @@ Read [Landscape authoring](../docs/landscape.md#painting-foliage) for the editor
 
 ## Authoring ownership
 
-- Use Godot's **Terrain** tab for sculpting, terrain paint, and material assignment. Use **Foliage** to paint, replace, and transform placed instances. Save through the owning Godot scene so authored coverage and placements stay with their terrain storage.
+- In Godot, use **Terrain** for the surface and **Foliage** to paint, replace and transform foliage instances. Save through the owning scene. For Kit workflows follow [Kit instructions](../CreationKit/AGENTS.md). Individually placed plants in [Props](../CreationKit/README.md#props-and-history) are managed world references saved with **Save Objects**. Preserve both kinds of placement.
 - In the Creation Kit, open native surface materials under **Miscellaneous → Texture Set**. Open **World Objects → Flora**, **Grass**, **Tree**, or **Static** to inspect a published model. These modeless forms keep the preview with the record. The Kit's shared **3D Render Window** shows terrain cells from **Cell View**.
-- Follow the [terrain and Creation Kit handoff](../docs/terrain-creation-kit-handoff.md) for the planned port. Preserve painted transforms, asset paths, and resource UIDs during the port. If an asset move is requested, update the saved references and keep its UID. Keep the existing visual meshes, shadow meshes, and foliage collision setup unless the asset itself is being revised. Verify painted trees retain trunk collision and their authored ground contact in the level.
+- Use the current [landscape workflow](../docs/landscape.md) for ownership. Preserve painted transforms, asset paths and resource UIDs when revising a plant. If an asset move is requested, update the saved references and keep its UID. Keep the existing visual meshes, shadow meshes, and foliage collision setup unless the asset itself is being revised. Verify painted trees retain trunk collision and their authored ground contact in the level.
 
 ## Choose the construction
 

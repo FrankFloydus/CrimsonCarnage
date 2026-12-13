@@ -1,19 +1,15 @@
 [gd_scene format=3 uid="uid://c10n7q5yv4xfm"]
 
-[ext_resource type="Script" uid="uid://depghrqlm1fe8" path="res://addons/dynamic_sky/demo/udw_comparison/blizzard_lighting_calibration.gd" id="blizzard_calibration"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_celestial_settings.tres" id="comparison_celestial"]
 [ext_resource type="Environment" uid="uid://dyukxcge3owgr" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_environment.tres" id="comparison_environment"]
 [ext_resource type="Shader" uid="uid://b6csm6a477v81" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_lens.gdshader" id="comparison_lens"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_snow_settings.tres" id="comparison_snow_settings"]
-[ext_resource type="Script" uid="uid://b04vth6cufsj6" path="res://addons/dynamic_sky/demo/udw_comparison/udw_demo_map.gd" id="controller"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/landscape_example_distant.tres" id="landscape_distant"]
 [ext_resource type="Material" uid="uid://cbflqcknuf1go" path="res://addons/dynamic_sky/demo/udw_comparison/materials/landscape_example.tres" id="landscape_material"]
 [ext_resource type="ArrayMesh" path="res://addons/dynamic_sky/demo/udw_comparison/landscape_with_tracks.res" id="landscape_mesh"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/plain_example.tres" id="plain_material"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/demo/udw_comparison/rain_drip_spline.tscn" id="runoff"]
 [ext_resource type="PackedScene" uid="uid://2fbk60pr8twj" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="sky"]
-[ext_resource type="Script" uid="uid://b0winj82aoy5m" path="res://addons/dynamic_sky/demo/udw_comparison/comparison_surface.gd" id="surface"]
-[ext_resource type="Script" uid="uid://c5oeyfuktabxk" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_receiver.gd" id="track_receiver"]
 [ext_resource type="Resource" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_settings.tres" id="track_settings"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_stamp.tscn" id="track_stamp"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/udw_comparison/materials/wall_example.tres" id="wall_material"]
@@ -26,7 +22,6 @@
 [ext_resource type="Resource" uid="uid://bhsl302023ivk" path="res://addons/dynamic_sky/demo/udw_comparison/weather/light_snow.tres" id="weather_light_snow"]
 [ext_resource type="Resource" uid="uid://bkixru3a34t7y" path="res://addons/dynamic_sky/demo/udw_comparison/weather/overcast.tres" id="weather_overcast"]
 [ext_resource type="Resource" uid="uid://dxs5x6osolh2f" path="res://addons/dynamic_sky/demo/udw_comparison/weather/partly_cloudy.tres" id="weather_partly_cloudy"]
-[ext_resource type="Script" uid="uid://c1xk5mfkswtr8" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="weather_profile"]
 [ext_resource type="Resource" uid="uid://ca0poc7c072m7" path="res://addons/dynamic_sky/demo/udw_comparison/weather/rain.tres" id="weather_rain"]
 [ext_resource type="Resource" uid="uid://cjf6sw678fof7" path="res://addons/dynamic_sky/demo/udw_comparison/weather/sandstorm.tres" id="weather_sandstorm"]
 [ext_resource type="Resource" uid="uid://cpfwc2yu7lbfm" path="res://addons/dynamic_sky/demo/udw_comparison/weather/snow.tres" id="weather_snow"]
@@ -72,9 +67,8 @@ shader = ExtResource("comparison_lens")
 shader_parameter/vignette_intensity = 0.5
 shader_parameter/display_response = 1.35
 
-[node name="UDWComparison" type="Node3D" unique_id=1368420405]
+[node name="UDWComparison" type="DynamicSkyComparisonDemo" unique_id=1368420405]
 process_priority = 1
-script = ExtResource("controller")
 comparison_msaa = 2
 metadata/source_level = "/Game/UltraDynamicSky/Maps/DemoMap"
 metadata/source_weather_origin_meters = Vector3(-2.5, 0.9000001, 0.5)
@@ -85,7 +79,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.89999986, -1.5)
 time_of_day = 9.6
 latitude = 30.0
 start_weather = ExtResource("weather_blizzard")
-weather_presets = Array[ExtResource("weather_profile")]([ExtResource("weather_clear"), ExtResource("weather_partly_cloudy"), ExtResource("weather_cloudy"), ExtResource("weather_overcast"), ExtResource("weather_foggy"), ExtResource("weather_light_rain"), ExtResource("weather_rain"), ExtResource("weather_storm"), ExtResource("weather_light_snow"), ExtResource("weather_snow"), ExtResource("weather_blizzard"), ExtResource("weather_calm_dust"), ExtResource("weather_sandstorm")])
+weather_presets = Array[DynamicSkyWeather]([ExtResource("weather_clear"), ExtResource("weather_partly_cloudy"), ExtResource("weather_cloudy"), ExtResource("weather_overcast"), ExtResource("weather_foggy"), ExtResource("weather_light_rain"), ExtResource("weather_rain"), ExtResource("weather_storm"), ExtResource("weather_light_snow"), ExtResource("weather_snow"), ExtResource("weather_blizzard"), ExtResource("weather_calm_dust"), ExtResource("weather_sandstorm")])
 snow_settings = ExtResource("comparison_snow_settings")
 celestial_settings = ExtResource("comparison_celestial")
 daylight_color = Color(1, 1, 1, 1)
@@ -112,9 +106,8 @@ enabled = false
 [node name="WindCameraShake" parent="DynamicSky" index="12" unique_id=707719879 node_paths=PackedStringArray("sky_rig")]
 sky_rig = NodePath("..")
 
-[node name="BlizzardLightingCalibration" type="Node" parent="." unique_id=1414159217 node_paths=PackedStringArray("rig", "blowing_snow_ground")]
+[node name="BlizzardLightingCalibration" type="DynamicSkyBlizzardCalibration" parent="." unique_id=1414159217 node_paths=PackedStringArray("rig", "blowing_snow_ground")]
 process_priority = 2
-script = ExtResource("blizzard_calibration")
 rig = NodePath("../DynamicSky")
 blowing_snow_ground = NodePath("../Terrain")
 
@@ -132,8 +125,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.32, 0, -40.32)
 material_override = ExtResource("landscape_material")
 mesh = ExtResource("landscape_mesh")
 
-[node name="WeatherResponse" type="Node" parent="Terrain/Landscape" unique_id=788144716]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkyComparisonSurface" parent="Terrain/Landscape" unique_id=788144716]
 
 [node name="Collision" type="StaticBody3D" parent="Terrain" unique_id=954824457]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 40.32, 0, -40.32)
@@ -142,8 +134,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Terrain/Collision" unique_id=2004477148]
 shape = SubResource("LandscapeCollision")
 
-[node name="SnowTrackReceiver" type="Node3D" parent="Terrain" unique_id=757416294 node_paths=PackedStringArray("geometry", "accumulation", "substrate", "sky_override")]
-script = ExtResource("track_receiver")
+[node name="SnowTrackReceiver" type="DynamicSkySnowTrackReceiver" parent="Terrain" unique_id=757416294 node_paths=PackedStringArray("geometry", "accumulation", "substrate", "sky_override")]
 geometry = NodePath("../Landscape")
 track_region = Rect2(-3.2, 7.04, 6.4, 6.4)
 accumulation = NodePath("../Landscape/WeatherResponse")
@@ -179,8 +170,7 @@ collision_mask = 0
 [node name="Shape" type="CollisionShape3D" parent="Props/Sphere/Collision" unique_id=1966910041]
 shape = SubResource("SphereCollision")
 
-[node name="WeatherResponse" type="Node" parent="Props/Sphere" unique_id=988755988]
-script = ExtResource("surface")
+[node name="WeatherResponse" type="DynamicSkyComparisonSurface" parent="Props/Sphere" unique_id=988755988]
 
 [node name="Sphere2" type="MeshInstance3D" parent="Props" unique_id=239757]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.3858934e-06, 0.16838293, -2)

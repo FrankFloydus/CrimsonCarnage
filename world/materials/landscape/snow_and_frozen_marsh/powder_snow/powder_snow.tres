@@ -1,0 +1,20 @@
+[gd_resource type="WeatherMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/powder_snow/powder_snow_A.png" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/powder_snow/powder_snow_N.png" id="2_normal"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/powder_snow/powder_snow_R.png" id="3_roughness"]
+
+[resource]
+albedo_texture = ExtResource("1_albedo")
+normal_texture = ExtResource("2_normal")
+roughness_texture = ExtResource("3_roughness")
+roughness = 1.0
+roughness_texture_channel = 0
+metallic_specular = 0.35500
+resource_name = "Powder Snow"
+albedo_color = Color(1.78, 1.69, 1.62, 1)
+uv1_scale = Vector3(0.55, 0.55, 0.55)
+normal_enabled = true
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+metadata/crimson_terrain_snow_surface = true

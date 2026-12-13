@@ -1,0 +1,40 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="trim"]
+albedo_color = Color(0.425, 0.23, 0.115, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="timber"]
+albedo_color = Color(0.28, 0.13, 0.069, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="seat_mesh"]
+material = SubResource("trim")
+size = Vector3(1.52, 0.17, 0.57)
+
+[sub_resource type="BoxMesh" id="leg_mesh"]
+material = SubResource("timber")
+size = Vector3(0.15, 0.47, 0.51)
+
+[sub_resource type="BoxShape3D" id="seat_shape"]
+size = Vector3(1.52, 0.17, 0.57)
+
+[node name="WoodenBench" type="Node3D"]
+
+[node name="Seat" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.51, 0)
+mesh = SubResource("seat_mesh")
+
+[node name="LeftLeg" type="MeshInstance3D" parent="."]
+position = Vector3(-0.56, 0.235, 0)
+mesh = SubResource("leg_mesh")
+
+[node name="RightLeg" type="MeshInstance3D" parent="."]
+position = Vector3(0.56, 0.235, 0)
+mesh = SubResource("leg_mesh")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="SeatShape" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.51, 0)
+shape = SubResource("seat_shape")

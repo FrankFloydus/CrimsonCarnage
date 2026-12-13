@@ -17,10 +17,13 @@ class MaterialPreviewPane final : public QWidget {
     Q_OBJECT
 
 public:
-    explicit MaterialPreviewPane(const WorkspacePaths &paths, QWidget *parent = nullptr);
+    enum class Mode { Material, Terrain };
+
+    explicit MaterialPreviewPane(const WorkspacePaths &paths, QWidget *parent = nullptr, Mode mode = Mode::Material);
     ~MaterialPreviewPane() override;
 
     void setMaterial(const QString &path, const QString &revision, const QJsonArray &fields, const QStringList &thumbnails);
+    void setAutoMaterial(const QJsonObject &data);
     void setPreviewModel(const QString &path, const QString &name);
 
 signals:
@@ -41,6 +44,7 @@ private:
     void chooseModel(const QJsonObject &result);
 
     const WorkspacePaths paths_;
+    const Mode mode_;
     std::unique_ptr<QTemporaryDir> session_;
     QProcess process_;
     QTimer pollTimer_;
@@ -70,6 +74,7 @@ private:
     PreviewViewport *viewport_ = nullptr;
     PreviewEnvironmentPanel *environment_ = nullptr;
     QLabel *status_ = nullptr;
+    QComboBox *camera_ = nullptr;
     QComboBox *shape_ = nullptr;
     QComboBox *channel_ = nullptr;
     QPushButton *modelButton_ = nullptr;

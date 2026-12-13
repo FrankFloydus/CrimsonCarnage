@@ -1,8 +1,5 @@
-[gd_resource type="Resource" script_class="DynamicSkyAirborneSettings" format=3 uid="uid://cfrv4ppdgbt7m"]
-
-[ext_resource type="Script" uid="uid://durydxi4hkgyb" path="res://addons/dynamic_sky/configuration/effects/airborne_settings.gd" id="script"]
+[gd_resource type="DynamicSkyAirborneSettings" format=3 uid="uid://cfrv4ppdgbt7m"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("script")
 night_billow_opacity = 0.88

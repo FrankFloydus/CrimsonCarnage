@@ -1,0 +1,21 @@
+[gd_resource type="WeatherMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://sources/vegetation/legacy/textures/desert_flora/thornwood_A.png" id="1"]
+[ext_resource type="Texture2D" path="res://sources/vegetation/legacy/textures/desert_flora/thornwood_N.png" id="2"]
+[ext_resource type="Texture2D" path="res://sources/vegetation/legacy/textures/desert_flora/thornwood_R.png" id="3"]
+
+[resource]
+resource_name = "Saltbush weathered gray stems"
+albedo_color = Color(1.1, 1.12, 1.1, 1)
+albedo_texture = ExtResource("1")
+metallic_specular = 0.23
+roughness_texture = ExtResource("3")
+roughness_texture_channel = 0
+normal_enabled = true
+normal_texture = ExtResource("2")
+normal_scale = 0.7
+texture_filter = 5
+vertex_color_use_as_albedo = true
+foliage_wind = Vector4(0, 0.81, 0.011, 0.27)
+foliage_wind_speed = 0.89
+metadata/_dynamic_sky_foliage_vertex_weights = true

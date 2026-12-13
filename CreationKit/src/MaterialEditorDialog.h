@@ -11,6 +11,7 @@
 
 #include <functional>
 
+class ImagePreview;
 class MaterialPreviewPane;
 class QButtonGroup;
 class QCloseEvent;
@@ -26,18 +27,26 @@ class QWidget;
 
 class MaterialEditorDialog final : public QDialog {
     Q_OBJECT
-
 public:
+    void offerTexture(const QString &path) {
+        if (!textures_.contains(path)) {
+            textures_.append(path);
+        }
+    }
+
     MaterialEditorDialog(const WorkspacePaths &paths, QStringList textures, const QString &materialPath,
             const QString &albedoPath, QWidget *parent = nullptr);
+    void setTerrainContext(const QJsonObject &context);
 
 signals:
     void materialSaved(const QString &resourcePath);
+    void terrainCellRequested(const QJsonObject &context);
+    void terrainPreviewRequested(const QJsonObject &context, const QString &path, const QString &revision,
+            const QJsonArray &fields, bool saved);
 
 protected:
     void reject() override;
     void closeEvent(QCloseEvent *event) override;
-    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     struct Field {
@@ -54,16 +63,18 @@ private:
         QImage image;
         QString placeholder;
         bool nativePending = false;
+        bool nativePreview = false;
     };
 
     QWidget *createField(const QJsonObject &definition, Field &field);
     QWidget *createTexturePicker(const QJsonValue &value, const QString &label, const QString &tooltip, Field &field);
     void updateMapThumbnail(const QString &key, const QJsonValue &value);
-    void setMapThumbnail(const QString &key, const QImage &image, const QString &placeholder);
-    void updateTexturePreview();
+    void setMapThumbnail(const QString &key, const QImage &image, const QString &placeholder, const QImage &source = {});
+    void updateTexturePreview(const QImage &source = {});
     void showTexturePreview();
     void applyNativeThumbnails(const QJsonObject &thumbnails);
     void updateMaterialPreview();
+    void previewTerrain(bool saved);
     QJsonArray editedFields(QString *invalidKey = nullptr) const;
     void showRecord(const QJsonObject &response);
     void refreshOwners();
@@ -72,7 +83,7 @@ private:
     void saveMaterial();
 
     const WorkspacePaths paths_;
-    const QStringList textures_;
+    QStringList textures_;
     ContentBridge bridge_;
     ContentBridge usageBridge_;
     QVector<Field> fields_;
@@ -85,12 +96,20 @@ private:
     QLineEdit *fileName_ = nullptr;
     QVBoxLayout *mapsLayout_ = nullptr;
     QFormLayout *fieldsLayout_ = nullptr;
+    QToolButton *surfaceSection_ = nullptr;
     QButtonGroup *mapSelection_ = nullptr;
     QTabWidget *previews_ = nullptr;
     QWidget *texturePage_ = nullptr;
-    QLabel *texturePreview_ = nullptr;
+    ImagePreview *texturePreview_ = nullptr;
+    QString displayedMap_;
+    bool triplanar_ = false;
+    qreal uvRotation_ = 0;
+    QPointF uvOffset_;
     QLabel *textureName_ = nullptr;
     MaterialPreviewPane *materialPreview_ = nullptr;
+    QTimer terrainDelay_;
+    QJsonObject terrainContext_;
+    QLabel *terrainLabel_ = nullptr;
     QLabel *usageStatus_ = nullptr;
     QTreeWidget *usageTable_ = nullptr;
     QLineEdit *usagePath_ = nullptr;

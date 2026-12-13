@@ -3,14 +3,72 @@
 #include "Appearance.h"
 #include "PreviewViewport.h"
 
+#include <QDragEnterEvent>
 #include <QEvent>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QMimeData>
 #include <QLabel>
+#include <QMenuBar>
 #include <QStackedLayout>
 #include <QVBoxLayout>
 
 RenderWindow *RenderWindow::instance_ = nullptr;
 
 namespace {
+
+// Godot owns a native popup in a separate process. A regular drop handler on
+// the Qt widget underneath cannot receive OLE drags over that popup. Expose a
+// transparent Qt target only during an Object Window drag, never while editing.
+class ObjectDropSurface final : public QWidget {
+public:
+    ObjectDropSurface(RenderWindow *host, const QString &type, const QString &asset)
+        : QWidget(host, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint),
+          host_(host), type_(type), asset_(asset) {
+        setObjectName(QStringLiteral("objectDropSurface"));
+        setAttribute(Qt::WA_ShowWithoutActivating);
+        setAcceptDrops(true);
+        // Fully transparent layered windows are skipped by Win32 hit testing.
+        setWindowOpacity(1.0 / 255.0);
+    }
+
+protected:
+    void dragEnterEvent(QDragEnterEvent *event) override {
+        const auto format = QStringLiteral("application/x-dread-origin-asset");
+        const auto obj = QJsonDocument::fromJson(event->mimeData()->data(format)).object();
+        if (obj.value(QStringLiteral("type")).toString() != type_ || obj.value(QStringLiteral("path")).toString() != asset_) {
+            event->ignore();
+            return;
+        }
+        forward(event, false);
+    }
+
+    void dragMoveEvent(QDragMoveEvent *event) override { forward(event, false); }
+
+    void dragLeaveEvent(QDragLeaveEvent *event) override {
+        emit host_->objectDrag({}, {}, false);
+        event->accept();
+    }
+
+    void dropEvent(QDropEvent *event) override { forward(event, true); }
+
+private:
+    void forward(QDropEvent *event, bool dropped) {
+        if (!event->possibleActions().testFlag(Qt::CopyAction) || !host_->viewport()->canPresent() ||
+                width() <= 0 || height() <= 0 || !rect().contains(event->position().toPoint())) {
+            event->ignore();
+            return;
+        }
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+        const auto point = event->position();
+        emit host_->objectDrag(asset_, QPointF(point.x() / width(), point.y() / height()), dropped);
+    }
+
+    RenderWindow *host_;
+    QString type_;
+    QString asset_;
+};
 
 void hideNativeWindow(quintptr handle) {
 #ifdef Q_OS_WIN
@@ -22,19 +80,6 @@ void hideNativeWindow(quintptr handle) {
 #endif
 }
 
-void returnWidget(QLayout *layout, QWidget *widget, QWidget *parent) {
-    if (!widget) {
-        return;
-    }
-    layout->removeWidget(widget);
-    widget->hide();
-    if (parent) {
-        widget->setParent(parent);
-    } else {
-        widget->deleteLater();
-    }
-}
-
 }
 
 RenderWindow::RenderWindow(QWidget *parent) : QWidget(parent, Qt::Window) {
@@ -43,16 +88,14 @@ RenderWindow::RenderWindow(QWidget *parent) : QWidget(parent, Qt::Window) {
     setObjectName(QStringLiteral("shared3DRenderWindow"));
     setWindowTitle(title_);
     setWindowModality(Qt::NonModal);
-    setWindowIcon(Appearance::recordIcon(QStringLiteral("Render")));
     resize(920, 600);
     setMinimumSize(420, 290);
 
     auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(8, 6, 8, 8);
-    layout->setSpacing(4);
-    toolbarLayout_ = new QVBoxLayout;
-    toolbarLayout_->setContentsMargins(0, 0, 0, 0);
-    layout->addLayout(toolbarLayout_);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    menuBar_ = new QMenuBar(this);
+    layout->setMenuBar(menuBar_);
 
     auto *content = new QWidget(this);
     pages_ = new QStackedLayout(content);
@@ -82,24 +125,34 @@ bool RenderWindow::activeFor(const QWidget *owner) const {
 }
 
 bool RenderWindow::renderingFor(const QWidget *owner) const {
-    return activeFor(owner) && isVisible() && !isMinimized();
+    return activeFor(owner) && viewport_->canPresent();
 }
 
-void RenderWindow::presentNative(QWidget *owner, const QString &title, QWidget *toolbar) {
+void RenderWindow::setStatusWidget(QWidget *widget) {
+    if (status_ == widget) {
+        return;
+    }
+    if (status_) {
+        layout()->removeWidget(status_);
+        status_->hide();
+    }
+    status_ = widget;
+    if (status_) {
+        status_->setContentsMargins(6, 2, 6, 2);
+        layout()->addWidget(status_);
+        status_->show();
+    }
+}
+
+void RenderWindow::presentNative(QWidget *owner, const QString &title) {
     if (!owner) {
         return;
     }
-    const bool changed = owner_ != owner || toolbar_ != toolbar;
+    const bool changed = owner_ != owner;
     if (changed) {
         detach();
         owner_ = owner;
         ownerDestroyed_ = connect(owner, &QObject::destroyed, this, [this] { clear(); });
-        if (toolbar) {
-            toolbarParent_ = toolbar->parentWidget() ? toolbar->parentWidget() : owner;
-            toolbar_ = toolbar;
-            toolbarLayout_->addWidget(toolbar);
-            toolbar->show();
-        }
         pages_->setCurrentWidget(viewport_);
     }
     setWindowTitle(title.isEmpty() ? title_ : tr("%1 — %2").arg(title_, title));
@@ -154,13 +207,45 @@ void RenderWindow::detach() {
     if (pages_) {
         pages_->setCurrentWidget(empty_);
     }
-    returnWidget(toolbarLayout_, toolbar_, toolbarParent_);
-    toolbar_.clear();
-    toolbarParent_.clear();
+}
+
+void RenderWindow::beginObjectDrag(const QString &type, const QString &asset) {
+    endObjectDrag();
+    if (!nativeHandle_ || !nativeEnabled_ || !renderingFor(owner_) ||
+            (type != QStringLiteral("Static") && type != QStringLiteral("Vegetation")) ||
+            !asset.startsWith(QStringLiteral("res://"))) {
+        return;
+    }
+#ifdef Q_OS_WIN
+    const auto native = reinterpret_cast<HWND>(nativeHandle_);
+    if (!IsWindowVisible(native)) {
+        return;
+    }
+    const auto above = GetWindow(native, GW_HWNDPREV);
+#endif
+    dropSurface_ = new ObjectDropSurface(this, type, asset);
+    dropSurface_->setGeometry(QRect(viewport_->mapToGlobal(QPoint()), viewport_->size()));
+    dropSurface_->show();
+#ifdef Q_OS_WIN
+    // Keep editors and the drag source above the target even when they overlap.
+    const auto bounds = viewport_->screenBounds();
+    const auto anchor = above && !(GetWindowLongPtrW(above, GWL_EXSTYLE) & WS_EX_TOPMOST) ? above : HWND_TOP;
+    SetWindowPos(reinterpret_cast<HWND>(dropSurface_->winId()), anchor, bounds.x(), bounds.y(),
+            bounds.width(), bounds.height(), SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+#endif
+}
+
+void RenderWindow::endObjectDrag() {
+    if (dropSurface_) {
+        dropSurface_->hide();
+        dropSurface_->deleteLater();
+        dropSurface_.clear();
+        emit objectDrag({}, {}, false);
+    }
 }
 
 void RenderWindow::detachNative() {
-    hideNativeWindow(nativeHandle_);
+    endObjectDrag();
     if (viewport_) {
         viewport_->detachNativeWindow();
     }
@@ -170,7 +255,7 @@ void RenderWindow::detachNative() {
 
 void RenderWindow::syncViewport() {
     if (nativeHandle_) {
-        viewport_->syncNativeWindow(nativeHandle_, nativeEnabled_ && renderingFor(owner_));
+        viewport_->syncNativeWindow(nativeHandle_, nativeEnabled_ && activeFor(owner_));
     }
 }
 

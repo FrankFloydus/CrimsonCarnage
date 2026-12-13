@@ -51,7 +51,13 @@ WarningsWindow::WarningsWindow(QWidget *parent) : QDialog(parent, Qt::Window) {
     table_->setColumnWidth(0, 76);
     table_->setColumnWidth(1, 142);
     table_->setColumnWidth(2, 255);
-    table_->horizontalHeader()->setStretchLastSection(true);
+    table_->setColumnWidth(3, 384);
+    auto *header = table_->horizontalHeader();
+    header->setSectionResizeMode(QHeaderView::Interactive);
+    header->setSectionsClickable(true);
+    header->setSortIndicator(0, Qt::AscendingOrder);
+    table_->setSortingEnabled(true);
+    connect(header, &QHeaderView::sortIndicatorChanged, this, &WarningsWindow::filterResults, Qt::QueuedConnection);
     table_->verticalHeader()->hide();
     table_->verticalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     layout->addWidget(table_, 1);
@@ -108,10 +114,12 @@ void WarningsWindow::fillResults(const QJsonObject &report) {
         return;
     }
     table_->setUpdatesEnabled(false);
+    table_->setSortingEnabled(false);
     for (const auto &result : report.value(QStringLiteral("issues")).toArray()) {
         appendIssue(result.toObject());
     }
     summary_->setText(report.value(QStringLiteral("summary")).toString());
+    table_->setSortingEnabled(true);
     table_->setUpdatesEnabled(true);
     copy_->setEnabled(true);
     filterResults();
@@ -121,9 +129,11 @@ void WarningsWindow::recordIssue(const QString &check, const QString &path, cons
     if (message.isEmpty()) {
         return;
     }
+    table_->setSortingEnabled(false);
     appendIssue({{QStringLiteral("severity"), QStringLiteral("error")},
                  {QStringLiteral("check"), check}, {QStringLiteral("path"), path},
                  {QStringLiteral("message"), message}});
+    table_->setSortingEnabled(true);
     copy_->setEnabled(!running_);
     filterResults();
 }

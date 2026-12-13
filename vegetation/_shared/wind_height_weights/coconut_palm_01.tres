@@ -1,0 +1,19 @@
+[gd_resource type="CurveXYZTexture" format=3 uid="uid://dx5dcw31a6mis"]
+
+[sub_resource type="Curve" id="Curve_bend"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.3, 0.44), 0.0, 0.0, 1, 1, Vector2(0.52, 0.8), 0.0, 0.0, 1, 1, Vector2(0.75, 1), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 5
+
+[sub_resource type="Curve" id="Curve_flutter"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.37, 0.46), 0.0, 0.0, 1, 1, Vector2(0.55, 0.78), 0.0, 0.0, 1, 1, Vector2(0.77, 1), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 5
+
+[sub_resource type="Curve" id="Curve_trunk"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.05, 0.045), 0.0, 0.0, 1, 1, Vector2(0.14, 0.23), 0.0, 0.0, 1, 1, Vector2(0.3, 0.51), 0.0, 0.0, 1, 1, Vector2(0.5, 0.74), 0.0, 0.0, 1, 1, Vector2(0.7, 0.93), 0.0, 0.0, 1, 1, Vector2(0.86, 1), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 8
+
+[resource]
+resource_name = "Coconut Palm 01 Height Weights"
+curve_x = SubResource("Curve_bend")
+curve_y = SubResource("Curve_flutter")
+curve_z = SubResource("Curve_trunk")

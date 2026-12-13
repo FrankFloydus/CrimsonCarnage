@@ -1,0 +1,126 @@
+[gd_scene format=3 uid="uid://crwq7ye8547mt"]
+
+[ext_resource type="Script" uid="uid://celjw2v80k35i" path="res://scenes/demos/vegetation_demo_camera.gd" id="1_camera"]
+[ext_resource type="PackedScene" uid="uid://2fbk60pr8twj" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="2_sky"]
+[ext_resource type="Resource" uid="uid://bmt7ebvnv2sd1" path="res://addons/dynamic_sky/presets/clear.tres" id="3_clear"]
+[ext_resource type="PackedScene" path="res://scenes/demos/vegetation_demo_browser_controls.tscn" id="controls"]
+[ext_resource type="PackedScene" path="res://models/vegetation/trees/coconut_palm/coconut_palm_01.tscn" id="plant_15"]
+
+[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
+resource_name = "Warm Gray Ground"
+albedo_color = Color(0.35, 0.33, 0.29, 1)
+roughness = 0.94
+
+[sub_resource type="PlaneMesh" id="GroundMesh"]
+material = SubResource("GroundMaterial")
+size = Vector2(1200, 1200)
+
+[sub_resource type="StandardMaterial3D" id="PlotMaterial"]
+resource_name = "Matte Limestone Gray"
+albedo_color = Color(0.46, 0.435, 0.39, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="PlotMesh"]
+material = SubResource("PlotMaterial")
+size = Vector3(1, 0.12, 1)
+
+[sub_resource type="StyleBoxFlat" id="ControlsBackground"]
+content_margin_left = 22.0
+content_margin_top = 9.0
+content_margin_right = 22.0
+content_margin_bottom = 9.0
+bg_color = Color(0.096, 0.097, 0.084, 0.85)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[node name="TreeDemo" type="Node3D" unique_id=1823903625]
+
+[node name="DynamicSky" parent="." unique_id=1329761204 instance=ExtResource("2_sky")]
+time_of_day = 13.65
+clock_settings = null
+start_weather = ExtResource("3_clear")
+cloud_mode = 2
+sun_energy = 1.03
+
+[node name="Sun" parent="DynamicSky" index="1" unique_id=1146701177]
+transform = Transform3D(0.7351933, 0.53311807, -0.41865975, 0, 0.6176221, 0.78647506, 0.6778576, -0.5782112, 0.45407158, 0, 0, 0)
+light_energy = 1.03
+
+[node name="Moon" parent="DynamicSky" index="2" unique_id=1070462989]
+transform = Transform3D(-0.7794448, 0.45432937, 0.43133587, 0, 0.688517, -0.7252202, -0.6264709, -0.5652691, -0.53666097, 0, 0, 0)
+
+[node name="Ground" type="MeshInstance3D" parent="." unique_id=441432213]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.125, 0)
+mesh = SubResource("GroundMesh")
+
+[node name="Trees" type="Node3D" parent="." unique_id=1221737201]
+
+[node name="Plot15_CoconutPalm" type="Node3D" parent="Trees" unique_id=844322312]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.2611642, 0, -0.60279286)
+
+[node name="Plot" type="MeshInstance3D" parent="Trees/Plot15_CoconutPalm" unique_id=1674798929]
+transform = Transform3D(5.5946174, 0, 0, 0, 1, 0, 0, 0, 7.7593064, 0, -0.06, 0)
+mesh = SubResource("PlotMesh")
+
+[node name="Model" parent="Trees/Plot15_CoconutPalm" unique_id=1017389342 instance=ExtResource("plant_15")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5802469, 0, -0.33135152)
+
+[node name="Focus" type="Marker3D" parent="Trees/Plot15_CoconutPalm" unique_id=1725723156]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9450018, 0)
+metadata/inspection_distance = 16.772392
+
+[node name="Label" type="Label3D" parent="Trees/Plot15_CoconutPalm" unique_id=1985236566]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.43, 3.6196532)
+visibility_range_end = 17.85
+pixel_size = 0.0014
+billboard = 1
+fixed_size = true
+no_depth_test = true
+modulate = Color(1, 0.98, 0.92, 1)
+outline_modulate = Color(0.055, 0.052, 0.047, 1)
+text = "Coconut Palm"
+font_size = 40
+outline_size = 7
+autowrap_mode = 3
+width = 350.0
+
+[node name="InspectionCamera" type="Camera3D" parent="." unique_id=643395068 node_paths=PackedStringArray("focus_targets")]
+transform = Transform3D(1, 0, 0, 0, 0.48912107, -0.8722159, 0, 0.8722159, 0.48912107, 0, 13.5, 6.17)
+current = true
+fov = 45.0
+near = 0.07
+far = 1400.0
+script = ExtResource("1_camera")
+overview_target = Vector3(0, 2.5, 0)
+focus_targets = Array[NodePath]([NodePath("../Trees/Plot15_CoconutPalm/Focus")])
+inspection_distance = 14.8
+
+[node name="InspectionControls" type="CanvasLayer" parent="." unique_id=1068641262]
+layer = 5
+
+[node name="Help" type="PanelContainer" parent="InspectionControls" unique_id=2028287365]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -281.0
+offset_top = -57.0
+offset_right = 281.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("ControlsBackground")
+
+[node name="Controls" type="Label" parent="InspectionControls/Help" unique_id=753131485]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.935, 0.915, 0.84, 1)
+theme_override_font_sizes/font_size = 15
+text = "Drag to orbit · Middle drag to pan · Wheel to zoom · Home overview"
+horizontal_alignment = 1
+
+[node name="FamilyBar" parent="InspectionControls" unique_id=976669498 instance=ExtResource("controls")]
+anchors_preset = 5

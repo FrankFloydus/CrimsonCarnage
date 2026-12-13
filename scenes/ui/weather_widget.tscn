@@ -1,0 +1,231 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/weather_widget.gd" id="1_weather"]
+[ext_resource type="PackedScene" path="res://scenes/ui/audio_test_panel.tscn" id="2_audio_test"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 12.0
+content_margin_top = 7.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(0.055, 0.065, 0.075, 0.87)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.55, 0.47, 0.33, 0.74)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_left = 4
+corner_radius_bottom_right = 4
+
+[node name="WeatherWidget" type="PanelContainer"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -204.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 128.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+script = ExtResource("1_weather")
+
+[node name="Readout" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Measurements" type="HBoxContainer" parent="Readout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Clock" type="Label" parent="Readout/Measurements"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.91, 1)
+theme_override_font_sizes/font_size = 16
+text = "08:30"
+
+[node name="Temperature" type="Label" parent="Readout/Measurements"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.91, 1)
+theme_override_font_sizes/font_size = 16
+text = "24 °C"
+
+[node name="Condition" type="Label" parent="Readout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.91, 0.81, 0.64, 1)
+theme_override_font_sizes/font_size = 14
+text = "Clear"
+
+[node name="Date" type="Label" parent="Readout"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.82, 0.79, 0.73, 1)
+theme_override_font_sizes/font_size = 13
+text = "Jan 1, Year 0"
+
+[node name="WeatherTest" type="Button" parent="Readout"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Open the in-game weather and calendar test panel (F9)."
+theme_override_font_sizes/font_size = 13
+text = "Weather Test [F9]"
+flat = true
+alignment = 0
+
+[node name="TestLayer" type="CanvasLayer" parent="."]
+layer = 3
+
+[node name="TestOverlay" type="Control" parent="TestLayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="TestLayer/TestOverlay"]
+layout_mode = 1
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 399.0
+offset_bottom = 285.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="Body" type="VBoxContainer" parent="TestLayer/TestOverlay/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Title" type="Label" parent="TestLayer/TestOverlay/Panel/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.96, 0.91, 1)
+theme_override_font_sizes/font_size = 18
+text = "Weather Test"
+
+[node name="Fields" type="GridContainer" parent="TestLayer/TestOverlay/Panel/Body"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="YearLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Year"
+
+[node name="Year" type="SpinBox" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Simulation year. The calendar starts in Year 0."
+max_value = 9999.0
+custom_arrow_step = 1.0
+
+[node name="MonthLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Month"
+
+[node name="Month" type="OptionButton" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Calendar month used for seasonal weather and temperatures."
+
+[node name="DayLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Day"
+
+[node name="Day" type="SpinBox" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Day of the selected month, adjusted for leap years."
+min_value = 1.0
+max_value = 31.0
+value = 1.0
+
+[node name="TimeLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Time"
+
+[node name="Time" type="HBoxContainer" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Hour" type="SpinBox" parent="TestLayer/TestOverlay/Panel/Body/Fields/Time"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "In-game hour from 0 to 23."
+max_value = 23.0
+suffix = "h"
+
+[node name="Minute" type="SpinBox" parent="TestLayer/TestOverlay/Panel/Body/Fields/Time"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Minute of the hour from 0 to 59."
+max_value = 59.0
+suffix = "min"
+
+[node name="ClimateLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Climate"
+
+[node name="Climate" type="OptionButton" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Use the level climate or preview the seasonal conditions of a project climate preset."
+
+[node name="WeatherLabel" type="Label" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+text = "Weather"
+
+[node name="Weather" type="OptionButton" parent="TestLayer/TestOverlay/Panel/Body/Fields"]
+layout_mode = 2
+size_flags_horizontal = 3
+tooltip_text = "Preview a specific weather preset, or let the selected climate choose one for the date."
+
+[node name="Status" type="Label" parent="TestLayer/TestOverlay/Panel/Body"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.81, 0.64, 1)
+theme_override_font_sizes/font_size = 13
+text = "Apply holds the chosen time and leaves weather effects running."
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="TestLayer/TestOverlay/Panel/Body"]
+layout_mode = 2
+alignment = 2
+
+[node name="Apply" type="Button" parent="TestLayer/TestOverlay/Panel/Body/Actions"]
+layout_mode = 2
+tooltip_text = "Apply temporary date, time and weather changes to the current level."
+text = "Apply"
+
+[node name="Reset" type="Button" parent="TestLayer/TestOverlay/Panel/Body/Actions"]
+layout_mode = 2
+tooltip_text = "Restore the pre-test clock, climate and weather, then resume normal simulation."
+disabled = true
+text = "Reset"
+
+[node name="Close" type="Button" parent="TestLayer/TestOverlay/Panel/Body/Actions"]
+layout_mode = 2
+tooltip_text = "Return to exploration with the current test conditions. F9 or Escape also closes the panel."
+text = "Close"
+
+[node name="AudioTest" parent="TestLayer/TestOverlay/Panel/Body" instance=ExtResource("2_audio_test")]
+layout_mode = 2
+
+[node name="Refresh" type="Timer" parent="."]
+wait_time = 0.25
+autostart = true
+
+[connection signal="timeout" from="Refresh" to="." method="_refresh"]
+[connection signal="pressed" from="Readout/WeatherTest" to="." method="_toggle_test_panel"]
+[connection signal="value_changed" from="TestLayer/TestOverlay/Panel/Body/Fields/Year" to="." method="_limit_day"]
+[connection signal="item_selected" from="TestLayer/TestOverlay/Panel/Body/Fields/Month" to="." method="_limit_day"]
+[connection signal="pressed" from="TestLayer/TestOverlay/Panel/Body/Actions/Apply" to="." method="_apply_test"]
+[connection signal="pressed" from="TestLayer/TestOverlay/Panel/Body/Actions/Reset" to="." method="_reset_test"]
+[connection signal="pressed" from="TestLayer/TestOverlay/Panel/Body/Actions/Close" to="." method="_close_test_panel"]

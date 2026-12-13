@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/precipitation/snow/snowfall.gd" id="1_controller"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/precipitation/snow/snow_particle_process.gdshader" id="2_process"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/precipitation/snow/snow_particle_draw.gdshader" id="3_draw"]
 [ext_resource type="Texture2D" path="res://addons/dynamic_sky/precipitation/snow/textures/snow_sheet.png" id="4_sheet"]
@@ -18,8 +17,7 @@ shader_parameter/snow_sheet = ExtResource("4_sheet")
 [sub_resource type="QuadMesh" id="QuadMesh_snow"]
 size = Vector2(1, 1)
 
-[node name="Snowfall" type="Node3D"]
-script = ExtResource("1_controller")
+[node name="Snowfall" type="SkySnowfallNative"]
 
 [node name="SnowParticles" type="GPUParticles3D" parent="."]
 layers = 524288

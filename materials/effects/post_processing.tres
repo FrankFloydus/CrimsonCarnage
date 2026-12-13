@@ -5,7 +5,7 @@
 [resource]
 resource_name = "Post Processing"
 shader = ExtResource("1_s42hc")
-shader_parameter/pixel_size = 350.0000165775
+shader_parameter/pixel_size = 500.0000237025
 shader_parameter/color_depth = 6
 shader_parameter/preserve_fine_highlights = true
 shader_parameter/use_custom_palette = false
@@ -18,6 +18,6 @@ shader_parameter/hue_shift_range = 0.0
 shader_parameter/contrast_threshold = 0.0
 shader_parameter/dither_strength = 0.050000002375
 shader_parameter/jitter_intensity = 0.0
-shader_parameter/vignette_intensity = 0.34400001634
-shader_parameter/vignette_opacity = 0.917
-shader_parameter/aberration_strength = 0.10000000475
+shader_parameter/vignette_intensity = 0.238000011305
+shader_parameter/vignette_opacity = 1.0
+shader_parameter/aberration_strength = 0.0

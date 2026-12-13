@@ -1,19 +1,13 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/demo/snow_tracks_demo.gd" id="1_demo"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="2_sky"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/dynamic_sky_weather.gd" id="3_weather"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_receiver.tscn" id="4_receiver"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/surfaces/snow_tracks/snow_track_stamp.tscn" id="5_stamp"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/weather/modules/weather_fog.gd" id="ws_fog"]
-
-[sub_resource type="Resource" id="Resource_cold_clear_fog"]
-script = ExtResource("ws_fog")
+[sub_resource type="DynamicSkyWeatherFog" id="Resource_cold_clear_fog"]
 fog_density = 0.000264249
 
-[sub_resource type="Resource" id="Resource_cold_clear"]
+[sub_resource type="DynamicSkyWeather" id="Resource_cold_clear"]
 resource_name = "Cold Clear"
-script = ExtResource("3_weather")
 fog = SubResource("Resource_cold_clear_fog")
 temperature_offset = -34.0
 
@@ -37,8 +31,7 @@ roughness = 0.95
 material = SubResource("StandardMaterial3D_ground")
 size = Vector2(80, 80)
 
-[node name="SnowTracksDemo" type="Node3D"]
-script = ExtResource("1_demo")
+[node name="SnowTracksDemo" type="DynamicSkySnowTracksDemo"]
 
 [node name="DynamicSky" parent="." instance=ExtResource("2_sky")]
 time_of_day = 8.4

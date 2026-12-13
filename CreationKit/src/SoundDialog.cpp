@@ -1,4 +1,5 @@
 #include "SoundDialog.h"
+#include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
 #include "AudioPreview.h"
@@ -59,9 +60,8 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
     resize(710, 490);
 
     auto *layout = new QVBoxLayout(this);
-    auto *description = new QLabel(tr("Group alternative audio clips for weighted random or ordered playback. Sound Descriptors add spatial and mixer settings when the set is used in the world."), this);
-    description->setWordWrap(true);
-    layout->addWidget(description);
+    layout->setContentsMargins(9, 9, 9, 9);
+    layout->setSpacing(5);
     auto *form = new QFormLayout;
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     layout->addLayout(form);
@@ -84,12 +84,15 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
         });
     }
 
-    auto *playback = new QGroupBox(tr("Playback"), this);
+    auto *section = new EnvironmentSection(tr("Playback"), this);
+    auto *playback = section->content;
     auto *playbackFields = new QGridLayout(playback);
+    playbackFields->setContentsMargins(6, 0, 6, 4);
+    playbackFields->setVerticalSpacing(3);
     playbackFields->setColumnStretch(0, 2);
     playbackFields->setColumnStretch(1, 1);
     playbackFields->setColumnStretch(2, 1);
-    layout->addWidget(playback);
+    layout->addWidget(section);
 
     mode_ = new QComboBox(playback);
     mode_->setObjectName(QStringLiteral("soundPlaybackMode"));
@@ -117,15 +120,18 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
     playbackFields->addWidget(volume_, 0, 2, 2, 1);
 
     auto *clipsLabel = new QLabel(tr("&Audio clips"), this);
-    table_ = new QTableWidget(0, 2, this);
+    table_ = new EnvironmentTable(this, 134, [](const QTableWidget &table, int row, int column) -> QVariant {
+        if (column == 1) {
+            return static_cast<AudioKnob *>(table.cellWidget(row, 1))->value();
+        }
+        return table.item(row, 0)->text();
+    });
     table_->setObjectName(QStringLiteral("soundClips"));
     table_->setToolTip(tr("Edit the clips this Sound Set can play. Drop a Sound Clip from the Object Window or an imported project WAV, OGG, or MP3 file."));
     table_->setHorizontalHeaderLabels({tr("Clip"), tr("Weight")});
     table_->horizontalHeaderItem(0)->setToolTip(tr("Imported project audio. Double-click a clip to choose a replacement."));
     table_->horizontalHeaderItem(1)->setToolTip(tr("Relative chance in Random modes. Zero excludes that clip. Sequential mode ignores weights."));
-    table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Fixed);
-    table_->setColumnWidth(1, 124);
+    table_->horizontalHeader()->setToolTip(tr("Click a heading to sort the view. A third click restores playback order. Drag a divider to resize."));
     table_->verticalHeader()->setDefaultSectionSize(34);
     table_->setAlternatingRowColors(true);
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -133,7 +139,20 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
     table_->setAcceptDrops(false);
     table_->viewport()->setAcceptDrops(false);
     clipsLabel->setBuddy(table_);
-    layout->addWidget(clipsLabel);
+    clipsLabel->setToolTip(tr("Sound Descriptors add spatial and mixer settings when the set is used in the world."));
+    auto *clipHeader = new QHBoxLayout;
+    clipHeader->addWidget(clipsLabel);
+    clipHeader->addStretch();
+    auto *restore = new QToolButton(this);
+    restore->setText(tr("Playback order"));
+    restore->setToolTip(tr("Return to the saved clip sequence without changing any weights."));
+    restore->hide();
+    connect(restore, &QToolButton::clicked, this, [this] { static_cast<EnvironmentTable *>(table_)->restoreOrder(); });
+    connect(table_->horizontalHeader(), &QHeaderView::sortIndicatorChanged, restore, [restore](int column) {
+        restore->setVisible(column >= 0);
+    });
+    clipHeader->addWidget(restore);
+    layout->addLayout(clipHeader);
     layout->addWidget(table_, 1);
 
     auto *rowButtons = new QHBoxLayout;
@@ -261,6 +280,7 @@ QJsonObject SoundDialog::rowData(int row) const {
 }
 
 void SoundDialog::moveRow(int direction) {
+    static_cast<EnvironmentTable *>(table_)->restoreOrder();
     const int source = table_->currentRow();
     const int target = source + direction;
     if (source < 0 || target < 0 || target >= table_->rowCount()) {
@@ -276,7 +296,12 @@ void SoundDialog::moveRow(int direction) {
 void SoundDialog::updateRows() {
     const int current = table_->currentRow();
     const bool sequential = mode_->currentIndex() == 2;
+    auto *view = static_cast<EnvironmentTable *>(table_);
+    if (sequential && table_->horizontalHeader()->sortIndicatorSection() == 1) {
+        view->restoreOrder();
+    }
     table_->setColumnHidden(1, sequential);
+    view->fitColumns();
     const auto *clip = table_->item(current, 0);
     replace_->setEnabled(clip != nullptr);
     remove_->setEnabled(clip != nullptr);

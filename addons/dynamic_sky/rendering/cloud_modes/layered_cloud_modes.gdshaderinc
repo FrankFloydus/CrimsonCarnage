@@ -92,11 +92,12 @@ float dynamic_2d_dome_visibility(float elevation) {
 	return visibility;
 }
 
-vec2 dynamic_2d_projected_density(vec2 uv, bool upper_sheet, float mip_bias) {
-	vec2 primary = texture(dynamic_2d_cloud_map, uv, mip_bias).rg;
-	vec2 secondary = texture(dynamic_2d_cloud_map, uv * 0.35, mip_bias).rg;
+vec3 dynamic_2d_projected_density(vec2 uv, bool upper_sheet, float mip_bias) {
+	vec4 primary = texture(dynamic_2d_cloud_map, uv, mip_bias);
+	vec4 secondary = texture(dynamic_2d_cloud_map, uv * 0.35, mip_bias);
 	float mass = upper_sheet ? secondary.r * primary.g : primary.r * secondary.g;
-	return vec2(mass * dynamic_2d_density_gain, upper_sheet ? secondary.g : primary.g);
+	float broad_bank = 1.0 - mix(primary.a, secondary.a, 0.65);
+	return vec3(mass * dynamic_2d_density_gain, upper_sheet ? secondary.g : primary.g, broad_bank);
 }
 
 float dynamic_2d_projected_threshold(float coverage, float elevation, float dome_visibility) {
@@ -278,10 +279,21 @@ vec4 shade_dynamic_2d_cloud_sheet(
 		density = dynamic_2d_cloud_thickness(mass, coverage, upper_sheet);
 	}
 	if (projected > 0.0) {
+		// Blend the two projections uniformly across each broken deck. A local
+		// blend around the sun compresses features into artificial arcs as it moves.
+		float broad_banks = cloud_banks * (1.0 - smoothstep(0.53, 0.72, coverage))
+			* (1.0 - smoothstep(0.03, 0.13, dust_density));
 		vec2 projected_uv = dynamic_2d_horizon_uv(
 			direction, dynamic_2d_base_km, cloud_observer_position_km.xz + displacement, 4.0
 		);
-		vec2 formation = dynamic_2d_projected_density(projected_uv, upper_sheet, 2.0 * bank_filter);
+		float map_scale = dynamic_2d_scale / 1.25;
+		vec2 angular_bank = dynamic_2d_sky_dome_offset(direction, 0.67 * map_scale);
+		vec2 movement = cloud_observer_position_km.xz + displacement;
+		vec2 bank_drift = vec2(-movement.y, movement.x) * (1.47 * map_scale / 24.43162);
+		vec2 rounded_bank_uv = vec2(-angular_bank.y, angular_bank.x) + bank_drift + dynamic_2d_pattern_phase;
+		projected_uv = mix(projected_uv, rounded_bank_uv, 0.66 * broad_banks);
+		vec3 formation = dynamic_2d_projected_density(projected_uv, upper_sheet, 2.0 * bank_filter);
+		formation.x += broad_banks * formation.z * 0.14;
 		dome_visibility = dynamic_2d_dome_visibility(direction.y);
 		float threshold = dynamic_2d_projected_threshold(coverage, direction.y, dome_visibility);
 		float edge_softness = upper_sheet ? dynamic_2d_upper_edge_softness : dynamic_2d_lower_edge_softness;
@@ -352,6 +364,12 @@ vec4 shade_dynamic_2d_cloud_sheet(
 		}
 		radiance *= mix(1.0, bank_fill, cloud_banks * smoothstep(0.025, 0.22, sun_dir.y));
 	}
+	// Diffuse sky fill is most visible opposite a low sun. Sky Atmosphere
+	// already provides the local air color along this ray.
+	float bank_fill_weight = bank_filter * smoothstep(0.045, 0.30, sun_dir.y);
+	float low_sun_away = sky_color_mode == 0 ? smoothstep(0.18, 0.74, -sky_horizontal_alignment(direction, sun_dir))
+		* (1.0 - smoothstep(0.22, 0.48, sun_dir.y)) : 0.0;
+	radiance += sky_color * ((0.25 + 0.48 * low_sun_away) * bank_fill_weight);
 	if (projected > 0.0 && sky_color_mode == 0) {
 		float low_daylight = smoothstep(0.02, 0.15, sun_dir.y) * (1.0 - smoothstep(0.285, 0.475, sun_dir.y));
 		float middle_bank = smoothstep(0.07, 0.27, direction.y) * (1.0 - smoothstep(0.42, 0.52, direction.y));
@@ -439,6 +457,8 @@ vec4 dynamic_2d_ambient_deck(
 		// The first veil admits more colored atmosphere than the fully closed deck.
 		float open_deck = 1.0 - clamp((coverage - 0.5) / 0.2, 0.0, 1.0);
 		radiance *= mix(vec3(1.0), vec3(1.80, 2.12, 2.17), open_deck);
+		float scattered_daylight = smoothstep(0.06, 0.20, sun_dir.y) * (1.0 - smoothstep(0.27, 0.48, sun_dir.y));
+		radiance *= 1.0 + 0.56 * open_deck * antisolar * scattered_daylight;
 		float twilight = smoothstep(-0.13, 0.0, sun_dir.y) * (1.0 - smoothstep(0.0, 0.13, sun_dir.y));
 		radiance += vec3(0.0027, 0.0027, 0.0038) * twilight * open_deck;
 

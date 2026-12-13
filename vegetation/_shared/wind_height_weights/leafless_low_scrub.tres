@@ -1,0 +1,19 @@
+[gd_resource type="CurveXYZTexture" format=3 uid="uid://cwe8smubrnrof"]
+
+[sub_resource type="Curve" id="Curve_bend"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.04, 0.015), 0.0, 0.0, 1, 1, Vector2(0.08, 0.095), 0.0, 0.0, 1, 1, Vector2(0.13, 0.216), 0.0, 0.0, 1, 1, Vector2(0.25, 0.4), 0.0, 0.0, 1, 1, Vector2(0.45, 0.64), 0.0, 0.0, 1, 1, Vector2(0.7, 0.86), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 8
+
+[sub_resource type="Curve" id="Curve_flutter"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(0.25, 0.3), 0.0, 0.0, 1, 1, Vector2(0.5, 0.78), 0.0, 0.0, 1, 1, Vector2(0.75, 1), 0.0, 0.0, 1, 1, Vector2(1, 1), 0.0, 0.0, 1, 1]
+point_count = 5
+
+[sub_resource type="Curve" id="Curve_trunk"]
+_data = [Vector2(0, 0), 0.0, 0.0, 1, 1, Vector2(1, 0), 0.0, 0.0, 1, 1]
+point_count = 2
+
+[resource]
+resource_name = "Leafless Low Scrub Height Weights"
+curve_x = SubResource("Curve_bend")
+curve_y = SubResource("Curve_flutter")
+curve_z = SubResource("Curve_trunk")

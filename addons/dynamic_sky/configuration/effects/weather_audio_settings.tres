@@ -1,7 +1,11 @@
-[gd_resource type="Resource" script_class="DynamicSkyWeatherAudioSettings" format=3]
+[gd_resource type="DynamicSkyWeatherAudioSettings" format=3 uid="uid://c8r6nvy6fpklu"]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/configuration/effects/weather_audio_settings.gd" id="1_settings"]
+[ext_resource type="Resource" uid="uid://faxjavuh5hdt" path="res://addons/dynamic_sky/configuration/effects/unreal_weather_audio_clips.tres" id="2_clips"]
 
 [resource]
 resource_local_to_scene = true
-script = ExtResource("1_settings")
+resource_name = "Weather Audio"
+whistle_gain_db = -18.0
+clips = ExtResource("2_clips")
+indoor_gain_db = -8.0
+indoor_cutoff_hz = 600.0

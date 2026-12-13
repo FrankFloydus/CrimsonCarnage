@@ -15,7 +15,7 @@ static func find(path: String) -> Array[String]:
 	_scan_project("res://", path, uid_text, owners)
 	# The custom editor also has authored default paths compiled into its modules.
 	var project_root := ProjectSettings.globalize_path("res://").trim_suffix("/")
-	var native_path := project_root.get_base_dir().path_join("godot/modules/crimson_world")
+	var native_path := project_root.get_base_dir().path_join("DreadEngine/modules/crimson_world")
 	_scan_native(native_path, "", path, owners)
 	owners.sort()
 	var unique: Array[String] = []
@@ -23,6 +23,13 @@ static func find(path: String) -> Array[String]:
 		if unique.is_empty() or unique.back() != owner:
 			unique.append(owner)
 	return unique
+
+
+static func is_terrain_bake(path: String) -> bool:
+	var file := path.get_file()
+	if file not in ["ground_material.res", "heightfield_lod.res"] and not file.match("cell_*_*.scn"):
+		return false
+	return FileAccess.file_exists(path.get_base_dir().path_join("heightfield.res"))
 
 
 static func published_models(path: String, owners: Array[String]) -> Array[Dictionary]:
@@ -68,6 +75,10 @@ static func _scan_project(folder: String, path: String, uid: String, owners: Arr
 			continue
 		var owner := folder.path_join(name)
 		if owner == path or owner == path + ".import":
+			continue
+		# The first-saved defaults point back to the record they describe.
+		# That identity is not a consumer and must not block Undo creation.
+		if folder.trim_suffix("/") == "res://data/creation_kit/defaults" and name == path.sha256_text() + ".json":
 			continue
 		var extension := name.get_extension().to_lower()
 		if extension in RESOURCE_TYPES and _uses_dependency(owner, path, uid):

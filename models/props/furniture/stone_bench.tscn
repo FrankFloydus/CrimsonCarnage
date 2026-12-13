@@ -1,0 +1,24 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="stone"]
+albedo_color = Color(0.36, 0.315, 0.262, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="bench_mesh"]
+material = SubResource("stone")
+size = Vector3(0.44, 0.58, 1.5)
+
+[sub_resource type="BoxShape3D" id="bench_shape"]
+size = Vector3(0.44, 0.58, 1.5)
+
+[node name="StoneBench" type="Node3D"]
+
+[node name="Bench" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.29, 0)
+mesh = SubResource("bench_mesh")
+
+[node name="Collision" type="StaticBody3D" parent="."]
+
+[node name="BenchShape" type="CollisionShape3D" parent="Collision"]
+position = Vector3(0, 0.29, 0)
+shape = SubResource("bench_shape")

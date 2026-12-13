@@ -6,6 +6,8 @@ Behavioral reference for the Dread Creation Kit. The file findings below come fr
 
 The local Skyrim Special Edition Creation Kit 1.7.99.0 has separate Cell View and Static dialog resources. Cell View (dialog 175) has a World Space selector and signed X/Y inputs with **Go**. Double-clicking an exterior cell also opens it in the Render Window. Dread uses X/Z for its horizontal streaming grid. [Skyrim Creation Kit world setup tutorial](https://kaylee.me/Creation%20Kit%20Tutorial.pdf#page=1)
 
+The local Creation Kit registers **Show land borders** (`HKFunc_ShowLandBorders`) on **B** with no modifiers. Its Landscape border colors default to yellow and black. The Skyrim View menu exposes **Render Window Hotkeys**. Dread also offers a direct **View → Cell Borders** check mark. Dash spacing is specific to Dread. [Skyrim Creation Kit keyboard mappings](https://github.com/Fayranchia/JD-s-CK-Cheat-Sheet/blob/main/ck_keyboard_mappings.md)
+
 The base Static form (dialog 140) groups the model with model display flags, a directional material, and NavMesh import choices for collision geometry and bounding boxes. The Dread Static form groups the model and its actual Godot collision shapes. Its 3D preview belongs to the object form. [Skyrim Static dialogue and model import workflow](https://skyrimromance.com/wp-content/uploads/2019/12/How_to_Attach_Textures_in_the_Skyrim_Creation_Kit_and_Import_New_Models.pdf#page=9)
 
 ## Weather, climate and regions
@@ -41,6 +43,6 @@ In `Skyrim.esm`, 125,874 placed references point to `TREE` and 11,546 point to `
 
 ## Mapping to Dread Origin
 
-Crimson's `FoliageType` stores the asset and rules for explicit brush placement, including density in instances per 100 m², slope/elevation checks, required or excluded paint layers, transform ranges and collision. The terrain saves these placements in `foliage.res`. Its `apply_ground_cover_patch()` brush can write paint and placements together. [Foliage data](../../../godot/modules/crimson_world/crimson_foliage_type.h) · [Placement storage and density](../../../godot/modules/crimson_world/crimson_terrain_foliage.cpp) · [Ground cover brush](../../../godot/modules/crimson_world/crimson_terrain_ground_cover.cpp)
+Crimson's `FoliageType` stores the asset and rules for explicit brush placement, including density in instances per 100 m², slope/elevation checks, required or excluded paint layers, transform ranges and collision. The terrain saves these placements in `foliage.res`. Its `apply_ground_cover_patch()` brush can write paint and placements together. [Foliage data](../../../DreadEngine/modules/crimson_world/crimson_foliage_type.h) · [Placement storage and density](../../../DreadEngine/modules/crimson_world/crimson_terrain_foliage.cpp) · [Ground cover brush](../../../DreadEngine/modules/crimson_world/crimson_terrain_ground_cover.cpp)
 
 In a proposed Skyrim-style workflow, a terrain paint target with a stable layer ID references several grass definitions that use a placement percent, spacing in meters and a slope range. The terrain generates decorative grass per streamed area from those records and the painted texture weights. Explicitly placed foliage continues to use its existing records and transforms. Independent harvest state belongs on an addressable gameplay instance when that system is ready.

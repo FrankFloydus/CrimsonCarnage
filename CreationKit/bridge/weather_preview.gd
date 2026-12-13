@@ -1,6 +1,7 @@
 extends SceneTree
 
 const CONTENT_BRIDGE := preload("content_bridge.gd")
+const EnvironmentStore := preload("environment_store.gd")
 const VALLEY := preload("weather_valley_stage.gd")
 const CELL_STAGE := preload("weather_cell_stage.gd")
 const PREVIEW_CAMERA := preload("preview_camera_navigation.gd")
@@ -10,6 +11,8 @@ const DEFAULT_MINUTES := 660
 # Compensate for the weaker night irradiance of the valley's Dynamic 2D atmosphere.
 const VALLEY_NIGHT_LIGHTING_SCALE := 16.0
 
+var _configuration_base: DynamicSkyConfiguration
+var _configuration_key := ""
 var _directory: String
 var _last_request := -1
 var _sky: DynamicSky
@@ -76,6 +79,9 @@ func _run() -> void:
 
 
 func _prepare_sky(minutes: int) -> void:
+	if _sky.configuration != null:
+		_sky._apply_configuration()
+		_sky.configuration = null
 	_sky.climate = null
 	_sky.use_system_time = false
 	_sky.day_length_seconds = 0.0
@@ -173,7 +179,7 @@ func _change_scene(request: Dictionary) -> Dictionary:
 
 
 func _apply_exposure_mode() -> void:
-	if not _is_valley:
+	if not _is_valley or _configuration_base != null:
 		return
 	# Desert Dunes inherits the rig's authored histogram exposure. Let the valley use
 	# the same profile and preserve its 2D clouds with native night-only lighting.
@@ -230,6 +236,8 @@ func _read_request() -> void:
 	_last_request = id
 	var result: Dictionary
 	match request.get("action", ""):
+		"configuration":
+			result = _apply_configuration(request)
 		"preview":
 			result = _apply(request.get("data"), str(request.get("path", "")), request)
 		"environment":
@@ -256,6 +264,39 @@ func _read_request() -> void:
 			result = _failure("Unknown weather preview action.")
 	result.id = id
 	_write("response.json", result)
+
+
+func _apply_configuration(request: Dictionary) -> Dictionary:
+	var data: Variant = request.get("data")
+	if not data is Dictionary or not _read_preview_weather(request):
+		return _failure("Choose an Environment and a valid weather source.")
+	var path := str(data.get("source", ""))
+	var key := path + ":" + str(data.get("revision", ""))
+	if _configuration_base == null or _configuration_key != key:
+		_configuration_base = EnvironmentStore.source(path)
+		_configuration_key = key
+	var draft := EnvironmentStore.Fields.draft(_configuration_base, data.get("changes", {}))
+	if not draft.ok:
+		return draft
+	var configuration: DynamicSkyConfiguration = draft.profile
+	# Keep the preview clock under the time control and never publish the draft.
+	configuration.use_system_time = false
+	configuration.day_length_seconds = 0.0
+	configuration.wind_shake_enabled = false
+	configuration.radial_storm_spawning = null
+	configuration.climate = null
+	if configuration.clock_settings:
+		configuration.clock_settings = configuration.clock_settings.duplicate()
+		configuration.clock_settings.time_speed = 0.0
+	configuration.time_of_day = clampi(int(request.get("time_minutes", DEFAULT_MINUTES)), 0, 1439) / 60.0
+	_sky.configuration = configuration
+	_authored_profile = _sky.call("_starting_profile")
+	_visible_profile = null
+	_apply_requested_weather()
+	_twilight_ranges = _get_twilight_ranges()
+	var result := _status()
+	result["sun_energy_setting"] = _sky.sun_energy
+	return result
 
 
 func _apply(data: Variant, path: String, request: Dictionary) -> Dictionary:

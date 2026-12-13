@@ -1,10 +1,11 @@
-[gd_resource type="WeatherMaterial3D" format=3]
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://bde5vyanuo5al"]
 
-[ext_resource type="Texture2D" uid="uid://ofr1lsxj8ogp" path="res://textures/retro/str_metalgen1.bmp" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/retro/str_metalgen1.bmp" id="1_mmpuq"]
 
 [resource]
 resource_name = "Playground Weather Metal"
-albedo_texture = ExtResource("1_albedo")
+albedo_texture = ExtResource("1_mmpuq")
 metallic_specular = 0.0
+roughness = 0.12
 uv1_scale = Vector3(0.63, 0.63, 0.63)
 uv1_triplanar = true

@@ -1,9 +1,7 @@
-[gd_resource type="Resource" script_class="DynamicSkyRainbowSettings" format=3 uid="uid://digk7tsvqks31"]
+[gd_resource type="DynamicSkyRainbowSettings" format=3 uid="uid://digk7tsvqks31"]
 
-[ext_resource type="Script" uid="uid://b0thy0f3wu642" path="res://addons/dynamic_sky/rendering/atmospheric_optics/rainbow_settings.gd" id="1_settings"]
 
 [resource]
 resource_local_to_scene = true
 resource_name = "Rainbow"
-script = ExtResource("1_settings")
 enabled = true

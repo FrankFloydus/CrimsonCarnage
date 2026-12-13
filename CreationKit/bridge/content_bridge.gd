@@ -1,9 +1,12 @@
 extends SceneTree
 
 const MaterialStore = preload("material_store.gd")
+const AutoMaterialStore := preload("auto_material_store.gd")
 const MaterialBinaryHeader = preload("material_binary_header.gd")
+const EnvironmentStore := preload("environment_store.gd")
 const ArtCatalog = preload("art_catalog.gd")
 const RecordUsage = preload("record_usage.gd")
+const TerrainCatalog = preload("terrain_catalog.gd")
 
 const SoundStore = preload("sound_store.gd")
 const AudioRecordStore = preload("audio_record_store.gd")
@@ -195,6 +198,8 @@ func _dispatch(filename: String) -> Dictionary:
 			return MaterialStore.new(_stage_material, _replace_staged_file).read(request.get("path", ""), request.get("albedo", ""))
 		"material_save":
 			return MaterialStore.new(_stage_material, _replace_staged_file).save(request.get("path", ""), request.get("revision", ""), request.get("data"))
+		"environment":
+			return EnvironmentStore.dispatch(request, _replace_staged_file)
 		"catalog":
 			return _catalog()
 		"static_collision_read":
@@ -204,6 +209,8 @@ func _dispatch(filename: String) -> Dictionary:
 					request.get("operation"), request.get("shape", "box"))
 		"validate_project":
 			return ProjectChecks.new().run(request.get("check", "all"), _catalog)
+		"new_auto_material":
+			return AutoMaterialStore.new_record()
 		"new_weather":
 			return {"ok": true, "type": "Weather", "data": {"name": "", "groups": _weather_groups(DynamicSkyWeather.new())}}
 		"new_sound":
@@ -220,6 +227,8 @@ func _dispatch(filename: String) -> Dictionary:
 			return _validate_imports(request.get("paths"), request.get("type"))
 		"read", "save", "restore":
 			var path: Variant = request.get("path")
+			if request.action == "read" and request.get("type") == AutoMaterialStore.TYPE_NAME and path == "":
+				return AutoMaterialStore.new_record()
 			if not path is String or (not _is_editable_record_path(path) and
 					not (request.action == "restore" and _is_material_record_path(path))):
 				return _failure("Choose a supported project record.")
@@ -254,7 +263,7 @@ func _audio_record_store():
 
 
 func _is_editable_record_path(path: String) -> bool:
-	return _is_project_resource_path(path) and (_is_preset_path(path) or SoundStore.is_record_path(path) or not AudioRecordStore.destination_kind(path).is_empty())
+	return _is_project_resource_path(path) and (_is_preset_path(path) or AutoMaterialStore.is_record_path(path) or SoundStore.is_record_path(path) or not AudioRecordStore.destination_kind(path).is_empty())
 
 
 func _is_material_record_path(path: String) -> bool:
@@ -312,7 +321,8 @@ func _duplicate_record(source: Variant, kind: Variant) -> Dictionary:
 
 	var stage_path: String = staged.path
 	var bytes := FileAccess.get_file_as_bytes(stage_path)
-	if bytes.is_empty() or _history_kind(stage_path) != kind or FileAccess.get_sha256(source) != revision:
+	if bytes.is_empty() or _history_kind(stage_path) != kind or FileAccess.get_sha256(source) != revision \
+			or (kind == AutoMaterialStore.TYPE_NAME and not _read(stage_path).ok):
 		DirAccess.remove_absolute(stage_path)
 		return _failure("The source changed during duplication or Godot could not verify the copied record.")
 	var copied_revision := _sha256(bytes)
@@ -334,8 +344,19 @@ func _use_info(path: Variant) -> Dictionary:
 	var kind := _history_kind(path)
 	var protected := not _kind_matches_destination(kind, path) or FileAccess.file_exists(_stock_defaults_path(path))
 	var owners := RecordUsage.find(path)
+	if kind == AutoMaterialStore.TYPE_NAME and not owners.is_empty():
+		protected = true
+	var terrain_owners: Array[Dictionary] = []
+	if kind in ["Texture Set", "Material"]:
+		var report := TerrainCatalog.material_owners(path, owners)
+		if not report.ok:
+			return report
+		terrain_owners = report.layers
+		# The report is for authors. Delete and history still check all dependencies.
+		protected = protected or not owners.is_empty()
+		owners = owners.filter(func(owner: String) -> bool: return not RecordUsage.is_terrain_bake(owner))
 	return {"ok": true, "owners": owners, "model_owners": RecordUsage.published_models(path, owners),
-		"revision": FileAccess.get_sha256(path), "deletable": not protected}
+		"terrain_owners": terrain_owners, "revision": FileAccess.get_sha256(path), "deletable": not protected}
 
 
 func _delete_record(path: Variant, kind: Variant, revision: Variant) -> Dictionary:
@@ -383,11 +404,28 @@ func _imported_resource_is_ready(path: String, expected_class: String) -> bool:
 	return true
 
 
+func _clip_record(path: String, display_name: String) -> Dictionary:
+	var metadata := {"format": path.get_extension().to_upper()}
+	var source := _unreal_audio_source(path)
+	if not source.is_empty():
+		metadata["source"] = "Unreal plugin"
+		metadata["source_path"] = source
+	var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
+	if stream == null and path.begins_with("res://data/audio/clips/imported/"):
+		return {}
+	if stream != null:
+		var duration := stream.get_length()
+		if is_finite(duration) and duration > 0.0:
+			metadata["duration_seconds"] = duration
+	return {"type": "Sound Clip", "name": display_name, "path": path, "metadata": metadata}
+
+
 func _validate_imports(paths: Variant, kind: Variant) -> Dictionary:
 	if not paths is Array or kind not in ["Sound Clip", "Image", "Texture"]:
 		return _failure("Select a supported import category and files.")
 	var expected_class := "AudioStream" if kind == "Sound Clip" else "Texture"
 	var ready: Array[String] = []
+	var records: Array[Dictionary] = []
 	var problems: Array[String] = []
 	for path: Variant in paths:
 		if not path is String or not MaterialStore._project_path(path) or not FileAccess.file_exists(path):
@@ -395,8 +433,22 @@ func _validate_imports(paths: Variant, kind: Variant) -> Dictionary:
 		elif not _imported_resource_is_ready(path, expected_class):
 			problems.append("Godot did not produce a valid import for %s." % path.get_file())
 		else:
+			var name := String(path).get_file().get_basename().capitalize()
+			var row: Dictionary
+			if kind == "Sound Clip":
+				row = _clip_record(path, name)
+			else:
+				var resource_type := ResourceLoader.get_resource_type(path)
+				row = {"type": kind, "name": name, "path": path,
+						"metadata": {"resource_type": resource_type, "format": String(path).get_extension().to_upper(),
+						"image": true, "map": ClassDB.is_parent_class(resource_type, &"Texture2D")}}
+			if row.is_empty():
+				problems.append("Could not read %s." % String(path).get_file())
+				continue
+			row["revision"] = FileAccess.get_sha256(path)
 			ready.append(path)
-	return {"ok": true, "ready": ready, "problems": problems}
+			records.append(row)
+	return {"ok": true, "ready": ready, "records": records, "problems": problems}
 
 
 func _read_editable(path: String) -> Dictionary:
@@ -425,7 +477,7 @@ func _authored_defaults_path(path: String) -> String:
 
 
 func _defaults(path: Variant, kind: Variant) -> Dictionary:
-	if not path is String or not kind is String or (kind not in ["Weather", "Climate", SoundStore.TYPE_NAME] and kind not in AudioRecordStore.TYPES):
+	if not path is String or not kind is String or (kind not in ["Weather", "Climate", SoundStore.TYPE_NAME, AutoMaterialStore.TYPE_NAME] and kind not in AudioRecordStore.TYPES):
 		return _failure("Select a supported record to reset.")
 	if path.is_empty():
 		match kind:
@@ -433,6 +485,10 @@ func _defaults(path: Variant, kind: Variant) -> Dictionary:
 				return {"ok": true, "type": kind, "source": "class", "data": {"groups": _weather_groups(DynamicSkyWeather.new())}}
 			"Climate":
 				return {"ok": true, "type": kind, "source": "class", "data": _climate_data(DynamicSkyClimate.new())}
+			AutoMaterialStore.TYPE_NAME:
+				var profile := AutoMaterialStore.new_record()
+				profile.source = "class"
+				return profile
 			SoundStore.TYPE_NAME:
 				var sound: Dictionary = _sound_store().new_record()
 				sound.source = "class"
@@ -526,6 +582,8 @@ func _records_in(folder: String, records: Array[Dictionary]) -> void:
 
 func _record_kind(path: String) -> String:
 	match ResourceLoader.get_resource_type(path):
+		AutoMaterialStore.TYPE_NAME:
+			return AutoMaterialStore.TYPE_NAME
 		"DynamicSkyClimate":
 			return "Climate"
 		"DynamicSkyWeather":
@@ -536,6 +594,8 @@ func _record_kind(path: String) -> String:
 
 
 func _kind_matches_destination(kind: String, path: String) -> bool:
+	if kind == AutoMaterialStore.TYPE_NAME or AutoMaterialStore.is_record_path(path):
+		return kind == AutoMaterialStore.TYPE_NAME and AutoMaterialStore.is_record_path(path)
 	if kind in ["Texture Set", "Material"]:
 		return _is_material_record_path(path)
 	if _is_preset_path(path):
@@ -592,6 +652,10 @@ func _catalog() -> Dictionary:
 		return _failure("The selected Godot project has no Dynamic Sky presets folder.")
 	var records: Array[Dictionary] = []
 	_records_in(PRESETS, records)
+	records.append_array(EnvironmentStore.catalog())
+	for profile: Dictionary in AutoMaterialStore.catalog():
+		profile.type = AutoMaterialStore.TYPE_NAME
+		records.append(profile)
 	var sounds = _sound_store()
 	for sound: Dictionary in sounds.catalog().records:
 		var descriptor := ResourceLoader.load(sound.path, "AudioStreamRandomizer") as AudioStreamRandomizer
@@ -599,20 +663,9 @@ func _catalog() -> Dictionary:
 			sound["metadata"] = {"playback_mode": descriptor.playback_mode, "clip_count": descriptor.streams_count}
 		records.append(sound)
 	for clip: Dictionary in sounds.clip_catalog().clips:
-		var path: String = clip.path
-		var metadata := {"format": path.get_extension().to_upper()}
-		var source := _unreal_audio_source(path)
-		if not source.is_empty():
-			metadata["source"] = "Unreal plugin"
-			metadata["source_path"] = source
-		var stream := ResourceLoader.load(path, "AudioStream") as AudioStream
-		if stream == null and path.begins_with("res://data/audio/clips/imported/"):
-			continue
-		if stream != null:
-			var duration := stream.get_length()
-			if is_finite(duration) and duration > 0.0:
-				metadata["duration_seconds"] = duration
-		records.append({"type": "Sound Clip", "name": clip.name, "path": path, "metadata": metadata})
+		var record := _clip_record(clip.path, clip.name)
+		if not record.is_empty():
+			records.append(record)
 	var native_audio: Array[Dictionary] = _audio_record_store().catalogue()
 	records.append_array(native_audio)
 	for entry: Dictionary in ArtCatalog.collect_entries():
@@ -704,7 +757,7 @@ func _unreal_audio_source(path: String) -> String:
 func _read(path: String) -> Dictionary:
 	var kind := _record_kind(path)
 	if kind.is_empty():
-		return _failure("The selected file is neither a Climate nor a Weather record.")
+		return _failure("Choose a Climate, Weather or Auto Material record.")
 	var revision := FileAccess.get_sha256(path)
 	var asset := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	if asset == null or revision.is_empty():
@@ -713,7 +766,11 @@ func _read(path: String) -> Dictionary:
 		return _failure("The resource changed while reading it. Reload and try again.")
 
 	var data := {"name": _record_name(asset, path)}
-	if asset is DynamicSkyClimate:
+	if asset is TerrainAutoMaterial:
+		if not AutoMaterialStore.valid_profile(asset):
+			return _failure("Choose an Auto Material with a base and valid external project textures.")
+		data.merge(AutoMaterialStore.fields(asset))
+	elif asset is DynamicSkyClimate:
 		data.merge(_climate_data(asset))
 	elif asset is DynamicSkyWeather:
 		data["groups"] = _weather_groups(asset)
@@ -746,8 +803,13 @@ func _climate_data(climate: DynamicSkyClimate) -> Dictionary:
 
 
 func _save(path: String, revision: Variant, data: Variant, kind: Variant) -> Dictionary:
-	if not revision is String or not data is Dictionary or kind not in ["Climate", "Weather"]:
-		return _failure("A preset save needs a supported record type, a revision and a data object.")
+	if not revision is String or not data is Dictionary or kind not in ["Climate", "Weather", AutoMaterialStore.TYPE_NAME] or not _kind_matches_destination(kind, path):
+		return _failure("A preset save needs a supported record type and path, a revision and a data object.")
+	if kind == AutoMaterialStore.TYPE_NAME:
+		if RegEx.create_from_string("^[a-z0-9]+(?:_[a-z0-9]+)*[.]tres$").search(path.get_file()) == null:
+			return _failure("Name the Auto Material file in lowercase snake_case with extension .tres.")
+		if DirAccess.make_dir_recursive_absolute(AutoMaterialStore.FOLDER) != OK:
+			return _failure("Could not create the Auto Material library.")
 	if not DirAccess.dir_exists_absolute(path.get_base_dir()):
 		return _failure("The destination folder does not exist.")
 
@@ -766,6 +828,8 @@ func _save(path: String, revision: Variant, data: Variant, kind: Variant) -> Dic
 		if _record_kind(path) != kind:
 			return _failure("An existing file cannot be replaced with a different preset type.")
 		asset = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	elif kind == AutoMaterialStore.TYPE_NAME:
+		asset = TerrainAutoMaterial.new()
 	elif kind == "Climate":
 		asset = DynamicSkyClimate.new()
 	else:
@@ -774,7 +838,9 @@ func _save(path: String, revision: Variant, data: Variant, kind: Variant) -> Dic
 		return _failure("Godot could not load the existing preset.")
 
 	var validation_error: String
-	if asset is DynamicSkyClimate:
+	if asset is TerrainAutoMaterial:
+		validation_error = AutoMaterialStore.apply_data(asset, data)
+	elif asset is DynamicSkyClimate:
 		validation_error = _apply_climate_data(asset, data)
 	elif asset is DynamicSkyWeather:
 		validation_error = apply_weather_data(asset, data)
@@ -789,7 +855,7 @@ func _save(path: String, revision: Variant, data: Variant, kind: Variant) -> Dic
 	var stage_path: String = staged.path
 	var response := _read(stage_path)
 	var after_bytes := FileAccess.get_file_as_bytes(stage_path)
-	if not response.ok or after_bytes.is_empty():
+	if not response.ok or after_bytes.is_empty() or response.type != kind or (asset is TerrainAutoMaterial and not AutoMaterialStore.matches(asset, response.data)):
 		DirAccess.remove_absolute(stage_path)
 		return _failure("Godot could not read back the staged preset.")
 	var after_revision := _sha256(after_bytes)
@@ -810,6 +876,8 @@ func _save(path: String, revision: Variant, data: Variant, kind: Variant) -> Dic
 	response.path = path
 	response.revision = after_revision
 	response.history = {"before": before, "after": Marshalls.raw_to_base64(after_bytes), "revision": after_revision}
+	if kind == AutoMaterialStore.TYPE_NAME:
+		AutoMaterialStore.notify_users(path)
 	if kind == "Weather":
 		var live_warning := _publish_live_weather(path)
 		if not live_warning.is_empty():
@@ -847,7 +915,8 @@ func _restore(path: String, revision: Variant, snapshot: Variant) -> Dictionary:
 		# History replays the original bytes. A snapshot can have external
 		# references relative to the preset folder, not this staging folder.
 		var snapshot_kind := _history_kind(stage_path)
-		if not _kind_matches_destination(snapshot_kind, path) or (exists and snapshot_kind != kind):
+		if not _kind_matches_destination(snapshot_kind, path) or (exists and snapshot_kind != kind) \
+				or (snapshot_kind == AutoMaterialStore.TYPE_NAME and not _read(stage_path).ok):
 			DirAccess.remove_absolute(stage_path)
 			return _failure("The snapshot must contain a valid preset of the same type.")
 		restored_revision = _sha256(bytes)
@@ -859,6 +928,8 @@ func _restore(path: String, revision: Variant, snapshot: Variant) -> Dictionary:
 	if not commit_error.is_empty():
 		return _failure(commit_error)
 	var response := {"ok": true, "path": path, "revision": restored_revision}
+	if kind == AutoMaterialStore.TYPE_NAME and not removing:
+		AutoMaterialStore.notify_users(path)
 	if kind == "Weather":
 		var live_warning := _publish_live_weather(path)
 		if not live_warning.is_empty():

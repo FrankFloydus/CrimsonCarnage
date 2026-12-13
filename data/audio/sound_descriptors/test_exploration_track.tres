@@ -1,0 +1,10 @@
+[gd_resource type="WorldSoundDescriptor" format=3]
+
+[ext_resource type="AudioStream" path="res://data/audio/clips/below_the_dunes.ogg" id="1_recording"]
+
+[resource]
+resource_name = "Below the Dunes"
+stream = ExtResource("1_recording")
+bus = &"Music"
+gain_db = -5.0
+loop = true

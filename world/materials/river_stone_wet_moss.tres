@@ -1,0 +1,20 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://kypwnmridu2f"]
+
+[ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_moss_A.webp" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_moss_N.png" id="2_normal"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_moss_R.png" id="3_roughness"]
+[ext_resource type="Resource" path="res://world/materials/river_stone_film.tres" id="4_film"]
+
+[resource]
+resource_name = "River Stone Wet Moss"
+albedo_texture = ExtResource("1_albedo")
+roughness_texture = ExtResource("3_roughness")
+roughness_texture_channel = 0
+metallic_specular = 0.36
+normal_enabled = true
+normal_texture = ExtResource("2_normal")
+normal_scale = 0.48
+uv1_scale = Vector3(1.0752689, 1.0752689, 1.0752689)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+wet_surface_override = ExtResource("4_film")

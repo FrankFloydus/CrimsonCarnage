@@ -1,0 +1,9 @@
+[gd_resource type="DynamicSkyWetSurfaceDeposit" format=3]
+
+
+[resource]
+tint = Color(0.87, 0.87, 0.87, 1)
+roughness = 0.24
+wall_coverage = 0.76
+clearcoat = 0.24
+ripple_strength = 0.04

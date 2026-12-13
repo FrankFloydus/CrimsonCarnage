@@ -104,6 +104,8 @@ vec3 decode_display_rgb(vec3 display_color) {
 		lessThanEqual(color, vec3(0.04045)));
 }
 
+#include "celestial_optics.gdshaderinc"
+
 
 vec3 apply_night_grade(vec3 color) {
 	vec3 display_color = night_grade_linear_buffer ? encode_display_rgb(color) : color;
@@ -222,6 +224,7 @@ void fragment() {
 	if (night_grade.x > 0.001) {
 		color = apply_night_grade(color);
 	}
+	color += celestial_screen_optics(SCREEN_UV, SCREEN_PIXEL_SIZE, aspect);
 	if (water_mask > 0.0) {
 		float rim = water_mask * (1.0 - water_dome) * (1.0 - water_dome);
 		float brightness = dot(color, vec3(0.2126, 0.7152, 0.0722));

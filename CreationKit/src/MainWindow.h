@@ -2,6 +2,7 @@
 
 #include "AssetImport.h"
 #include "ContentBridge.h"
+#include "RecordTableModel.h"
 
 #include <QHash>
 #include <QJsonValue>
@@ -16,6 +17,7 @@
 class QAction;
 class AudioPreview;
 class CellView;
+class EnvironmentDialog;
 class GeneratorDialog;
 class ImageInspectorDialog;
 class MaterialEditorDialog;
@@ -26,13 +28,14 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSplitter;
-class QTableWidget;
+class QTableView;
 class QTreeWidget;
 class QTreeWidgetItem;
 class RegionDialog;
 class RenderWindow;
 class TextureLabDialog;
 class WarningsWindow;
+class WorldspaceDialog;
 
 class MainWindow final : public QMainWindow {
 public:
@@ -50,12 +53,7 @@ private:
         bool open = false;
     };
 
-    struct Record {
-        QString type;
-        QString name;
-        QString path;
-        QJsonObject metadata;
-    };
+    using Record = RecordTableModel::Record;
 
     struct RecordChange {
         QString path;
@@ -85,7 +83,9 @@ private:
     void presentToolWindow(QWidget &window);
     void openProject();
     void browseImport(AssetImport::Kind kind);
-    void importLocalFiles(AssetImport::Kind kind, const QStringList &files);
+    void importLocalFiles(AssetImport::Kind kind, const QStringList &files, bool fromLab = false);
+    void showImported(const QJsonArray &records, const QStringList &created);
+    void runLabImport();
     void showRecordMenu(int row, const QPoint &globalPosition);
     void duplicateRecord(const Record &record);
     void inspectRecordUse(const Record &record, bool deleting = false);
@@ -106,9 +106,16 @@ private:
     void rememberEdit(const QString &path, const QString &before, const QString &after);
     void showObjectWindow();
     void showTextureLab();
-    void showCellView();
+    void showEnvironment(const QString &path = {});
+    QJsonArray environments() const;
+    void showWorldspaces(bool onlyIfEmpty = false);
+    void showCellView(const QString &preferred = {});
+    bool showTerrainCell(const QString &level, int x, int z, double size, const QString &name);
+    void openTerrainMaterial(const QJsonObject &context);
+    void clearTerrainPreview();
     void showWarnings();
     void runProjectCheck(const QString &check);
+    void ensureRegionEditor();
     void showRegions();
     void showRenderWindow();
     void editRecord(const QString &type, const QJsonObject &data, const QString &path, const QString &revision);
@@ -131,16 +138,18 @@ private:
     QVector<RecordChange> history_;
     qsizetype historyPosition_ = 0;
     bool busy_ = false;
-    bool importCancelled_ = false;
-    QByteArray importDiagnostics_;
-    QPointer<QProcess> importProcess_;
+    QPointer<AssetImport::Job> importJob_;
+    QStringList pendingLabFiles_;
+    bool refreshPending_ = false;
     QString currentType_;
     QString tableType_;
     QString preferredPath_;
 
     QTreeWidget *objects_;
     QHash<QString, QTreeWidgetItem *> nativeAudioCategories_;
-    QTableWidget *table_;
+    QTableView *table_;
+    RecordTableModel *recordModel_;
+    QHash<QString, QAction *> sceneTools_;
     QLineEdit *search_;
     QCheckBox *editedOnly_;
     QSplitter *objectSplitter_;
@@ -155,18 +164,24 @@ private:
     QWidget *recordContent_;
     AudioPreview *audioPreview_ = nullptr;
     QPointer<QDialog> recordDialog_;
+    QPointer<EnvironmentDialog> environment_;
     QPointer<TextureLabDialog> textureLab_;
     QPointer<ImageInspectorDialog> imageInspector_;
     QHash<QString, QPointer<MaterialEditorDialog>> materialEditors_;
+    QPointer<MaterialEditorDialog> terrainEditor_;
     QHash<QString, QPointer<GeneratorDialog>> generatorWindows_;
     QPointer<GeneratorDialog> assetPreview_;
     RecordSession recordSession_;
     CellView *cellView_ = nullptr;
+    QPointer<WorldspaceDialog> worldspaces_;
+    bool firstWorldRead_ = true;
     RenderWindow *renderer3D_ = nullptr;
     RegionDialog *worldPreview_ = nullptr;
     RegionDialog *regionsWindow_ = nullptr;
     WarningsWindow *warnings_ = nullptr;
     QAction *openAction_;
+    QAction *createWorldAction_;
+    QAction *worldspacesAction_;
     QAction *refreshAction_;
     QAction *newAction_;
     QAction *editAction_;

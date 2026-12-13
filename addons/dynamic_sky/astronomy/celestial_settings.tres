@@ -1,12 +1,11 @@
-[gd_resource type="Resource" script_class="DynamicSkyCelestialSettings" format=3 uid="uid://c1qhah60iokd"]
+[gd_resource type="DynamicSkyCelestialSettings" format=3 uid="uid://c1qhah60iokd"]
 
-[ext_resource type="Texture2D" uid="uid://3qv8b7k5p4k1" path="res://addons/dynamic_sky/rendering/moon_albedo.png" id="1_i6ovv"]
-[ext_resource type="Script" uid="uid://pd1nebadafyc" path="res://addons/dynamic_sky/astronomy/celestial_settings.gd" id="1_settings"]
+[ext_resource type="Texture2D" uid="uid://3qv8b7k5p4k1" path="res://addons/dynamic_sky/rendering/moon_A.png" id="1_i6ovv"]
 
 [resource]
+moon_texture = ExtResource("1_i6ovv")
 resource_local_to_scene = true
 resource_name = "Sun and Moon"
-script = ExtResource("1_settings")
 moon_path_pitch = 5.0
 moon_clock_vertical_bias = 0.04
 moon_disk_radius = 7.14

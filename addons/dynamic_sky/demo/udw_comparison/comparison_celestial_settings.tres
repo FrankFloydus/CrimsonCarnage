@@ -1,11 +1,12 @@
-[gd_resource type="Resource" script_class="DynamicSkyCelestialSettings" format=3]
+[gd_resource type="DynamicSkyCelestialSettings" format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/astronomy/celestial_settings.gd" id="1_settings"]
+[ext_resource type="Texture2D" uid="uid://3qv8b7k5p4k1" path="res://addons/dynamic_sky/rendering/moon_A.png" id="moon_default"]
+
 
 [resource]
+moon_texture = ExtResource("moon_default")
 resource_local_to_scene = true
 resource_name = "UDW Comparison Celestial Appearance"
-script = ExtResource("1_settings")
 sun_disk_radius = 0.91
 sun_disk_softness = 0.23
 sun_glow_strength = 0.0

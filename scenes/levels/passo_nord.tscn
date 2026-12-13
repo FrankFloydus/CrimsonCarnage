@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/passo_nord/world_objects.tscn" id="1_iqgfb"]
+[ext_resource type="PackedScene" path="res://world/passo_nord/regions.tscn" id="2_vqgps"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_wdvc5"]
+[ext_resource type="PackedScene" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="4_qwn73"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/clear.tres" id="5_manfd"]
+[ext_resource type="Material" path="res://materials/sabbia.tres" id="6_sbqct"]
+[ext_resource type="Material" path="res://materials/ghiaccio.tres" id="7_7ierx"]
+[ext_resource type="Material" path="res://materials/ghiaia.tres" id="8_g4eym"]
+
+[node name="passo_nord" type="Node3D" unique_id=79455557]
+metadata/worldspace_name = "Passo Nord"
+metadata/region_size = 8
+
+[node name="WorldObjects" parent="." unique_id=396396885 instance=ExtResource("1_iqgfb")]
+
+[node name="ClimateRegions" parent="." unique_id=1291595839 instance=ExtResource("2_vqgps")]
+
+[node name="Player" parent="." unique_id=989459576 instance=ExtResource("3_wdvc5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62.5, 0.25, -62.5)
+
+[node name="DynamicSky" parent="." unique_id=516336137 instance=ExtResource("4_qwn73")]
+time_of_day = 11.0
+start_weather = ExtResource("5_manfd")
+
+[node name="Region_0_0" type="StreamingWorld" parent="." unique_id=773286803]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -125, 0, -125)
+world_size = Vector2i(250, 250)
+load_distance = 125
+show_cell_grid = false
+show_runtime_debug = false
+streaming_source = NodePath("../Player")
+metadata/cell_offset = Vector2i(0, 0)
+
+[node name="Terrain" type="Terrain" parent="Region_0_0" unique_id=1731129151]
+cell_count = Vector2i(2, 2)
+paint_resolution = 1024
+storage_path = "res://data/landscape/passo_nord/region_0_0"
+unassigned_ground_grid = true
+show_terrain_overview = true
+paint_layer_materials = Array[Material]([ExtResource("6_sbqct"), ExtResource("7_7ierx"), ExtResource("8_g4eym")])
+sculpt_resolution = 510

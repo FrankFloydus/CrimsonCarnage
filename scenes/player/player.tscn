@@ -1,130 +1,23 @@
-[gd_scene format=3 uid="uid://bx6r2r5geskx"]
+[gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://3ry3r8c72k06" path="res://scripts/player/player.gd" id="1_controller"]
-[ext_resource type="Script" uid="uid://c4420ury171pa" path="res://scripts/player/first_person_look.gd" id="3_look"]
-[ext_resource type="InputLayout" uid="uid://cbg4h73h2tlu7" path="res://data/player/default_input_layout.tres" id="4_input_layout"]
-[ext_resource type="InputAction" uid="uid://div22xqm82l0p" path="res://data/player/crouch_action.tres" id="5_crouch_action"]
-[ext_resource type="MoverCrouchSettings" uid="uid://t406r5ht26s5" path="res://data/player/default_crouch_settings.tres" id="7_crouch_settings"]
-[ext_resource type="Script" uid="uid://brtpct4kr7e4o" path="res://scripts/melee/weapon_motion.gd" id="9_weapon_motion"]
-[ext_resource type="Resource" uid="uid://dthst53al0nhj" path="res://data/player/default_weapon_motion.tres" id="10_weapon_motion_settings"]
-[ext_resource type="Script" uid="uid://3lmnaunhmirq" path="res://scripts/player/first_person_camera_effects.gd" id="12_camera_effects"]
-[ext_resource type="PackedScene" uid="uid://mw7w01k3gq2x" path="res://scenes/player/player_presentation.tscn" id="13_presentation"]
-[ext_resource type="PackedScene" uid="uid://bi7j1n78arokq" path="res://scenes/player/player_arms.tscn" id="14_ugbui"]
-[ext_resource type="Shader" uid="uid://b3wjntgt086w2" path="res://materials/player/metahuman_arms_skin.gdshader" id="15_lgqa7"]
-[ext_resource type="Texture2D" uid="uid://cc8k5tm1qnoio" path="res://materials/player/textures/metahuman/arm_side_mask.png" id="16_8ydkj"]
-[ext_resource type="Texture2D" uid="uid://ds62v5phreecm" path="res://materials/player/textures/metahuman/arms_detail_base_color.png" id="17_3j4b4"]
-[ext_resource type="Texture2D" uid="uid://dokb22kcifw46" path="res://materials/player/textures/metahuman/arms_detail_normal.png" id="18_yj68g"]
-[ext_resource type="Texture2D" uid="uid://cyhcyj5q55hlv" path="res://materials/player/textures/metahuman/arms_detail_srmf.png" id="19_ioxgp"]
-[ext_resource type="Script" uid="uid://ococdmow5nrl" path="res://scripts/player/player_stats.gd" id="20_stats"]
-[ext_resource type="Script" uid="uid://bbh2jpn1wtnl3" path="res://scripts/melee/melee_sweep_3d.gd" id="21_sword_sweep"]
+[ext_resource type="Script" path="res://scripts/player/first_person_explorer.gd" id="1_explorer"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
 height = 1.8
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_cnsyf"]
-resource_name = "MetaHuman Body Skin"
-render_priority = 0
-shader = ExtResource("15_lgqa7")
-shader_parameter/body_base_color = ExtResource("17_3j4b4")
-shader_parameter/body_normal = ExtResource("18_yj68g")
-shader_parameter/body_srmf = ExtResource("19_ioxgp")
-shader_parameter/skin_normal_strength = 1.0
-shader_parameter/skin_roughness_strength = 1.0
-shader_parameter/fuzz_strength = 0.16
-shader_parameter/subsurface_strength = 0.12
-shader_parameter/arm_side_mask = ExtResource("16_8ydkj")
-shader_parameter/left_grime_tint = Color(0.26, 0.195, 0.135, 1)
-shader_parameter/left_grime_strength = 0.0
-shader_parameter/right_grime_tint = Color(0.26, 0.195, 0.135, 1)
-shader_parameter/right_grime_strength = 0.0
-
-[node name="Player" type="CharacterBody3D" unique_id=223682386]
-process_physics_priority = -10
+[node name="Player" type="CharacterBody3D"]
 collision_mask = 3
-max_slides = 8
 floor_snap_length = 0.3
-script = ExtResource("1_controller")
+script = ExtResource("1_explorer")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1243220061]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_player")
 
-[node name="PlayerPresentation" parent="." unique_id=2061578408 node_paths=PackedStringArray("observer") instance=ExtResource("13_presentation")]
-observer = NodePath("..")
+[node name="Look" type="Node3D" parent="."]
+position = Vector3(0, 1.62, 0)
 
-[node name="Stats" type="AbilitySystemComponent" parent="." unique_id=785223258]
-attribute_sets = PackedStringArray("vitals")
-script = ExtResource("20_stats")
-fall_damage_safe_distance = 4.0
-fall_damage_per_meter = 5.0
-
-[node name="Mover" type="MoverComponent" parent="." unique_id=1598768285 node_paths=PackedStringArray("crouch_collision", "crouch_eye", "crouch_camera")]
-crouch_enabled = true
-crouch_settings = ExtResource("7_crouch_settings")
-crouch_collision = NodePath("../CollisionShape3D")
-crouch_eye = NodePath("../Look")
-crouch_camera = NodePath("../Look/Camera3D")
-forward_direction = 1
-gravity_scale = 1.5
-jump_speed = 6.0
-
-[node name="Controls" type="ControlsComponent" parent="." unique_id=453449960]
-input_layout = ExtResource("4_input_layout")
-crouch_input_action = ExtResource("5_crouch_action")
-stick_look_action = &""
-capture_pointer_on_boot = true
-
-[node name="WeaponMotion" type="Node" parent="." unique_id=1404845870 node_paths=PackedStringArray("camera", "viewmodel", "grip_ik")]
-process_physics_priority = 101
-script = ExtResource("9_weapon_motion")
-camera = NodePath("../Look/Camera3D")
-viewmodel = NodePath("../Look/Camera3D/PlayerArms")
-grip_ik = NodePath("../Look/Camera3D/PlayerArms/MetaHumanSkeleton/Skeleton3D/ProceduralGripIK")
-sway_settings = ExtResource("10_weapon_motion_settings")
-
-[node name="RightBladeSweep" type="Node3D" parent="WeaponMotion" unique_id=614410398 node_paths=PackedStringArray("sweep_start", "sweep_end")]
-script = ExtResource("21_sword_sweep")
-width = 0.06
-height = 0.035
-collision_mask = 5
-sweep_start = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R/PrototypeSword/Visual/DamageRoot")
-sweep_end = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/RightHand/GripSpace/RightWeaponSocket_R/PrototypeSword/Visual/DamageTip")
-show_editor_preview = false
-show_sweeps = false
-
-[node name="LeftBladeSweep" type="Node3D" parent="WeaponMotion" unique_id=1586229581 node_paths=PackedStringArray("sweep_start", "sweep_end")]
-script = ExtResource("21_sword_sweep")
-width = 0.06
-height = 0.035
-collision_mask = 5
-sweep_start = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L/PrototypeSword/Visual/DamageRoot")
-sweep_end = NodePath("../../Look/Camera3D/PlayerArms/WeaponSockets/LeftHand/GripSpace/LeftWeaponSocket_L/PrototypeSword/Visual/DamageTip")
-show_editor_preview = false
-show_sweeps = false
-
-[node name="Look" type="Node3D" parent="." unique_id=794868390 node_paths=PackedStringArray("body")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
-script = ExtResource("3_look")
-body = NodePath("..")
-
-[node name="Camera3D" type="Camera3D" parent="Look" unique_id=897164582]
+[node name="Camera3D" type="Camera3D" parent="Look"]
 current = true
 fov = 50.0
-script = ExtResource("12_camera_effects")
-tilt_response = 3.0
-movement_fov_forward_offset = 0.0
-movement_fov_backward_offset = 0.0
-movement_fov_response_time = 0.02
-
-[node name="PlayerArms" parent="Look/Camera3D" unique_id=464023249 instance=ExtResource("14_ugbui")]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, -1.6088765, 0)
-skin_material = SubResource("ShaderMaterial_cnsyf")
-
-[node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=265319096]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7044914, -0.41955376)
-light_color = Color(0.85844076, 0.7342687, 0.5461461, 1)
-light_energy = 0.02
-omni_range = 15.122998
-
-[connection signal="mouse_turned" from="Look" to="WeaponMotion" method="add_look_turn"]

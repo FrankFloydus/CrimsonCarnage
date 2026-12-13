@@ -1,0 +1,10 @@
+[gd_resource type="WorldSoundDescriptor" format=3]
+
+[ext_resource type="AudioStream" path="res://data/audio/clips/reverb_test_knocks.ogg" id="1_recording"]
+
+[resource]
+resource_name = "Reverb Test Knocks"
+stream = ExtResource("1_recording")
+bus = &"SFX"
+gain_db = -3.0
+max_polyphony = 1

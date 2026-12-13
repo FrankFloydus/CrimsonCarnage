@@ -1,0 +1,10 @@
+[gd_resource type="WorldMusicType" format=3]
+
+[ext_resource type="WorldSoundDescriptor" path="res://data/audio/sound_descriptors/test_combat_track.tres" id="1_track"]
+
+[resource]
+resource_name = "Combat - Dust and Steel"
+tracks = Array[WorldSoundDescriptor]([ExtResource("1_track")])
+priority = 1
+fade_seconds = 1.0
+duck_db = -18.0

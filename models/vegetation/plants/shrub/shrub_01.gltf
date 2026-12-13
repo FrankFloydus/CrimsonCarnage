@@ -1,0 +1,539 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Crimson Carnage | authored rooted shrub"
+  },
+  "scenes": [
+    {
+      "name": "AuxScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "scene": 0,
+  "nodes": [
+    {
+      "name": "Shrub 704713572",
+      "extras": {
+        "preset": "shrub",
+        "seed": 704713572,
+        "height": 1.14,
+        "spread": 1,
+        "density": 0.8,
+        "variant": "",
+        "season": "summer",
+        "appearance": "natural",
+        "detail": "medium",
+        "units": "meters",
+        "wind": {
+          "windStrength": 0.28,
+          "windGusts": 0.38,
+          "windDirection": 58,
+          "windSpeed": 1,
+          "windFlutter": 0.42
+        },
+        "family": "shrubs",
+        "windScale": 1,
+        "index": 240,
+        "label": "Shrub",
+        "variantLabel": "",
+        "ordinal": 1,
+        "typeFolder": "shrub",
+        "seasonFolder": "normal",
+        "relativePath": "normal/plants/shrub/shrub-01.gltf",
+        "binRelativePath": "normal/plants/shrub/shrub-01.bin",
+        "category": "plants",
+        "castShadowRole": "foliage",
+        "castShadowMesh": "shrub_01_original_crown_caster.res",
+        "castShadowAlpha": "res://textures/vegetation/plants/shrub/shrub_01_cards_A.png",
+        "castShadowMaterial": "shrub_01_crown_shadow.tres"
+      },
+      "children": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "name": "Wood and stems",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 0
+    },
+    {
+      "name": "Foliage",
+      "extras": {
+        "role": "foliage"
+      },
+      "mesh": 1
+    },
+    {
+      "name": "Stem shadow",
+      "extras": {
+        "role": "bark"
+      },
+      "mesh": 2
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 14040,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 14040,
+      "byteLength": 14040,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 28080,
+      "byteLength": 9360,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 37440,
+      "byteLength": 18720,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 56160,
+      "byteLength": 8112,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 64272,
+      "byteLength": 17472,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 81744,
+      "byteLength": 17472,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 99216,
+      "byteLength": 11648,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 110864,
+      "byteLength": 23296,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 134160,
+      "byteLength": 7488,
+      "target": 34963
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 141648,
+      "byteLength": 1656,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 143304,
+      "byteLength": 1656,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 144960,
+      "byteLength": 1104,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 146064,
+      "byteLength": 2208,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 148272,
+      "byteLength": 828,
+      "target": 34963
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 149100,
+      "uri": "shrub_01.bin"
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 1170,
+      "type": "VEC3",
+      "min": [
+        -0.7798933982849121,
+        0.0,
+        -0.7948245406150818
+      ],
+      "max": [
+        0.5976336002349854,
+        1.0806779861450195,
+        0.8895337581634521
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 1170,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 1170,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 1170,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5123,
+      "count": 4056,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 1456,
+      "type": "VEC3",
+      "min": [
+        -0.8521121144294739,
+        0.15326756238937378,
+        -0.8906933665275574
+      ],
+      "max": [
+        0.6925603747367859,
+        1.1399999856948853,
+        0.9064697027206421
+      ]
+    },
+    {
+      "bufferView": 6,
+      "componentType": 5126,
+      "count": 1456,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 7,
+      "componentType": 5126,
+      "count": 1456,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 8,
+      "componentType": 5126,
+      "count": 1456,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 9,
+      "componentType": 5123,
+      "count": 3744,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 10,
+      "componentType": 5126,
+      "count": 138,
+      "type": "VEC3",
+      "min": [
+        -0.14794319868087769,
+        0.0,
+        -0.0790054053068161
+      ],
+      "max": [
+        0.13626928627490997,
+        0.3100000023841858,
+        0.20276935398578644
+      ]
+    },
+    {
+      "bufferView": 11,
+      "componentType": 5126,
+      "count": 138,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 138,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 138,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 14,
+      "componentType": 5123,
+      "count": 414,
+      "type": "SCALAR"
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0,
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                0.35302734375,
+                0.02392578125
+              ],
+              "scale": [
+                0.29296875,
+                0.20552201704545453
+              ]
+            }
+          }
+        },
+        "metallicRoughnessTexture": {
+          "index": 2,
+          "texCoord": 0,
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                0.35302734375,
+                0.02392578125
+              ],
+              "scale": [
+                0.29296875,
+                0.20552201704545453
+              ]
+            }
+          }
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0,
+        "extensions": {
+          "KHR_texture_transform": {
+            "offset": [
+              0.35302734375,
+              0.02392578125
+            ],
+            "scale": [
+              0.29296875,
+              0.20552201704545453
+            ]
+          }
+        },
+        "scale": 0.94
+      },
+      "name": "Wood and stems",
+      "occlusionTexture": {
+        "index": 2,
+        "texCoord": 0,
+        "extensions": {
+          "KHR_texture_transform": {
+            "offset": [
+              0.35302734375,
+              0.02392578125
+            ],
+            "scale": [
+              0.29296875,
+              0.20552201704545453
+            ]
+          }
+        },
+        "strength": 1.0
+      }
+    },
+    {
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
+        "roughnessFactor": 1,
+        "baseColorTexture": {
+          "index": 0,
+          "texCoord": 0,
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                0.02001953125,
+                0.52392578125
+              ],
+              "scale": [
+                0.29296875,
+                0.4521484375
+              ]
+            }
+          }
+        },
+        "metallicRoughnessTexture": {
+          "index": 2,
+          "texCoord": 0,
+          "extensions": {
+            "KHR_texture_transform": {
+              "offset": [
+                0.02001953125,
+                0.52392578125
+              ],
+              "scale": [
+                0.29296875,
+                0.4521484375
+              ]
+            }
+          }
+        }
+      },
+      "normalTexture": {
+        "index": 1,
+        "texCoord": 0,
+        "extensions": {
+          "KHR_texture_transform": {
+            "offset": [
+              0.02001953125,
+              0.52392578125
+            ],
+            "scale": [
+              0.29296875,
+              0.4521484375
+            ]
+          }
+        },
+        "scale": 0.78
+      },
+      "doubleSided": true,
+      "name": "Foliage",
+      "occlusionTexture": {
+        "index": 2,
+        "texCoord": 0,
+        "extensions": {
+          "KHR_texture_transform": {
+            "offset": [
+              0.02001953125,
+              0.52392578125
+            ],
+            "scale": [
+              0.29296875,
+              0.4521484375
+            ]
+          }
+        },
+        "strength": 1.0
+      }
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0,
+      "name": "Dunes small plant color"
+    },
+    {
+      "sampler": 0,
+      "source": 1,
+      "name": "Dunes small plant normals"
+    },
+    {
+      "sampler": 0,
+      "source": 2,
+      "name": "Dunes small plant ORM"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 33071,
+      "wrapT": 33071
+    }
+  ],
+  "images": [
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_small_plants/dunes_small_plants_A.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_small_plants/dunes_small_plants_N.png"
+    },
+    {
+      "mimeType": "image/png",
+      "uri": "../../../../textures/vegetation/dunes_small_plants/dunes_small_plants_ORM.png"
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2,
+            "TANGENT": 3
+          },
+          "indices": 4,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7,
+            "TANGENT": 8
+          },
+          "indices": 9,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "primitives": [
+        {
+          "mode": 4,
+          "attributes": {
+            "POSITION": 10,
+            "NORMAL": 11,
+            "TEXCOORD_0": 12,
+            "TANGENT": 13
+          },
+          "indices": 14,
+          "material": 0
+        }
+      ],
+      "name": "Stem shadow"
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_texture_transform"
+  ]
+}

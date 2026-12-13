@@ -1,5 +1,6 @@
 #include "WeatherPreviewPane.h"
 
+#include "AuthoringSection.h"
 #include "PreviewViewport.h"
 #include "PreviewWeatherState.h"
 
@@ -123,6 +124,7 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     setObjectName(QStringLiteral("weatherPreviewPane"));
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(4);
 
     controls_ = new QWidget(controlsParent);
     controls_->setObjectName(QStringLiteral("weatherPreviewControls"));
@@ -131,15 +133,10 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     controlsLayout->setSpacing(4);
 
     auto *header = new QHBoxLayout;
-    auto *collapse = new QToolButton(controls_);
+    auto *collapse = new AuthoringSectionButton(controls_, tr("Live Preview"),
+            tr("Show or collapse the live Godot weather preview."));
     collapse->setObjectName(QStringLiteral("weatherPreviewToggle"));
-    collapse->setText(tr("Live Preview"));
-    collapse->setAccessibleName(tr("Live Preview"));
-    collapse->setCheckable(true);
     collapse->setChecked(true);
-    collapse->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    collapse->setArrowType(Qt::DownArrow);
-    collapse->setToolTip(tr("Show or collapse the live Godot weather preview."));
     header->addWidget(collapse);
     header->addStretch();
     retry_ = new QPushButton(tr("Retry"), controls_);
@@ -149,7 +146,7 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     header->addWidget(retry_);
     controlsLayout->addLayout(header);
 
-    auto *previewSettings = new QWidget(controls_);
+    auto *previewSettings = new QWidget(this);
     auto *settingsLayout = new QVBoxLayout(previewSettings);
     settingsLayout->setContentsMargins(0, 0, 0, 0);
     settingsLayout->setSpacing(4);
@@ -168,21 +165,20 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     gameExposure_->setChecked(true);
     gameExposure_->setToolTip(tr("Use the game's histogram exposure and strengthen the Demo Valley's native night lighting so its terrain stays readable. Turn off to restore the Valley's original settings. Gameplay cells always use their authored exposure and lighting."));
     fields->addWidget(locationLabel, 0, 0);
-    fields->addWidget(location_, 0, 1, 1, 2);
+    fields->addWidget(location_, 0, 1);
+    fields->addWidget(gameExposure_, 0, 2);
 
     settingsLayout->addLayout(fields);
-    settingsLayout->addWidget(gameExposure_);
+    layout->addWidget(previewSettings);
 
     auto *viewControls = new QHBoxLayout;
-    viewControls->addWidget(new QLabel(tr("Preview"), this));
-    viewControls->addStretch();
     weatherSource_ = new QComboBox(this);
     weatherSource_->setObjectName(QStringLiteral("weatherPreviewSource"));
     weatherSource_->setAccessibleName(tr("Preview weather source"));
     weatherSource_->addItem(tr("This Weather"), false);
     weatherSource_->addItem(tr("Global Weather"), true);
     weatherSource_->setToolTip(tr("Preview this record's draft or compare with global preview weather. The choice does not modify the record."));
-    viewControls->addWidget(weatherSource_);
+    viewControls->addWidget(weatherSource_, 1);
 
     localTime_ = new QCheckBox(tr("Local Time"), this);
     localTime_->setObjectName(QStringLiteral("weatherPreviewLocalTime"));
@@ -204,11 +200,10 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     viewControls->addWidget(reset_);
     layout->addLayout(viewControls);
 
-    solarInfo_ = new QLabel(previewSettings);
+    solarInfo_ = new QLabel(this);
     solarInfo_->setObjectName(QStringLiteral("weatherPreviewSolarInfo"));
     solarInfo_->setWordWrap(true);
     solarInfo_->hide();
-    settingsLayout->addWidget(solarInfo_);
 
     viewport_ = new PreviewViewport(this);
     viewport_->setObjectName(QStringLiteral("weatherPreviewViewport"));
@@ -218,11 +213,11 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     viewport_->installEventFilter(this);
     layout->addWidget(viewport_, 1);
 
-    status_ = new QLabel(tr("Starting Godot preview…"), previewSettings);
+    status_ = new QLabel(tr("Starting Godot preview…"), this);
     status_->setObjectName(QStringLiteral("weatherPreviewStatus"));
     status_->setWordWrap(true);
-    settingsLayout->addWidget(status_);
-    controlsLayout->addWidget(previewSettings);
+    layout->addWidget(solarInfo_);
+    layout->addWidget(status_);
     updateGlobalPreview();
 
     pollTimer_.setInterval(75);
@@ -238,9 +233,8 @@ WeatherPreviewPane::WeatherPreviewPane(const WorkspacePaths &paths, QWidget *con
     heartbeat_.setInterval(2000);
     connect(&heartbeat_, &QTimer::timeout, this, [this] { publishLiveDraft(); });
 
-    connect(collapse, &QToolButton::toggled, this, [this, collapse, previewSettings](bool expanded) {
+    connect(collapse, &QToolButton::toggled, this, [this, previewSettings](bool expanded) {
         expanded_ = expanded;
-        collapse->setArrowType(expanded_ ? Qt::DownArrow : Qt::RightArrow);
         previewSettings->setVisible(expanded_);
         setVisible(expanded_);
         updatePresentation();
@@ -313,6 +307,20 @@ void WeatherPreviewPane::setWeather(const QJsonObject &data) {
     ++weatherGeneration_;
     weatherDirty_ = true;
     scheduleUpdate();
+}
+
+void WeatherPreviewPane::setEnvironmentDraft(const QJsonObject &data, int minute) {
+    if (!configurationPreview_) {
+        configurationPreview_ = true;
+        weatherSource_->setItemText(0, tr("Start Weather"));
+        weatherSource_->setToolTip(tr("Choose this Environment's starting weather or use the shared Preview Weather control."));
+        gameExposure_->hide();
+        localTime_->setChecked(true);
+    }
+    if (minute >= 0 && localTime_->isChecked()) {
+        clockValue_->setTime(QTime((minute / 60) % 24, minute % 60));
+    }
+    setWeather(data);
 }
 
 void WeatherPreviewPane::setPresetPath(const QString &path) {
@@ -496,6 +504,7 @@ void WeatherPreviewPane::poll() {
         if (result.value(QStringLiteral("ok")).toBool()) {
             if (completed == QStringLiteral("scene")) {
                 activeLocation_ = requestedLocation_;
+                if (configurationPreview_) weatherDirty_ = true;
             }
             updateSolarInfo(result);
             if (completed == QStringLiteral("preview") && requestedWeatherGeneration_ == weatherGeneration_) {
@@ -551,7 +560,7 @@ void WeatherPreviewPane::dispatch() {
         fields.insert(QStringLiteral("path"), path_);
         fields.insert(QStringLiteral("reload_baseline"), reloadBaseline_);
         fields.insert(QStringLiteral("visible"), rendering_);
-        submit(QStringLiteral("preview"), fields);
+        submit(configurationPreview_ ? QStringLiteral("configuration") : QStringLiteral("preview"), fields);
         reloadBaseline_ = false;
     } else if (environmentDirty_) {
         environmentDirty_ = false;
@@ -685,8 +694,8 @@ void WeatherPreviewPane::cancelLiveDraft() {
 }
 
 void WeatherPreviewPane::syncWindow() {
-    const bool visible = expanded_ && viewport_->isVisible() && !window()->isMinimized();
-    const bool rendering = previewWindow_ ? viewport_->syncNativeWindow(previewWindow_, visible) : visible;
+    const bool rendering = previewWindow_ ? viewport_->syncNativeWindow(previewWindow_, expanded_)
+                                          : expanded_ && viewport_->canPresent();
     if (rendering_ != rendering) {
         rendering_ = rendering;
         visibilityDirty_ = true;

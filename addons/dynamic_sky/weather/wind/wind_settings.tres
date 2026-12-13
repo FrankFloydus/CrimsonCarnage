@@ -1,7 +1,4 @@
-[gd_resource type="Resource" script_class="DynamicSkyWindSettings" format=3 uid="uid://xogsq1wx8vdr"]
-
-[ext_resource type="Script" uid="uid://di0u3qpymxuaa" path="res://addons/dynamic_sky/weather/wind/wind_settings.gd" id="1_wind"]
+[gd_resource type="DynamicSkyWindSettings" format=3 uid="uid://xogsq1wx8vdr"]
 
 [resource]
 resource_name = "Outdoor wind and gusts"
-script = ExtResource("1_wind")

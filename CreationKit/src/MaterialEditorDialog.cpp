@@ -3,6 +3,8 @@
 #include "AssetReferenceDrop.h"
 #include "AxisLink.h"
 #include "AuthoringNumberBox.h"
+#include "AuthoringSection.h"
+#include "ImagePreview.h"
 #include "MaterialPreviewPane.h"
 #include "ProjectImageReader.h"
 
@@ -16,7 +18,6 @@
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QFutureWatcher>
-#include <QGroupBox>
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -46,6 +47,12 @@ namespace {
 
 constexpr int OWNER_PATH_ROLE = Qt::UserRole;
 constexpr int OWNER_MODEL_ROLE = Qt::UserRole + 1;
+constexpr int TERRAIN_OWNER_ROLE = Qt::UserRole + 2;
+
+struct DecodedMap {
+    QImage thumbnail;
+    QImage source;
+};
 
 QThreadPool &textureThumbPool() {
     static const auto pool = [] {
@@ -121,7 +128,8 @@ MaterialEditorDialog::MaterialEditorDialog(const WorkspacePaths &paths, QStringL
         QDialog(parent), paths_(paths), textures_(std::move(textures)), path_(materialPath) {
     setObjectName(QStringLiteral("materialEditorDialog"));
     setWindowTitle(path_.isEmpty() ? tr("New Texture Set") : tr("Edit Texture Set"));
-    setMinimumSize(740, 475);
+    setWindowFlag(Qt::WindowMinMaxButtonsHint);
+    setMinimumSize(740, 455);
     resize(1000, 620);
 
     auto *layout = new QVBoxLayout(this);
@@ -141,23 +149,45 @@ MaterialEditorDialog::MaterialEditorDialog(const WorkspacePaths &paths, QStringL
     type_->setTextFormat(Qt::PlainText);
     type_->setToolTip(tr("Native Godot material type. Properties available in this editor depend on the material type or shader."));
     identity->addRow(tr("Type"), type_);
-    layout->addLayout(identity);
+    identity->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    terrainLabel_ = new QLabel(this);
+    terrainLabel_->setObjectName(QStringLiteral("terrainMaterialContext"));
+    terrainLabel_->setTextFormat(Qt::PlainText);
+    terrainLabel_->setToolTip(tr("The draft affects every visible cell using this target. Save updates the shared material in every level. Close discards unsaved changes."));
+    terrainLabel_->hide();
+    layout->addWidget(terrainLabel_);
+    terrainDelay_.setSingleShot(true);
+    terrainDelay_.setInterval(130);
+    connect(&terrainDelay_, &QTimer::timeout, this, [this] { previewTerrain(false); });
 
     auto *splitter = new QSplitter(this);
+    splitter->setChildrenCollapsible(false);
     auto *scroll = new QScrollArea(splitter);
+    scroll->setObjectName(QStringLiteral("materialProperties"));
+    scroll->setMinimumWidth(310);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
     auto *properties = new QWidget(scroll);
     auto *propertyLayout = new QVBoxLayout(properties);
     propertyLayout->setContentsMargins(0, 0, 5, 0);
-    auto *maps = new QGroupBox(tr("Texture Maps"), properties);
+    propertyLayout->addLayout(identity);
+    auto *maps = new QWidget(properties);
+    propertyLayout->addWidget(authoringSection(maps, QStringLiteral("materialMapsSection"), tr("Texture Maps"),
+            tr("Show or hide texture slots. Select a thumbnail to inspect its image."), true), 0, Qt::AlignLeft);
     mapsLayout_ = new QVBoxLayout(maps);
+    mapsLayout_->setContentsMargins(8, 0, 0, 0);
     mapsLayout_->setSpacing(4);
     propertyLayout->addWidget(maps);
     mapSelection_ = new QButtonGroup(this);
 
-    auto *parameters = new QGroupBox(tr("Surface Properties"), properties);
+    auto *parameters = new QWidget(properties);
+    surfaceSection_ = authoringSection(parameters, QStringLiteral("materialSurfaceSection"), tr("Surface Properties"),
+            tr("Show or hide the surface settings available for this material."), true);
+    propertyLayout->addWidget(surfaceSection_, 0, Qt::AlignLeft);
+    surfaceSection_->hide();
     fieldsLayout_ = new QFormLayout(parameters);
+    fieldsLayout_->setContentsMargins(8, 0, 0, 0);
+    fieldsLayout_->setRowWrapPolicy(QFormLayout::WrapLongRows);
     fieldsLayout_->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     propertyLayout->addWidget(parameters);
     parameters->hide();
@@ -173,15 +203,11 @@ MaterialEditorDialog::MaterialEditorDialog(const WorkspacePaths &paths, QStringL
     textureName_->setTextFormat(Qt::PlainText);
     textureName_->setWordWrap(true);
     textureLayout->addWidget(textureName_);
-    texturePreview_ = new QLabel(texturePage_);
+    texturePreview_ = new ImagePreview(texturePage_, ImagePreview::Mode::MaterialMap);
     texturePreview_->setObjectName(QStringLiteral("selectedTexturePreview"));
-    texturePreview_->setAlignment(Qt::AlignCenter);
-    texturePreview_->setStyleSheet(QStringLiteral("background: palette(base);"));
-    texturePreview_->setFrameShape(QFrame::StyledPanel);
-    texturePreview_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
-    texturePreview_->installEventFilter(this);
     textureLayout->addWidget(texturePreview_, 1);
     previews_->addTab(texturePage_, tr("Texture"));
+    connect(previews_, &QTabWidget::currentChanged, this, [this] { updateTexturePreview(); });
     materialPreview_ = new MaterialPreviewPane(paths_, previews_);
     previews_->addTab(materialPreview_, tr("3D Preview"));
     connect(materialPreview_, &MaterialPreviewPane::thumbnailsReady, this, &MaterialEditorDialog::applyNativeThumbnails);
@@ -205,14 +231,18 @@ MaterialEditorDialog::MaterialEditorDialog(const WorkspacePaths &paths, QStringL
     usage->addLayout(usageHeader);
     usageTable_ = new QTreeWidget(usagePage);
     usageTable_->setObjectName(QStringLiteral("materialUsedByOwners"));
-    usageTable_->setHeaderLabels({tr("Owner"), tr("Project path")});
+    usageTable_->setHeaderLabels({tr("Owner"), tr("Reference")});
     usageTable_->setAlternatingRowColors(true);
     usageTable_->setSelectionMode(QAbstractItemView::SingleSelection);
     usageTable_->setUniformRowHeights(true);
     usageTable_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
-    usageTable_->header()->setSectionResizeMode(0, QHeaderView::Interactive);
-    usageTable_->header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    usageTable_->setColumnWidth(0, 170);
+    usageTable_->header()->setStretchLastSection(false);
+    usageTable_->header()->setSectionResizeMode(QHeaderView::Interactive);
+    usageTable_->header()->setSectionsClickable(true);
+    usageTable_->setColumnWidth(0, 190);
+    usageTable_->setColumnWidth(1, 295);
+    usageTable_->sortByColumn(0, Qt::AscendingOrder);
+    usageTable_->setSortingEnabled(true);
     usage->addWidget(usageTable_, 1);
     auto *usageFooter = new QHBoxLayout;
     usagePath_ = new QLineEdit(usagePage);
@@ -232,27 +262,34 @@ MaterialEditorDialog::MaterialEditorDialog(const WorkspacePaths &paths, QStringL
     connect(usageTable_, &QTreeWidget::itemActivated, this, &MaterialEditorDialog::previewSelectedOwner);
     connect(usageTable_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *item) {
         usagePath_->setText(item ? item->data(0, OWNER_PATH_ROLE).toString() : QString{});
-        previewOwner_->setEnabled(item && item->data(0, OWNER_MODEL_ROLE).toBool());
+        const bool terrain = item && item->data(0, TERRAIN_OWNER_ROLE).isValid();
+        previewOwner_->setText(terrain ? tr("Open Cell") : tr("Preview Model"));
+        previewOwner_->setToolTip(terrain ? tr("Open the selected terrain cell and preview this material on its target when editable.") :
+                                           tr("Show the selected published model with the current material draft."));
+        previewOwner_->setEnabled(terrain || (item && item->data(0, OWNER_MODEL_ROLE).toBool()));
     });
     previews_->addTab(usagePage, tr("Used By"));
     splitter->addWidget(previews_);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
-    splitter->setSizes({465, 520});
+    splitter->setSizes({405, 575});
     layout->addWidget(splitter, 1);
     status_ = new QLabel(tr("Reading material…"), this);
     status_->setObjectName(QStringLiteral("materialSaveStatus"));
     status_->setTextFormat(Qt::PlainText);
     status_->setWordWrap(true);
-    layout->addWidget(status_);
+    auto *footer = new QHBoxLayout;
+    footer->addWidget(status_, 1);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Close, this);
     save_ = buttons->button(QDialogButtonBox::Save);
     close_ = buttons->button(QDialogButtonBox::Close);
     save_->setObjectName(QStringLiteral("materialSave"));
-    save_->setToolTip(tr("Save the texture set to its Godot material and keep this editor open."));
+    save_->setToolTip(tr("Update the shared material in every level and model using it. Keep this editor open."));
+    close_->setToolTip(tr("Close the editor and discard unsaved changes, including terrain previews."));
     save_->setEnabled(false);
-    layout->addWidget(buttons);
+    footer->addWidget(buttons);
+    layout->addLayout(footer);
     connect(buttons, &QDialogButtonBox::accepted, this, &MaterialEditorDialog::saveMaterial);
     connect(buttons, &QDialogButtonBox::rejected, this, &MaterialEditorDialog::reject);
     connect(name_, &QLineEdit::textChanged, this, [this](const QString &name) {
@@ -277,6 +314,10 @@ void MaterialEditorDialog::showRecord(const QJsonObject &response) {
     path_ = response.value(QStringLiteral("path")).toString(path_);
     revision_ = response.value(QStringLiteral("revision")).toString();
     const QJsonObject data = response.value(QStringLiteral("data")).toObject();
+    uvRotation_ = data.value("uv_rotation").toDouble();
+    triplanar_ = data.value("uv_triplanar").toBool() && uvRotation_ == 0;
+    const auto offset = data.value("uv_offset");
+    uvOffset_ = {component(offset, 0, 0), component(offset, triplanar_ ? 2 : 1, 0)};
     const QString name = data.value(QStringLiteral("name")).toString();
     name_->setEnabled(true);
     fileName_->setEnabled(true);
@@ -311,7 +352,8 @@ void MaterialEditorDialog::showRecord(const QJsonObject &response) {
                 caption->setBuddy(widget);
                 caption->setToolTip(widget->toolTip());
                 fieldsLayout_->addRow(caption, widget);
-                fieldsLayout_->parentWidget()->show();
+                surfaceSection_->show();
+                fieldsLayout_->parentWidget()->setVisible(surfaceSection_->isChecked());
             }
             fields_.append(std::move(field));
         }
@@ -371,6 +413,11 @@ void MaterialEditorDialog::showOwners(const QJsonObject &response) {
     }
 
     const QString selectedPath = usagePath_->text();
+    const auto *selected = usageTable_->currentItem();
+    const auto selectedTerrain = selected ? selected->data(0, TERRAIN_OWNER_ROLE).toJsonObject() : terrainContext_;
+    // Populate complete items before sorting so owner paths and cell actions
+    // are attached before Qt moves a row to the user's chosen order.
+    usageTable_->setSortingEnabled(false);
     usageTable_->clear();
     QTreeWidgetItem *retained = nullptr;
     auto addOwner = [this, &retained, &selectedPath](QTreeWidgetItem *group, const QString &name,
@@ -410,6 +457,32 @@ void MaterialEditorDialog::showOwners(const QJsonObject &response) {
         published->setExpanded(true);
     }
 
+    QSet<QString> levels;
+    const auto terrainOwners = response.value(QStringLiteral("terrain_owners")).toArray();
+    if (!terrainOwners.isEmpty()) {
+        auto *cells = addGroup(tr("Terrain cells"));
+        cells->setExpanded(true);
+        for (const auto &value : terrainOwners) {
+            const auto context = value.toObject();
+            const auto level = context.value(QStringLiteral("level")).toString();
+            levels.insert(level);
+            const auto location = tr("%1 [%2, %3]").arg(context.value(QStringLiteral("level_name")).toString())
+                    .arg(context.value(QStringLiteral("x")).toInt()).arg(context.value(QStringLiteral("z")).toInt());
+            const auto detail = tr("%1 (%2)").arg(context.value(QStringLiteral("target")).toString(),
+                                                  context.value(QStringLiteral("kind")).toString());
+            auto *item = new QTreeWidgetItem(cells, {location, detail});
+            item->setData(0, OWNER_PATH_ROLE, level);
+            item->setData(0, TERRAIN_OWNER_ROLE, context);
+            item->setToolTip(0, location);
+            item->setToolTip(1, context.value(QStringLiteral("editable")).toBool() ?
+                    tr("Open this cell to see the current draft on its terrain target.") :
+                    tr("Open the cell to inspect this read-only assignment."));
+            if (context == selectedTerrain) {
+                retained = item;
+            }
+        }
+    }
+
     QTreeWidgetItem *references = nullptr;
     QSet<QString> direct;
     for (const QJsonValue &value : response.value(QStringLiteral("owners")).toArray()) {
@@ -418,7 +491,7 @@ void MaterialEditorDialog::showOwners(const QJsonObject &response) {
             continue;
         }
         direct.insert(path);
-        if (models.contains(path)) {
+        if (models.contains(path) || levels.contains(path)) {
             continue;
         }
         if (!references) {
@@ -429,11 +502,16 @@ void MaterialEditorDialog::showOwners(const QJsonObject &response) {
     if (references) {
         references->setExpanded(true);
     }
+    usageTable_->setSortingEnabled(true);
     if (retained) {
         usageTable_->setCurrentItem(retained);
+        usageTable_->scrollToItem(retained);
     }
 
-    if (models.isEmpty()) {
+    if (!terrainOwners.isEmpty()) {
+        usageStatus_->setText(tr("Terrain uses  %1  |  Levels  %2  |  Double-click a cell to open its target.")
+                              .arg(terrainOwners.size()).arg(levels.size()));
+    } else if (models.isEmpty()) {
         usageStatus_->setText(direct.isEmpty() ? tr("No published models or saved references use this material.") :
                 tr("No published model uses this material. %n direct reference(s) found.", nullptr, direct.size()));
     } else {
@@ -443,11 +521,12 @@ void MaterialEditorDialog::showOwners(const QJsonObject &response) {
 
 void MaterialEditorDialog::previewSelectedOwner() {
     const auto *item = usageTable_->currentItem();
-    if (!item || !item->data(0, OWNER_MODEL_ROLE).toBool()) {
-        return;
+    if (item && item->data(0, TERRAIN_OWNER_ROLE).isValid()) {
+        emit terrainCellRequested(item->data(0, TERRAIN_OWNER_ROLE).toJsonObject());
+    } else if (item && item->data(0, OWNER_MODEL_ROLE).toBool()) {
+        materialPreview_->setPreviewModel(item->data(0, OWNER_PATH_ROLE).toString(), item->text(0));
+        previews_->setCurrentWidget(materialPreview_);
     }
-    materialPreview_->setPreviewModel(item->data(0, OWNER_PATH_ROLE).toString(), item->text(0));
-    previews_->setCurrentWidget(materialPreview_);
 }
 
 QWidget *MaterialEditorDialog::createField(const QJsonObject &definition, Field &field) {
@@ -541,16 +620,19 @@ QWidget *MaterialEditorDialog::createField(const QJsonObject &definition, Field 
         holder->setToolTip(tooltip);
         auto *row = new QHBoxLayout(holder);
         row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(3);
         std::array<AuthoringNumberBox *, 3> boxes;
         std::array<double, 3> shown{};
         const QStringList labels{QStringLiteral("X"), QStringLiteral("Y"), QStringLiteral("Z")};
         for (int i = 0; i < 3; ++i) {
             auto *label = new QLabel(labels[i], holder);
             boxes[i] = numberBox(holder, minimum, maximum, step, component(initial, i, 1.0), tooltip);
+            boxes[i]->setMinimumWidth(boxes[i]->fontMetrics().horizontalAdvance("-0.0001") + 22);
+            boxes[i]->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
             shown[i] = boxes[i]->value();
             label->setBuddy(boxes[i]);
             row->addWidget(label);
-            row->addWidget(boxes[i]);
+            row->addWidget(boxes[i], 1);
         }
         const auto editedTogether = std::make_shared<bool>(false);
         row->addWidget(AxisLink::create({boxes[0], boxes[1], boxes[2]}, holder, [this, editedTogether](bool linkedEdit) {
@@ -715,6 +797,7 @@ void MaterialEditorDialog::updateMapThumbnail(const QString &key, const QJsonVal
     }
     map.value = value;
     map.nativePending = false;
+    map.nativePreview = false;
     const QString path = value.toString();
     if (value.isNull()) {
         map.nativePending = true;
@@ -729,38 +812,47 @@ void MaterialEditorDialog::updateMapThumbnail(const QString &key, const QJsonVal
         setMapThumbnail(key, {}, tr("Select a project texture"));
         return;
     }
-    const QDir root(QDir(paths_.project).canonicalPath());
-    const QString file = QFileInfo(root.filePath(path.sliced(6))).canonicalFilePath();
-    if (!file.startsWith(root.absolutePath() + u'/', Qt::CaseInsensitive)) {
+    const QString file = ImagePreview::projectImagePath(paths_.project, path);
+    if (file.isEmpty()) {
         setMapThumbnail(key, {}, tr("Texture unavailable"));
         return;
     }
     setMapThumbnail(key, {}, tr("Loading texture…"));
-    auto job = std::make_shared<QPromise<QImage>>();
-    auto *watcher = new QFutureWatcher<QImage>(this);
-    connect(watcher, &QFutureWatcher<QImage>::finished, this, [this, watcher, key, value] {
-        const QImage decoded = watcher->result();
+    auto job = std::make_shared<QPromise<DecodedMap>>();
+    auto *watcher = new QFutureWatcher<DecodedMap>(this);
+    connect(watcher, &QFutureWatcher<DecodedMap>::finished, this, [this, watcher, key, value] {
+        const auto decoded = watcher->result();
         watcher->deleteLater();
         if (mapViews_[key].value != value) {
             return;
         }
-        if (decoded.isNull()) {
+        if (decoded.thumbnail.isNull()) {
             mapViews_[key].nativePending = true;
             setMapThumbnail(key, {}, tr("Loading Godot texture…"));
             updateMaterialPreview();
         } else {
-            setMapThumbnail(key, decoded, {});
+            setMapThumbnail(key, decoded.thumbnail, {}, decoded.source);
         }
     });
     job->start();
     watcher->setFuture(job->future());
-    textureThumbPool().start(QRunnable::create([job, file] {
-        job->addResult(ProjectImageReader::read(file, QSize(480, 480)));
+    // Decode the visible map once. Keep only a small thumbnail for the other slots.
+    const bool visible = selectedMap_ == key && previews_->currentWidget() == texturePage_;
+    textureThumbPool().start(QRunnable::create([job, file, visible] {
+        DecodedMap decoded;
+        if (visible) {
+            decoded.source = ProjectImageReader::read(file);
+        }
+        const QSize size(128, 128);
+        decoded.thumbnail = decoded.source.isNull() ? ProjectImageReader::read(file, size) :
+                decoded.source.scaled(size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        job->addResult(std::move(decoded));
         job->finish();
     }));
 }
 
-void MaterialEditorDialog::setMapThumbnail(const QString &key, const QImage &image, const QString &placeholder) {
+void MaterialEditorDialog::setMapThumbnail(const QString &key, const QImage &image, const QString &placeholder,
+        const QImage &source) {
     MapView &map = mapViews_[key];
     map.image = image;
     map.placeholder = placeholder;
@@ -773,23 +865,32 @@ void MaterialEditorDialog::setMapThumbnail(const QString &key, const QImage &ima
         map.button->setToolButtonStyle(Qt::ToolButtonIconOnly);
     }
     if (selectedMap_ == key) {
-        updateTexturePreview();
+        displayedMap_.clear();
+        updateTexturePreview(source);
     }
 }
 
-void MaterialEditorDialog::updateTexturePreview() {
+void MaterialEditorDialog::updateTexturePreview(const QImage &source) {
+    if (previews_->currentWidget() != texturePage_ || selectedMap_ == displayedMap_) {
+        return;
+    }
     const auto map = mapViews_.constFind(selectedMap_);
     if (map == mapViews_.cend()) {
         return;
     }
+    displayedMap_ = selectedMap_;
     const QString filename = QFileInfo(map->value.toString()).fileName();
-    textureName_->setText(filename.isEmpty() ? map->label : tr("%1 · %2").arg(map->label, filename));
+    const auto title = filename.isEmpty() ? map->label : tr("%1 · %2").arg(map->label, filename);
+    textureName_->setText(triplanar_ ? tr("%1 · Top (X/Z)").arg(title) : title);
     textureName_->setToolTip(map->value.toString());
     if (map->image.isNull()) {
-        texturePreview_->setText(map->placeholder);
+        texturePreview_->setMessage(map->placeholder);
+    } else if (map->nativePreview) {
+        texturePreview_->setImage(map->image, tr("Godot preview"));
+    } else if (!source.isNull()) {
+        texturePreview_->setImage(source, QFileInfo(filename).suffix().toUpper());
     } else {
-        const QSize area = (texturePreview_->size() - QSize(12, 12)).expandedTo(QSize(32, 32));
-        texturePreview_->setPixmap(QPixmap::fromImage(map->image.scaled(area, Qt::KeepAspectRatio, Qt::SmoothTransformation)));
+        texturePreview_->loadImage(paths_.project, map->value.toString(), map->image);
     }
 }
 
@@ -800,19 +901,13 @@ void MaterialEditorDialog::showTexturePreview() {
     }
 }
 
-bool MaterialEditorDialog::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == texturePreview_ && event->type() == QEvent::Resize) {
-        updateTexturePreview();
-    }
-    return QDialog::eventFilter(watched, event);
-}
-
 void MaterialEditorDialog::applyNativeThumbnails(const QJsonObject &thumbnails) {
     for (auto map = mapViews_.begin(); map != mapViews_.end(); ++map) {
         if (!map->nativePending) {
             continue;
         }
         map->nativePending = false;
+        map->nativePreview = true;
         const QByteArray png = QByteArray::fromBase64(thumbnails.value(map.key()).toString().toLatin1());
         const QImage image = QImage::fromData(png, "PNG");
         setMapThumbnail(map.key(), image, map->value.isNull() ? tr("Embedded texture preview unavailable") : tr("Texture preview unavailable"));
@@ -841,6 +936,15 @@ void MaterialEditorDialog::updateMaterialPreview() {
     if (!materialReady_) {
         return;
     }
+    // UV1 uses X/Y on a regular mesh and X/Z on the terrain's upward triplanar face.
+    for (const auto &field : std::as_const(fields_)) {
+        if (field.key == QStringLiteral("uv1_scale") && !field.texture) {
+            const auto scale = field.get();
+            texturePreview_->setUvTransform({component(scale, 0, 1), component(scale, triplanar_ ? 2 : 1, 1)},
+                                            uvOffset_, uvRotation_);
+            break;
+        }
+    }
     QStringList thumbnails;
     for (auto map = mapViews_.cbegin(); map != mapViews_.cend(); ++map) {
         if (map->nativePending) {
@@ -852,8 +956,44 @@ void MaterialEditorDialog::updateMaterialPreview() {
     const QJsonArray fields = editedFields(&invalid);
     if (invalid.isEmpty()) {
         materialPreview_->setMaterial(path_, revision_, fields, thumbnails);
+        if (!saving_ && !terrainContext_.isEmpty()) {
+            terrainDelay_.start();
+        }
     }
 }
+
+void MaterialEditorDialog::setTerrainContext(const QJsonObject &context) {
+    terrainDelay_.stop();
+    terrainContext_ = context;
+    terrainLabel_->setVisible(!context.isEmpty());
+    if (context.isEmpty()) {
+        return;
+    }
+    terrainLabel_->setText(tr("3D Render Window  |  %1 [%2, %3]  |  %4")
+                           .arg(context.value(QStringLiteral("level_name")).toString())
+                           .arg(context.value(QStringLiteral("x")).toInt()).arg(context.value(QStringLiteral("z")).toInt())
+                           .arg(context.value(QStringLiteral("target")).toString()));
+    previewTerrain(false);
+}
+
+void MaterialEditorDialog::previewTerrain(bool saved) {
+    terrainDelay_.stop();
+    if (!materialReady_ || terrainContext_.isEmpty()) {
+        return;
+    }
+    QString invalid;
+    const auto fields = editedFields(&invalid);
+    if (saved) {
+        emit terrainPreviewRequested(terrainContext_, path_, revision_, {}, true);
+        // A field may have changed while the submitted edit was being saved.
+        if (invalid.isEmpty() && !fields.isEmpty()) {
+            terrainDelay_.start();
+        }
+    } else if (invalid.isEmpty()) {
+        emit terrainPreviewRequested(terrainContext_, path_, revision_, fields, false);
+    }
+}
+
 void MaterialEditorDialog::saveMaterial() {
     const QString name = name_->text().trimmed();
     const QString fileName = fileName_->text().trimmed();
@@ -876,6 +1016,7 @@ void MaterialEditorDialog::saveMaterial() {
         return;
     }
     saving_ = true;
+    terrainDelay_.stop();
     save_->setEnabled(false);
     close_->setEnabled(false);
     status_->setText(tr("Saving material…"));
@@ -891,6 +1032,7 @@ void MaterialEditorDialog::saveMaterial() {
         close_->setEnabled(true);
         if (!response.value(QStringLiteral("ok")).toBool()) {
             status_->setText(response.value(QStringLiteral("error")).toString(tr("Godot could not save this material.")));
+            updateMaterialPreview();
             return;
         }
         path_ = response.value(QStringLiteral("path")).toString(path_);
@@ -910,6 +1052,7 @@ void MaterialEditorDialog::saveMaterial() {
                 tr("Edit Material — %1") : tr("Edit Texture Set — %1")).arg(name));
         status_->setText(tr("Saved %1").arg(path_));
         updateMaterialPreview();
+        previewTerrain(true);
         refreshOwners();
         emit materialSaved(path_);
     });

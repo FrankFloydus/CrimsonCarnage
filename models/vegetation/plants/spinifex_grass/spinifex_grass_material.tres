@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/landscape/vegetation/foliage_cutout.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/plants/spinifex_grass/spinifex_grass_A.png" id="2_albedo"]
+
+[resource]
+resource_name = "Spinifex Grass"
+shader = ExtResource("1_shader")
+shader_parameter/foliage_texture = ExtResource("2_albedo")
+shader_parameter/alpha_cutoff = 0.49
+shader_parameter/roughness = 0.96
+shader_parameter/root_occlusion = 0.71
+shader_parameter/desaturation = 0.13
+shader_parameter/pigment_variation = 0.11
+shader_parameter/up_normal_weight = 0.63
+shader_parameter/light_through = 0.09
+shader_parameter/plant_height = 0.47
+shader_parameter/wind_meters = 0.026
+shader_parameter/wind_speed = 0.85

@@ -1,10 +1,8 @@
-[gd_resource type="Resource" script_class="DynamicSkySurfaceDeposit" format=3 uid="uid://cek8ydp0d1vaf"]
+[gd_resource type="DynamicSkySurfaceDeposit" format=3 uid="uid://cek8ydp0d1vaf"]
 
-[ext_resource type="Script" uid="uid://6htpk1qy2hg1" path="res://addons/dynamic_sky/surfaces/deposits/surface_deposit.gd" id="1_script"]
 
 [resource]
 resource_name = "Dust Deposit"
-script = ExtResource("1_script")
 tint = Color(0.7810893, 0.5589411, 0.4563797, 1)
 roughness = 0.94
 pattern_scale = 0.17

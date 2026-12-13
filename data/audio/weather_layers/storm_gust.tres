@@ -1,0 +1,14 @@
+[gd_resource type="WorldWeatherSoundLayer" format=3]
+
+[ext_resource type="WorldSoundDescriptor" path="res://data/audio/sound_descriptors/storm_gust.tres" id="1"]
+
+[resource]
+resource_name = "Storm Gusts"
+sound = ExtResource("1")
+driver = 1
+start_at = 7.0
+full_at = 15.0
+covered_gain_db = -7.0
+interval_min_seconds = 9.0
+interval_max_seconds = 22.0
+distance_m = 14.0

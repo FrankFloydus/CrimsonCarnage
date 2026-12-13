@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dppptq8qeiamp"]
 
 [ext_resource type="Material" uid="uid://cdxx6eqioi03l" path="res://materials/effects/post_processing.tres" id="1_material"]
-[ext_resource type="Script" path="res://scripts/effects/retro_post_process.gd" id="2_retro"]
+[ext_resource type="Script" uid="uid://4sfiqspugh8h" path="res://scripts/effects/retro_post_process.gd" id="2_retro"]
 
 [node name="PostProcessing" type="Control" unique_id=1720471692]
 layout_mode = 3
@@ -17,6 +17,7 @@ copy_mode = 2
 
 [node name="Pass" type="ColorRect" parent="." unique_id=1497107652]
 material = ExtResource("1_material")
+instance_shader_parameters/screen_is_linear = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

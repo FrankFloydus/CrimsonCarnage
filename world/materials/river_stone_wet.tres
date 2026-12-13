@@ -1,0 +1,18 @@
+[gd_resource type="WeatherMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_A.webp" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_N.png" id="2_normal"]
+[ext_resource type="Resource" path="res://world/materials/river_stone_film.tres" id="3_film"]
+
+[resource]
+resource_name = "River Stone Wet"
+albedo_texture = ExtResource("1_albedo")
+roughness = 0.72
+metallic_specular = 0.42
+normal_enabled = true
+normal_texture = ExtResource("2_normal")
+normal_scale = 0.62
+uv1_scale = Vector3(0.7352941, 0.7352941, 0.7352941)
+uv1_triplanar = true
+uv1_triplanar_sharpness = 5.0
+wet_surface_override = ExtResource("3_film")

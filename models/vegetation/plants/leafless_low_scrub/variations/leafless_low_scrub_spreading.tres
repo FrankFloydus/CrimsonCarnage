@@ -1,0 +1,124 @@
+[gd_resource type="FoliageType" format=4]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_A.png" id="1_03yap"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_ORM.png" id="2_gvgei"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_02_N.png" id="3_dbibr"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_cards/leafless_low_scrub_02_shadow_alpha.png" id="4_s60i7"]
+
+[sub_resource type="WeatherMaterial3D" id="WeatherMaterial3D_tfuff"]
+resource_name = "Wood and stems"
+transparency = 2
+alpha_scissor_threshold = 0.44
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("1_03yap")
+metallic_texture = ExtResource("2_gvgei")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_gvgei")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_dbibr")
+ao_enabled = true
+ao_texture = ExtResource("2_gvgei")
+texture_repeat = false
+foliage_wind = Vector4(0, 0.6432, 0.0016465919, 0.1344)
+metadata/_gltf_primary_texture_coord = 0
+metadata/_crimson_foliage_soft_lighting = {
+"amount": 0.32,
+"direct_strength": 0.65,
+"rolloff": 5.0,
+"specular_strength": 0.0
+}
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_1mwqd"]
+_surfaces = [{
+"aabb": AABB(-0.58880377, 0, -0.48667288, 1.1493144, 0.6432, 1.0627105),
+"attribute_data": PackedByteArray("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"),
+"format": 34359742487,
+"index_count": 540,
+"index_data": PackedByteArray("AAABAAIAAgABAAMAAQAEAAMAAwAEAAUABAAGAAUABQAGAAcACAAJAAoACgAJAAsACQAMAAsACwAMAA0ADgAPABAAEAAPABEADwASABEAEQASABMAFAAVABYAFgAVABcAFQAYABcAFwAYABkAGAAaABkAGQAaABsAHAAdAB4AHgAdAB8AHQAgAB8AHwAgACEAIgAjACQAJAAjACUAIwAmACUAJQAmACcAKAApACoAKgApACsAKQAsACsAKwAsAC0ALAAuAC0ALQAuAC8AMAAxADIAMgAxADMAMQA0ADMAMwA0ADUANgA3ADgAOAA3ADkANwA6ADkAOQA6ADsAPAA9AD4APgA9AD8APQBAAD8APwBAAEEAQABCAEEAQQBCAEMARABFAEYARgBFAEcARQBIAEcARwBIAEkASgBLAEwATABLAE0ASwBOAE0ATQBOAE8AUABRAFIAUgBRAFMAUQBUAFMAUwBUAFUAVABWAFUAVQBWAFcAWABZAFoAWgBZAFsAWQBcAFsAWwBcAF0AXgBfAGAAYABfAGEAXwBiAGEAYQBiAGMAZABlAGYAZgBlAGcAZQBoAGcAZwBoAGkAaABqAGkAaQBqAGsAbABtAG4AbgBtAG8AbQBwAG8AbwBwAHEAcgBzAHQAdABzAHUAcwB2AHUAdQB2AHcAeAB5AHoAegB5AHsAeQB8AHsAewB8AH0AfAB+AH0AfQB+AH8AgACBAIIAggCBAIMAgQCEAIMAgwCEAIUAhgCHAIgAiACHAIkAhwCKAIkAiQCKAIsAjACNAI4AjgCNAI8AjQCQAI8AjwCQAJEAkACSAJEAkQCSAJMAlACVAJYAlgCVAJcAlQCYAJcAlwCYAJkAmgCbAJwAnACbAJ0AmwCeAJ0AnQCeAJ8AngCgAJ8AnwCgAKEAogCjAKQApACjAKUAowCmAKUApQCmAKcAqACpAKoAqgCpAKsAqQCsAKsAqwCsAK0ArACuAK0ArQCuAK8AsACxALIAsgCxALMAsQC0ALMAswC0ALUAtgC3ALgAuAC3ALkAtwC6ALkAuQC6ALsAvAC9AL4AvgC9AL8AvQDAAL8AvwDAAMEAwADCAMEAwQDCAMMAxADFAMYAxgDFAMcAxQDIAMcAxwDIAMkAygDLAMwAzADLAM0AywDOAM0AzQDOAM8A0ADRANIA0gDRANMA0QDUANMA0wDUANUA1ADWANUA1QDWANcA2ADZANoA2gDZANsA2QDcANsA2wDcAN0A3gDfAOAA4ADfAOEA3wDiAOEA4QDiAOMA4gDkAOMA4wDkAOUA5gDnAOgA6ADnAOkA5wDqAOkA6QDqAOsA7ADtAO4A7gDtAO8A7QDwAO8A7wDwAPEA8gDzAPQA9ADzAPUA8wD2APUA9QD2APcA9gD4APcA9wD4APkA+gD7APwA/AD7AP0A+wD+AP0A/QD+AP8A"),
+"material": SubResource("WeatherMaterial3D_tfuff"),
+"name": "Wood and stems",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 256,
+"vertex_data": PackedByteArray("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")
+}]
+
+[sub_resource type="WeatherMaterial3D" id="WeatherMaterial3D_h6jce"]
+resource_name = "Wood and stems"
+transparency = 2
+alpha_scissor_threshold = 0.44
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("4_s60i7")
+metallic_texture = ExtResource("2_gvgei")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_gvgei")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_dbibr")
+ao_enabled = true
+ao_texture = ExtResource("2_gvgei")
+texture_repeat = false
+foliage_wind = Vector4(0, 0.6432, 0.0016465919, 0.1344)
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_kj4dq"]
+_surfaces = [{
+"aabb": AABB(-0.58880377, 0, -0.48667288, 1.1493144, 0.6432, 1.0627105),
+"attribute_data": PackedByteArray("xODDPPS+8z7E4MM8xXLFPvS+8z70vvM+9L7zPsVyxT7E4MM8lySXPvS+8z6XJJc+xODDPNKwUT70vvM+0rBRPsTgwzzqMOo99L7zPuow6j3E4MM8xODDPPS+8z7E4MM8hh8GP/S+8z6GHwY/xXLFPvrfeT/0vvM++t95P8VyxT6GHwY/lySXPvrfeT+XJJc+hh8GP9KwUT7633k/0rBRPoYfBj/qMOo9+t95P+ow6j2GHwY/xODDPPrfeT/E4MM8xODDPPrfeT/E4MM847hiP/S+8z7633k/9L7zPuO4Yj/E4MM8zJJLP/S+8z7Mkks/xODDPLRsND/0vvM+tGw0P8TgwzydRR0/9L7zPp1FHT/E4MM8hh8GP/S+8z6GHwY/hh8GP/rfeT+GHwY/47hiP/rfeT/633k/+t95P+O4Yj+GHwY/zJJLP/rfeT/Mkks/hh8GP7RsND/633k/tGw0P4YfBj+dRR0/+t95P51FHT+GHwY/hh8GP/rfeT+GHwY/"),
+"format": 34359742487,
+"index_count": 120,
+"index_data": PackedByteArray("AAABAAIAAgABAAMAAQAEAAMAAwAEAAUABAAGAAUABQAGAAcABgAIAAcABwAIAAkACAAKAAkACQAKAAsADAANAA4ADgANAA8ADQAQAA8ADwAQABEAEAASABEAEQASABMAEgAUABMAEwAUABUAFAAWABUAFQAWABcAGAAZABoAGgAZABsAGQAcABsAGwAcAB0AHAAeAB0AHQAeAB8AHgAgAB8AHwAgACEAIAAiACEAIQAiACMAJAAlACYAJgAlACcAJQAoACcAJwAoACkAKAAqACkAKQAqACsAKgAsACsAKwAsAC0ALAAuAC0ALQAuAC8A"),
+"material": SubResource("WeatherMaterial3D_h6jce"),
+"name": "Wood and stems",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("2LsWvwAAAABa/DY92LsWvzS6Az5a/DY9n30PPwAAAABa/DY9n30PPzS6Az5a/DY92LsWvzS6gz5a/DY9n30PPzS6gz5a/DY92LsWv0+XxT5a/DY9n30PP0+XxT5a/DY92LsWvzS6Az9a/DY9n30PPzS6Az9a/DY92LsWv8GoJD9a/DY9n30PP8GoJD9a/DY96etnvAAAAAAwLfm+6etnvDS6Az4wLfm+6etnvAAAAAA0dxM/6etnvDS6Az40dxM/6etnvDS6gz4wLfm+6etnvDS6gz40dxM/6etnvE+XxT4wLfm+6etnvE+XxT40dxM/6etnvDS6Az8wLfm+6etnvDS6Az80dxM/6etnvMGoJD8wLfm+6etnvMGoJD80dxM/uEXbvgAAAAAwLfm+a2jrvjS6Az5VQOe+rr0OPwAAAAAETM0+L6sGPzS6Az7dON8+ao37vjS6gz56U9W+XjH9PjS6gz63JfE+D9gFv0+XxT6hZsO+rQ7tPk+XxT5IiQE/j+oNvzS6Az/GebG+rencPjS6Az+2fwo/D/0Vv8GoJD/rjJ+++cbMPsGoJD80dxM/J4+cPgAAAAAwLfm+lX2uPjS6Az5OCem+lFcCvwAAAADeONY+B8PyvjS6Az7BXOY+t2nAPjS6gz5s5di+5NbgvjS6gz6igPY+KFjSPk+XxT6Lwci+dujOvk+XxT5CUgM/R0TkPjS6Az+pnbi+VPy8vjS6Az8zZAs/aTD2PsGoJD/Heai+5g2rvsGoJD80dxM/+n//f/r//z/6f/9/+v//P/p//3/6//8/+n//f/r//z/6f/9/+v//P/p//3/6//8/+n//f/r//z/6f/9/+v//P/p//3/6//8/+n//f/r//z/6f/9/+v//P/p//3/6//8/AAD8f/1//z8AAPx//X//PwAA/H/9f/8/AAD8f/1//z8AAPx//X//PwAA/H/9f/8/AAD8f/1//z8AAPx//X//PwAA/H/9f/8/AAD8f/1//z8AAPx//X//PwAA/H/9f/8/10+jZVnD/z/XT6NlWcP/P9dPo2VZw/8/10+jZVnD/z/XT6NlWcP/P9dPo2VZw/8/10+jZVnD/z/XT6NlWcP/P9dPo2VZw/8/10+jZVnD/z/XT6NlWcP/P9dPo2VZw/8/XBqDylpDAEBcGoPKWkMAQFwag8paQwBAXBqDylpDAEBcGoPKWkMAQFwag8paQwBAXBqDylpDAEBcGoPKWkMAQFwag8paQwBAXBqDylpDAEBcGoPKWkMAQFwag8paQwBA")
+}]
+
+[sub_resource type="PackedScene" id="PackedScene_4sray"]
+resource_name = "Leafless Low Scrub Spreading"
+[node name="Leafless Low Scrub Spreading" type="Node3D" unique_id=201364036]
+metadata/flora_variation = {
+&"appearance": "normal",
+&"card_fraction": 1.0,
+&"form": "",
+&"height_scale": 0.96,
+&"plant_type": 1,
+&"preset": "leafless-low-scrub",
+&"receive_weather": true,
+&"season": "summer",
+&"seed": 3105,
+&"spread": 1.15,
+&"wind_enabled": true
+}
+metadata/flora_source = "res://models/vegetation/plants/leafless_low_scrub/leafless_low_scrub_02.gltf"
+metadata/wind_height_weights = {
+"bend": [[0.0, 0.0], [0.04, 0.015], [0.08, 0.095], [0.13, 0.216], [0.25, 0.4], [0.45, 0.64], [0.7, 0.86], [1.0, 1.0]],
+"flutter": [[0.0, 0.0], [0.25, 0.3], [0.5, 0.78], [0.75, 1.0], [1.0, 1.0]]
+}
+metadata/wind_height_defaults = {
+"bend": [[0.0, 0.0], [0.04, 0.015], [0.08, 0.095], [0.13, 0.216], [0.25, 0.4], [0.45, 0.64], [0.7, 0.86], [1.0, 1.0]],
+"flutter": [[0.0, 0.0], [0.25, 0.3], [0.5, 0.78], [0.75, 1.0], [1.0, 1.0]]
+}
+metadata/flora_tags = PackedStringArray("Desert", "Dry", "Dunes", "Shrub", "Shrubland")
+metadata/wind_height_channels = ["bend", "flutter"]
+metadata/_crimson_generated_plant = true
+
+[node name="Wood and stems" type="MeshInstance3D" parent="." unique_id=51626092]
+cast_shadow = 0
+extra_cull_margin = 0.0681003
+mesh = SubResource("ArrayMesh_1mwqd")
+
+[node name="CastShadow" type="MeshInstance3D" parent="." unique_id=1913097341]
+cast_shadow = 3
+extra_cull_margin = 0.0681003
+mesh = SubResource("ArrayMesh_kj4dq")
+
+[resource]
+resource_name = "Leafless Low Scrub Spreading"
+source = SubResource("PackedScene_4sray")
+tags = PackedStringArray("Desert", "Dry", "Dunes", "Shrub", "Shrubland")

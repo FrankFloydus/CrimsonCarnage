@@ -14,7 +14,6 @@
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/low_shrub_material.tres" id="leaf_material"]
 [ext_resource type="Mesh" path="res://addons/dynamic_sky/demo/landscape/vegetation/straw_seedheads.obj" id="seedheads"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/seedhead_material.tres" id="seed_material"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/weather_surface.gd" id="weather"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/foliage_wind.tscn" id="wind"]
 
 [sub_resource type="MultiMesh" id="Fern_0"]
@@ -183,8 +182,7 @@ transform = Transform3D(13.14540, 2.17376, -4.29805, -1.57073, 8.33277, -0.58967
 mesh = ExtResource("outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="TrailWall"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="TrailWall"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -199,8 +197,7 @@ transform = Transform3D(16.72259, -2.58650, 8.64089, 0.26288, 11.62354, 2.97056,
 mesh = ExtResource("outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="UpperShoulder"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="UpperShoulder"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -215,8 +212,7 @@ transform = Transform3D(28.39491, 7.06618, -12.95369, -6.67722, 22.95524, -2.114
 mesh = ExtResource("outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="RidgeMass"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="RidgeMass"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -231,8 +227,7 @@ transform = Transform3D(12.91826, 2.66116, 4.69435, -1.87441, 8.80103, 0.16895, 
 mesh = ExtResource("outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="WestFracture"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="WestFracture"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -247,8 +242,7 @@ transform = Transform3D(2.17751, -0.46068, -2.01153, 0.38673, 1.55127, 0.06336, 
 mesh = ExtResource("small_outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="TrailBlock"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="TrailBlock"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -263,8 +257,7 @@ transform = Transform3D(1.90413, 0.21787, 0.85839, -0.04351, 0.98711, -0.15402, 
 mesh = ExtResource("small_outcrop")
 material_override = ExtResource("outcrop_material")
 
-[node name="WeatherResponse" type="Node" parent="BeddedStone"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="BeddedStone"]
 wetting_seconds = 5.0
 snow_seconds = 8.0
 
@@ -279,8 +272,7 @@ transform = Transform3D(0.17255, -0.06962, 0.08920, 0.04894, 0.09809, -0.01811, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus00"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus00"]
 snow_seconds = 8.0
 
 [node name="Talus01" type="MeshInstance3D" parent="."]
@@ -288,8 +280,7 @@ transform = Transform3D(0.29470, -0.00315, 0.07714, 0.01569, 0.15422, -0.05366, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus01"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus01"]
 snow_seconds = 8.0
 
 [node name="Talus02" type="MeshInstance3D" parent="."]
@@ -297,8 +288,7 @@ transform = Transform3D(0.52887, 0.20254, -0.09001, -0.09255, 0.28098, 0.08847, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus02"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus02"]
 snow_seconds = 8.0
 
 [node name="Talus03" type="MeshInstance3D" parent="."]
@@ -306,8 +296,7 @@ transform = Transform3D(0.20483, -0.06862, 0.07631, 0.02645, 0.11584, 0.03318, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus03"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus03"]
 snow_seconds = 8.0
 
 [node name="Talus04" type="MeshInstance3D" parent="."]
@@ -315,8 +304,7 @@ transform = Transform3D(0.24284, -0.02980, 0.05343, 0.02074, 0.13160, -0.02086, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus04"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus04"]
 snow_seconds = 8.0
 
 [node name="Talus05" type="MeshInstance3D" parent="."]
@@ -324,8 +312,7 @@ transform = Transform3D(0.72646, 0.06883, 0.01530, -0.03350, 0.37708, -0.10556, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus05"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus05"]
 snow_seconds = 8.0
 
 [node name="Talus06" type="MeshInstance3D" parent="."]
@@ -333,8 +320,7 @@ transform = Transform3D(0.46372, 0.00811, 0.17618, 0.01899, 0.25918, -0.06190, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus06"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus06"]
 snow_seconds = 8.0
 
 [node name="Talus07" type="MeshInstance3D" parent="."]
@@ -342,8 +328,7 @@ transform = Transform3D(0.42553, -0.05671, 0.09732, 0.02991, 0.23504, 0.00621, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus07"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus07"]
 snow_seconds = 8.0
 
 [node name="Talus08" type="MeshInstance3D" parent="."]
@@ -351,8 +336,7 @@ transform = Transform3D(0.69611, 0.07509, 0.24357, -0.02497, 0.39517, -0.05048, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus08"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus08"]
 snow_seconds = 8.0
 
 [node name="Talus09" type="MeshInstance3D" parent="."]
@@ -360,8 +344,7 @@ transform = Transform3D(0.43069, -0.07183, -0.02400, 0.03223, 0.21958, -0.07870,
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus09"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus09"]
 snow_seconds = 8.0
 
 [node name="Talus10" type="MeshInstance3D" parent="."]
@@ -369,8 +352,7 @@ transform = Transform3D(0.28103, 0.01010, -0.06766, 0.00877, 0.14429, 0.05796, 0
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus10"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus10"]
 snow_seconds = 8.0
 
 [node name="Talus11" type="MeshInstance3D" parent="."]
@@ -378,8 +360,7 @@ transform = Transform3D(0.39578, -0.10271, 0.01544, 0.04853, 0.19914, 0.08082, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus11"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus11"]
 snow_seconds = 8.0
 
 [node name="Talus12" type="MeshInstance3D" parent="."]
@@ -387,8 +368,7 @@ transform = Transform3D(0.35953, 0.00383, -0.13365, -0.02274, 0.19765, -0.05550,
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus12"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus12"]
 snow_seconds = 8.0
 
 [node name="Talus13" type="MeshInstance3D" parent="."]
@@ -396,8 +376,7 @@ transform = Transform3D(0.68940, 0.25617, -0.19145, -0.11803, 0.38219, 0.08634, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus13"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus13"]
 snow_seconds = 8.0
 
 [node name="Talus14" type="MeshInstance3D" parent="."]
@@ -405,8 +384,7 @@ transform = Transform3D(0.72237, 0.20747, -0.08792, -0.08883, 0.37049, 0.14444, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus14"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus14"]
 snow_seconds = 8.0
 
 [node name="Talus15" type="MeshInstance3D" parent="."]
@@ -414,8 +392,7 @@ transform = Transform3D(0.15854, -0.01637, 0.00032, 0.00827, 0.08065, 0.02816, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus15"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus15"]
 snow_seconds = 8.0
 
 [node name="Talus16" type="MeshInstance3D" parent="."]
@@ -423,8 +400,7 @@ transform = Transform3D(0.54499, -0.16645, 0.09288, 0.06391, 0.27811, 0.12338, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus16"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus16"]
 snow_seconds = 8.0
 
 [node name="Talus17" type="MeshInstance3D" parent="."]
@@ -432,8 +408,7 @@ transform = Transform3D(0.48120, -0.12307, -0.13729, 0.05476, 0.26774, -0.04808,
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus17"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus17"]
 snow_seconds = 8.0
 
 [node name="Talus18" type="MeshInstance3D" parent="."]
@@ -441,8 +416,7 @@ transform = Transform3D(0.37046, -0.08777, 0.08207, 0.05485, 0.19949, -0.03426, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus18"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus18"]
 snow_seconds = 8.0
 
 [node name="Talus19" type="MeshInstance3D" parent="."]
@@ -450,8 +424,7 @@ transform = Transform3D(0.27697, -0.03184, 0.08648, 0.03313, 0.14422, -0.05299, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus19"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus19"]
 snow_seconds = 8.0
 
 [node name="Talus20" type="MeshInstance3D" parent="."]
@@ -459,8 +432,7 @@ transform = Transform3D(0.26932, 0.02064, 0.03152, -0.01201, 0.14576, 0.00714, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus20"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus20"]
 snow_seconds = 8.0
 
 [node name="Talus21" type="MeshInstance3D" parent="."]
@@ -468,8 +440,7 @@ transform = Transform3D(0.66503, 0.26126, 0.04191, -0.13795, 0.35760, -0.04021, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus21"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus21"]
 snow_seconds = 8.0
 
 [node name="Talus22" type="MeshInstance3D" parent="."]
@@ -477,8 +448,7 @@ transform = Transform3D(0.45436, -0.06691, 0.06900, 0.02270, 0.23604, 0.07940, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus22"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus22"]
 snow_seconds = 8.0
 
 [node name="Talus23" type="MeshInstance3D" parent="."]
@@ -486,8 +456,7 @@ transform = Transform3D(0.63298, -0.17371, -0.13607, 0.10976, 0.33310, 0.08536, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus23"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus23"]
 snow_seconds = 8.0
 
 [node name="Talus24" type="MeshInstance3D" parent="."]
@@ -495,8 +464,7 @@ transform = Transform3D(0.29868, 0.12672, 0.08077, -0.07173, 0.16501, 0.00639, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus24"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus24"]
 snow_seconds = 8.0
 
 [node name="Talus25" type="MeshInstance3D" parent="."]
@@ -504,8 +472,7 @@ transform = Transform3D(0.32183, 0.00182, 0.09513, -0.00928, 0.17829, 0.02800, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus25"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus25"]
 snow_seconds = 8.0
 
 [node name="Talus26" type="MeshInstance3D" parent="."]
@@ -513,8 +480,7 @@ transform = Transform3D(0.39508, 0.02568, 0.06637, -0.01649, 0.21501, 0.01496, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus26"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus26"]
 snow_seconds = 8.0
 
 [node name="Talus27" type="MeshInstance3D" parent="."]
@@ -522,8 +488,7 @@ transform = Transform3D(0.67520, -0.15389, 0.15373, 0.08843, 0.37121, -0.01681, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus27"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus27"]
 snow_seconds = 8.0
 
 [node name="Talus28" type="MeshInstance3D" parent="."]
@@ -531,8 +496,7 @@ transform = Transform3D(0.45967, 0.18861, 0.14306, -0.09749, 0.25922, -0.02850, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus28"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus28"]
 snow_seconds = 8.0
 
 [node name="Talus29" type="MeshInstance3D" parent="."]
@@ -540,8 +504,7 @@ transform = Transform3D(0.59821, 0.04264, 0.12550, -0.00535, 0.31927, -0.08299, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus29"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus29"]
 snow_seconds = 8.0
 
 [node name="Talus30" type="MeshInstance3D" parent="."]
@@ -549,8 +512,7 @@ transform = Transform3D(0.49215, -0.09048, -0.02644, 0.05075, 0.25577, 0.06934, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus30"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus30"]
 snow_seconds = 8.0
 
 [node name="Talus31" type="MeshInstance3D" parent="."]
@@ -558,8 +520,7 @@ transform = Transform3D(0.44196, -0.06364, -0.06576, 0.03386, 0.24060, -0.00532,
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus31"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus31"]
 snow_seconds = 8.0
 
 [node name="Talus32" type="MeshInstance3D" parent="."]
@@ -567,8 +528,7 @@ transform = Transform3D(0.32922, 0.08328, 0.14438, -0.04458, 0.19338, -0.00989, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus32"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus32"]
 snow_seconds = 8.0
 
 [node name="Talus33" type="MeshInstance3D" parent="."]
@@ -576,8 +536,7 @@ transform = Transform3D(0.63686, 0.24586, 0.14199, -0.13522, 0.35026, 0.00000, -
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus33"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus33"]
 snow_seconds = 8.0
 
 [node name="Talus34" type="MeshInstance3D" parent="."]
@@ -585,8 +544,7 @@ transform = Transform3D(0.47500, 0.15368, -0.05713, -0.07737, 0.25551, 0.04404, 
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus34"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus34"]
 snow_seconds = 8.0
 
 [node name="Talus35" type="MeshInstance3D" parent="."]
@@ -594,8 +552,7 @@ transform = Transform3D(0.27184, -0.07524, -0.08973, 0.02608, 0.15009, -0.04686,
 mesh = ExtResource("stone")
 material_override = ExtResource("stone_material")
 
-[node name="WeatherResponse" type="Node" parent="Talus35"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Talus35"]
 snow_seconds = 8.0
 
 [node name="FallenBranch0" type="MeshInstance3D" parent="."]
@@ -603,8 +560,7 @@ transform = Transform3D(0.97082, 0.00000, -0.70534, 0.00000, 1.20000, 0.00000, 0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch0"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch0"]
 snow_seconds = 8.0
 
 [node name="FallenBranch1" type="MeshInstance3D" parent="."]
@@ -612,8 +568,7 @@ transform = Transform3D(0.75641, 0.00000, 0.26045, 0.00000, 0.80000, 0.00000, -0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch1"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch1"]
 snow_seconds = 8.0
 
 [node name="FallenBranch2" type="MeshInstance3D" parent="."]
@@ -621,8 +576,7 @@ transform = Transform3D(0.21631, 0.00000, -0.66574, 0.00000, 0.70000, 0.00000, 0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch2"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch2"]
 snow_seconds = 8.0
 
 [node name="FallenBranch3" type="MeshInstance3D" parent="."]
@@ -630,8 +584,7 @@ transform = Transform3D(1.32442, 0.00000, -0.70421, 0.00000, 1.50000, 0.00000, 0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch3"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch3"]
 snow_seconds = 8.0
 
 [node name="FallenBranch4" type="MeshInstance3D" parent="."]
@@ -639,8 +592,7 @@ transform = Transform3D(0.91194, 0.00000, 0.61511, 0.00000, 1.10000, 0.00000, -0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch4"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch4"]
 snow_seconds = 8.0
 
 [node name="FallenBranch5" type="MeshInstance3D" parent="."]
@@ -648,8 +600,7 @@ transform = Transform3D(0.79221, 0.00000, -0.11134, 0.00000, 0.80000, 0.00000, 0
 mesh = ExtResource("wood")
 material_override = ExtResource("wood_material")
 
-[node name="WeatherResponse" type="Node" parent="FallenBranch5"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="FallenBranch5"]
 snow_seconds = 8.0
 
 [node name="Fern0" type="MultiMeshInstance3D" parent="."]
@@ -659,8 +610,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_0")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern0"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern0"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern0" instance=ExtResource("wind")]
@@ -675,8 +625,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_1")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern1"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern1"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern1" instance=ExtResource("wind")]
@@ -691,8 +640,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_2")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern2"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern2"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern2" instance=ExtResource("wind")]
@@ -707,8 +655,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_3")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern3"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern3"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern3" instance=ExtResource("wind")]
@@ -723,8 +670,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_4")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern4"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern4"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern4" instance=ExtResource("wind")]
@@ -739,8 +685,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_5")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern5"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern5"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern5" instance=ExtResource("wind")]
@@ -755,8 +700,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_6")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern6"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern6"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern6" instance=ExtResource("wind")]
@@ -771,8 +715,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("Fern_7")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Fern7"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Fern7"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Fern7" instance=ExtResource("wind")]
@@ -787,8 +730,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_0")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub0"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub0"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub0" instance=ExtResource("wind")]
@@ -803,8 +745,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_1")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub1"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub1"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub1" instance=ExtResource("wind")]
@@ -819,8 +760,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_2")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub2"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub2"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub2" instance=ExtResource("wind")]
@@ -835,8 +775,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_3")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub3"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub3"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub3" instance=ExtResource("wind")]
@@ -851,8 +790,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_4")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub4"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub4"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub4" instance=ExtResource("wind")]
@@ -867,8 +805,7 @@ material_override = ExtResource("leaf_material")
 multimesh = SubResource("LowShrub_5")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="LowShrub5"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="LowShrub5"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="LowShrub5" instance=ExtResource("wind")]
@@ -883,8 +820,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_0")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads0"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads0"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads0" instance=ExtResource("wind")]
@@ -899,8 +835,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_1")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads1"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads1"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads1" instance=ExtResource("wind")]
@@ -915,8 +850,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_2")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads2"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads2"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads2" instance=ExtResource("wind")]
@@ -931,8 +865,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_3")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads3"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads3"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads3" instance=ExtResource("wind")]
@@ -947,8 +880,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_4")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads4"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads4"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads4" instance=ExtResource("wind")]
@@ -963,8 +895,7 @@ material_override = ExtResource("seed_material")
 multimesh = SubResource("Seedheads_5")
 extra_cull_margin = 0.4
 
-[node name="WeatherResponse" type="Node" parent="Seedheads5"]
-script = ExtResource("weather")
+[node name="WeatherResponse" type="DynamicSkySurface" parent="Seedheads5"]
 snow_seconds = 8.0
 
 [node name="FoliageWind" parent="Seedheads5" instance=ExtResource("wind")]

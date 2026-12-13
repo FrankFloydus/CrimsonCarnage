@@ -35,7 +35,7 @@ Use a shared, descriptive stem for every map in a texture set. Add the exact map
 | `_E` | Emission | `dungeon_stone_E.png` |
 | `_Opacity` | Separate opacity mask | `coconut_palm_fronds_Opacity.png` |
 
-In an ORM image, the red channel carries ambient occlusion, green carries roughness, and blue carries metallic. An albedo image can also carry cutout opacity in its alpha channel. Keep `_A` on that image and use `_Opacity` for a separate file. Foliage atlases keep the same UV layout across the material maps. [Godot ORM channel usage](../../godot/scene/resources/material.cpp) · [Vegetation pipeline](vegetation_pipeline.md)
+In an ORM image, the red channel carries ambient occlusion, green carries roughness, and blue carries metallic. An albedo image can also carry cutout opacity in its alpha channel. Keep `_A` on that image and use `_Opacity` for a separate file. Foliage atlases keep the same UV layout across the material maps. [Godot ORM channel usage](../../DreadEngine/scene/resources/material.cpp) · [Vegetation pipeline](vegetation_pipeline.md)
 
 During export or import, give the maps their shared stem and final suffix before wiring the material. Bind each map to its intended slot, check the normal-map import settings, and keep numeric masks and packed channels in the material's data color space. Check that opacity survives when the material uses alpha cutout. Descriptive names also apply to UI images, environment images, and effect masks that serve a purpose outside a material texture set.
 

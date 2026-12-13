@@ -1,10 +1,7 @@
-[gd_resource type="Resource" script_class="DynamicSkyCloudSettings" format=3 uid="uid://dokrfuktlypoe"]
+[gd_resource type="DynamicSkyCloudSettings" format=3 uid="uid://dokrfuktlypoe"]
 
-[ext_resource type="Script" uid="uid://d4bfhkjhdlu88" path="res://addons/dynamic_sky/rendering/cloud_modes/cloud_settings.gd" id="1_settings"]
-[ext_resource type="Script" uid="uid://bs8aj3bkf2xau" path="res://addons/dynamic_sky/rendering/cloud_modes/volumetric_cloud_layer.gd" id="1_utbll"]
 
 [resource]
 resource_local_to_scene = true
 resource_name = "Cloud Settings"
-script = ExtResource("1_settings")
 randomize_starting_formation = true

@@ -1,0 +1,12 @@
+[gd_resource type="WorldSoundDescriptor" format=3]
+
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/wind_whistle_residual.wav" id="1"]
+
+[resource]
+resource_name = "Storm Gust"
+stream = ExtResource("1")
+bus = &"Weather"
+gain_db = -12.0
+unit_size = 10.0
+max_distance = 55.0
+max_polyphony = 1

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" load_steps=7 format=3]
+
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/plants.tres" id="1_plants"]
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/trees.tres" id="2_trees"]
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/palms.tres" id="3_palms"]
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/leafless_low_scrub.tres" id="4_scrub"]
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/coconut_palm_01.tres" id="5_coconut_01"]
+[ext_resource type="CurveXYZTexture" path="res://vegetation/_shared/wind_height_weights/coconut_palm_02.tres" id="6_coconut_02"]
+
+[resource]
+resource_name = "Vegetation Wind Height Profiles"
+metadata/profiles = {
+"palms": ExtResource("3_palms"),
+"plants": ExtResource("1_plants"),
+"plants/leafless_low_scrub": ExtResource("4_scrub"),
+"trees": ExtResource("2_trees"),
+"trees/coconut_palm/coconut_palm_01": ExtResource("5_coconut_01"),
+"trees/coconut_palm/coconut_palm_02": ExtResource("6_coconut_02")
+}

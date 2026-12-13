@@ -1,9 +1,7 @@
-[gd_resource type="Resource" script_class="DynamicSkyLookSettings" format=3]
+[gd_resource type="DynamicSkyLookSettings" format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/rendering/sky_look_settings.gd" id="1_settings"]
 
 [resource]
 resource_local_to_scene = true
 resource_name = "UDW Comparison Sky Look"
-script = ExtResource("1_settings")
 night_sky_glow = 0.0567

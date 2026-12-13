@@ -2,7 +2,6 @@
 
 [ext_resource type="Mesh" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/young_fern_frond_near.obj" id="mesh"]
 [ext_resource type="Material" path="res://addons/dynamic_sky/demo/landscape/vegetation/ground_plants/frond_material.tres" id="material"]
-[ext_resource type="Script" path="res://addons/dynamic_sky/surfaces/weather_surface.gd" id="weather"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/weather/wind/foliage_wind.tscn" id="wind"]
 
 [node name="YoungFernFrond" type="MeshInstance3D"]
@@ -13,8 +12,7 @@ extra_cull_margin = 0.30
 visibility_range_end = 80.0
 visibility_range_end_margin = 6.0
 
-[node name="Weather" type="Node" parent="."]
-script = ExtResource("weather")
+[node name="Weather" type="DynamicSkySurface" parent="."]
 snow_seconds = 14.0
 
 [node name="FoliageWind" parent="." instance=ExtResource("wind")]

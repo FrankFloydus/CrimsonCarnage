@@ -1,0 +1,7 @@
+[gd_resource type="WorldAcousticSpaceProfile" format=3]
+
+[ext_resource type="WorldReverbProfile" path="res://data/audio/reverb_profiles/stone_hall.tres" id="1"]
+
+[resource]
+resource_name = "Stone Hall"
+reverb = ExtResource("1")

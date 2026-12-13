@@ -1,0 +1,19 @@
+[gd_resource type="AudioStreamRandomizer" format=3]
+
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_1.wav" id="1_thunder"]
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_2.wav" id="2_thunder"]
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_3.wav" id="3_thunder"]
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_4.wav" id="4_thunder"]
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_5.wav" id="5_thunder"]
+[ext_resource type="AudioStream" path="res://addons/dynamic_sky/audio/clips/unreal/CloseThunder_6.wav" id="6_thunder"]
+
+[resource]
+resource_name = "Unreal Close Thunder"
+playback_mode = 0
+streams_count = 6
+stream_0/stream = ExtResource("1_thunder")
+stream_1/stream = ExtResource("2_thunder")
+stream_2/stream = ExtResource("3_thunder")
+stream_3/stream = ExtResource("4_thunder")
+stream_4/stream = ExtResource("5_thunder")
+stream_5/stream = ExtResource("6_thunder")

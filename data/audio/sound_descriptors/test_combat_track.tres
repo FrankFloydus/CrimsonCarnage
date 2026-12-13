@@ -1,0 +1,10 @@
+[gd_resource type="WorldSoundDescriptor" format=3]
+
+[ext_resource type="AudioStream" path="res://data/audio/clips/dust_and_steel.ogg" id="1_recording"]
+
+[resource]
+resource_name = "Dust and Steel"
+stream = ExtResource("1_recording")
+bus = &"Music"
+gain_db = -0.5
+loop = true

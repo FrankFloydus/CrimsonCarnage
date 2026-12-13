@@ -1,13 +1,11 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/precipitation/rain/contact_normals/rain_contact_normal_field.gd" id="1_field"]
 
 [sub_resource type="Environment" id="Environment_linear_black"]
 background_mode = 1
 background_color = Color(0, 0, 0, 1)
 
-[node name="RainContactNormalField" type="Node3D"]
-script = ExtResource("1_field")
+[node name="RainContactNormalField" type="SkyRainContactFieldNative"]
 
 [node name="Field" type="SubViewport" parent="."]
 own_world_3d = true

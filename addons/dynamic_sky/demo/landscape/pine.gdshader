@@ -15,8 +15,9 @@ varying vec3 crown_position;
 void vertex() {
 	model_height = VERTEX.y;
 	crown_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float flutter_mask = smoothstep(0.07, 0.54, length(VERTEX.xz)) * (1.0 - step(1.10, UV.x));
-	VERTEX = dynamic_sky_bend_foliage(VERTEX, MODEL_MATRIX, TIME, flutter_mask);
+	float flexible = smoothstep(0.07, 0.54, length(VERTEX.xz)) * (1.0 - step(1.10, UV.x));
+	VERTEX = dynamic_sky_bend_weighted_foliage(VERTEX, MODEL_MATRIX, TIME, vec2(flexible, flexible * flexible),
+		dynamic_sky_wind_velocity, dynamic_sky_foliage_settings);
 }
 
 void fragment() {

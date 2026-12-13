@@ -1,4 +1,5 @@
 #include "GeneratorDialog.h"
+#include "AuthoringSection.h"
 
 #include "Appearance.h"
 #include "AuthoringNumberBox.h"
@@ -24,8 +25,6 @@
 #include <QRandomGenerator>
 #include <QSaveFile>
 #include <QScrollArea>
-#include <QScopedValueRollback>
-#include <QScopeGuard>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
@@ -246,7 +245,6 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
     previewLayout->setContentsMargins(0, 0, 0, 0);
     auto *viewportToolbar = new QHBoxLayout;
     if (!inspection) {
-        viewportToolbar->addWidget(new QLabel(tr("Godot Preview"), previewToolbar_));
         viewportToolbar->addStretch();
     }
     auto *viewLabel = new QLabel(tr("View"), previewToolbar_);
@@ -282,6 +280,10 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
     });
     previewSettings_ = new PreviewEnvironmentPanel(previewToolbar_);
     previewSettings_->setChangedCallback([this] { queueEnvironment(); });
+    if (!inspection) {
+        viewportToolbar->insertWidget(0, authoringSection(previewSettings_, QStringLiteral("generatorLighting"),
+                tr("Lighting and Weather"), tr("Show preview weather, time and lighting controls.")));
+    }
     previewLayout->addWidget(previewSettings_);
     if (inspection) {
         buildInspection(*layout);
@@ -296,7 +298,8 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         auto *scroll = new QScrollArea(splitter);
         scroll->setObjectName(QStringLiteral("generatorSidebar"));
         scroll->setWidgetResizable(true);
-        scroll->setMinimumWidth(348);
+        scroll->setMinimumWidth(320);
+        scroll->setFrameShape(QFrame::NoFrame);
         auto *sidebar = new QWidget(scroll);
         auto *sidebarLayout = new QVBoxLayout(sidebar);
         sidebarLayout->setContentsMargins(6, 6, 6, 6);
@@ -306,9 +309,29 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         auto *settings = new QVBoxLayout(controls_);
         settings->setContentsMargins(0, 0, 0, 0);
         auto *fields = new QFormLayout;
+        fields->setRowWrapPolicy(QFormLayout::WrapLongRows);
+        fields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         settings->addLayout(fields);
+        const auto section = [this, settings](const QString &id, const QString &title, const QString &help,
+                                     bool expanded, QToolButton **toggle = nullptr) {
+            auto *panel = new QWidget(controls_);
+            auto *form = new QFormLayout(panel);
+            form->setContentsMargins(8, 0, 0, 0);
+            form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+            form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+            auto *header = authoringSection(panel, id, title, help, expanded);
+            settings->addWidget(header, 0, Qt::AlignLeft);
+            settings->addWidget(panel);
+            if (toggle) {
+                *toggle = header;
+                header->hide();
+            }
+            return form;
+        };
         preset_ = new QComboBox(controls_);
         preset_->setObjectName(QStringLiteral("generatorPreset"));
+        preset_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        preset_->setMinimumContentsLength(12);
         preset_->setToolTip(tr("Choose the kind of rock or mountain to generate. The preset supplies its starting dimensions and shape settings."));
         addField(*fields, tr("Preset"), *preset_);
         seed_ = new QSpinBox(controls_);
@@ -356,10 +379,20 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
             queuePreview();
         });
         dimensionLink_->setObjectName(QStringLiteral("generatorLinkDimensions"));
-        addField(*fields, tr("Dimensions"), *dimensionLink_);
+        fields = section(QStringLiteral("generatorSizeSection"), tr("Dimensions"),
+                         tr("Show the local X, Y and Z dimensions and their proportional link."), true);
+        addField(*fields, tr("Proportions"), *dimensionLink_);
         for (size_t index = 0; index < dimensions_.size(); ++index) {
             addSliderField(*fields, axes[index], *dimensions_[index]);
         }
+        shape_ = section(QStringLiteral("generatorShapeSection"), tr("Shape and Layout"),
+                         tr("Show shape controls for the selected preset."), true);
+        detail_ = section(QStringLiteral("generatorDetailSection"), tr("Surface and Erosion"),
+                          tr("Show erosion, weathering and surface detail for this preset."), false, &detailToggle_);
+        scatter_ = section(QStringLiteral("generatorScatterSection"), tr("Scatter"),
+                           tr("Show small rock count, size and distribution around the primary formation."), false, &scatterToggle_);
+        fields = section(QStringLiteral("generatorMeshSection"), tr("Mesh and Collision"),
+                         tr("Show mesh resolution, texture density and collision settings."), false);
         resolution_ = new QSpinBox(controls_);
         resolution_->setRange(16, 384);
         resolution_->setKeyboardTracking(false);
@@ -382,9 +415,6 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         collision_->setToolTip(tr("Build static collision from the generated rock mesh when saving a Godot scene."));
         fields->addRow(collision_);
         connect(collision_, &QCheckBox::toggled, this, &GeneratorDialog::queuePreview);
-        auto *shapeGroup = new QGroupBox(tr("Shape and Layout"), controls_);
-        shape_ = new QFormLayout(shapeGroup);
-        settings->addWidget(shapeGroup);
         sidebarLayout->addStretch();
         integratedPreview_ = new PreviewViewport(splitter);
         integratedPreview_->setObjectName(QStringLiteral("generatorPreview"));
@@ -578,9 +608,6 @@ void GeneratorDialog::buildInspection(QVBoxLayout &layout) {
         if (managedCollisions_ > 0) {
             saveCollision(QStringLiteral("remove"));
         } else {
-            const auto restorePreview = qScopeGuard([this] { syncPreviewWindow(); });
-            const QScopedValueRollback suspendPreview(previewSuspended_, true);
-            syncPreviewWindow();
             if (QMessageBox::question(this, tr("Disable Authored Collision"),
                     tr("Disable and save the authored collision on %1? You can restore it later.").arg(displayName_),
                     QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes) {
@@ -865,9 +892,8 @@ void GeneratorDialog::syncPreviewWindow() {
     if (!integratedPreview_) {
         return;
     }
-    const bool visible = integratedPreview_->isVisible() && !isMinimized() && !previewSuspended_;
-    const bool nativeVisible = integratedPreview_->syncNativeWindow(previewWindow_, visible);
-    const bool rendering = previewWindow_ ? nativeVisible : visible;
+    const bool rendering = previewWindow_ ? integratedPreview_->syncNativeWindow(previewWindow_)
+                                          : integratedPreview_->canPresent();
     if (!job_ || (publishedRendering_ && *publishedRendering_ == rendering)) {
         return;
     }
@@ -916,9 +942,16 @@ void GeneratorDialog::applyPreset() {
     resolutionSlider_->setPageStep(qMax(1, (maximum - resolution_->minimum()) / 10));
     resolution_->setValue(defaults.value(QStringLiteral("resolution")).toInt(128));
     parameters_.clear();
-    while (shape_->rowCount() > 0) {
-        shape_->removeRow(0);
+    for (auto *form : {shape_, detail_, scatter_}) {
+        while (form->rowCount() > 0) {
+            form->removeRow(0);
+        }
     }
+    static const QStringList surfaceKeys{
+        QStringLiteral("ruggedness"), QStringLiteral("detail_scale"), QStringLiteral("erosion"),
+        QStringLiteral("erosion_scale"), QStringLiteral("erosion_duration"), QStringLiteral("deposition"),
+        QStringLiteral("deposit_angle"), QStringLiteral("rock_softness"), QStringLiteral("top_roughness")
+    };
     const QJsonObject ranges = entry.value(QStringLiteral("ranges")).toObject();
     for (auto it = defaults.begin(); it != defaults.end(); ++it) {
         const QString key = it.key();
@@ -936,9 +969,17 @@ void GeneratorDialog::applyPreset() {
         const QString tooltip = mountainTooltip(key);
         field->setToolTip(tooltip.isEmpty() ? tr("Adjust %1 for the selected formation preset.").arg(parameterLabel(key).toLower()) : tooltip);
         parameters_.insert(key, field);
-        addSliderField(*shape_, parameterLabel(key), *field);
+        auto *form = key.startsWith(QStringLiteral("scatter_")) ? scatter_ :
+                (surfaceKeys.contains(key) ? detail_ : shape_);
+        addSliderField(*form, parameterLabel(key), *field);
         connect(field, &QDoubleSpinBox::valueChanged, this, &GeneratorDialog::queuePreview);
     }
+    const auto syncSection = [](QFormLayout *form, QToolButton *toggle) {
+        toggle->setVisible(form->rowCount() > 0);
+        form->parentWidget()->setVisible(form->rowCount() > 0 && toggle->isChecked());
+    };
+    syncSection(detail_, detailToggle_);
+    syncSection(scatter_, scatterToggle_);
     queuePreview();
 }
 
@@ -1029,9 +1070,6 @@ void GeneratorDialog::saveAsset() {
     if (!save_->isEnabled()) {
         return;
     }
-    const auto restorePreview = qScopeGuard([this] { syncPreviewWindow(); });
-    const QScopedValueRollback suspendPreview(previewSuspended_, true);
-    syncPreviewWindow();
     const QDir project(paths_.project);
     const QString base = modelRoot_.startsWith(QStringLiteral("res://")) ? modelRoot_.mid(6) : QStringLiteral("models");
     const QString subdirectory = base + QStringLiteral("/environment/mountains");

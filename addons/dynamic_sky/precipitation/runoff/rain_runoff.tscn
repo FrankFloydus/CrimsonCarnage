@@ -1,6 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://addons/dynamic_sky/precipitation/runoff/rain_runoff.gd" id="1_runoff"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/precipitation/runoff/rain_runoff_process.gdshader" id="2_process"]
 [ext_resource type="Shader" path="res://addons/dynamic_sky/precipitation/precipitation_draw.gdshader" id="3_draw"]
 [ext_resource type="PackedScene" path="res://addons/dynamic_sky/precipitation/rain_splashes.tscn" id="4_splashes"]
@@ -37,9 +36,8 @@ resource_local_to_scene = true
 shader = ExtResource("5_splash_process")
 shader_parameter/external_impacts = true
 
-[node name="RainRunoff" type="Path3D"]
+[node name="RainRunoff" type="DynamicSkyRainRunoff"]
 curve = SubResource("Curve3D_eave")
-script = ExtResource("1_runoff")
 
 [node name="Drops" type="GPUParticles3D" parent="."]
 layers = 524288
