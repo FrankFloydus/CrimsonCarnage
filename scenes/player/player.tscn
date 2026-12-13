@@ -1,23 +1,26 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://diyv1p8w7crld"]
 
-[ext_resource type="Script" path="res://scripts/player/first_person_explorer.gd" id="1_explorer"]
+[ext_resource type="Script" uid="uid://db3mcbivxs57" path="res://scripts/player/first_person_explorer.gd" id="1_explorer"]
+[ext_resource type="PackedScene" uid="uid://dppptq8qeiamp" path="res://scenes/effects/post_processing.tscn" id="2_dovo2"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
 radius = 0.35
 height = 1.8
 
-[node name="Player" type="CharacterBody3D"]
+[node name="Player" type="CharacterBody3D" unique_id=381046656]
 collision_mask = 3
 floor_snap_length = 0.3
 script = ExtResource("1_explorer")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.9, 0)
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=685558310]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 shape = SubResource("CapsuleShape3D_player")
 
-[node name="Look" type="Node3D" parent="."]
-position = Vector3(0, 1.62, 0)
+[node name="Look" type="Node3D" parent="." unique_id=392209013]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0)
 
-[node name="Camera3D" type="Camera3D" parent="Look"]
+[node name="Camera3D" type="Camera3D" parent="Look" unique_id=776635323]
 current = true
 fov = 50.0
+
+[node name="PostProcessing" parent="." unique_id=1720471692 instance=ExtResource("2_dovo2")]
