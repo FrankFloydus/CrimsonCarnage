@@ -81,6 +81,9 @@ func _exercise(map_path: String, profile_path: String) -> void:
 	_sky.time_of_day = 11.0
 	_sky.start_weather = load(PRESETS + "clear.tres")
 	level.add_child(_sky)
+	var stair := preload("res://models/environment/caves/rock_hugging_stair.tscn").instantiate()
+	level.add_child(stair)
+	var stone := stair.get_node("DressedStone") as MeshInstance3D
 	_camera = Camera3D.new()
 	root.add_child(_camera)
 	_camera.make_current()
@@ -115,6 +118,21 @@ func _exercise(map_path: String, profile_path: String) -> void:
 	var forced := await _move(0)
 	var forced_outside := await _move(28)
 	_check(forced.snow > 0.0 and is_equal_approx(forced.snow, forced_outside.snow), "The override followed a zone")
+	if DisplayServer.get_name() != "headless":
+		var settings := _sky.material_weather_settings
+		for preset in ["blizzard", "sandstorm"]:
+			for enabled in [true, false, true, false]:
+				_weather.apply({"weather": PRESETS + preset + ".tres", "weather_effects": enabled})
+				await _move(0)
+				var state: Variant = stone.get_instance_shader_parameter(&"dynamic_sky_weather")
+				print("Coating ", preset, " enabled ", enabled, " ", state)
+				if enabled:
+					_check(state is Vector4 and (state.y > 0 if preset == "blizzard" else state.z > 0),
+							"Missing deposit after enabling " + preset)
+				else:
+					_check(state == null or (state is Vector4 and state.is_zero_approx()),
+							"Residual deposit after disabling " + preset)
+				_check(settings.enabled, "Preview changed the shared material settings")
 	_check(_weather.apply({"weather": ""}).ok, "Cannot return to World")
 	var again := await _move(0)
 	_check(is_equal_approx(again.snow, light.snow), "World did not restore the region")

@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 #include "foliage_bend.gdshaderinc"
+#define DYNAMIC_SKY_PLANT_DEPOSITS
 #include "res://addons/dynamic_sky/surfaces/deposits/weather_deposits.gdshaderinc"
 
 group_uniforms Surface;
@@ -35,6 +36,7 @@ varying float plant_height_ratio;
 varying flat float clump_pigment;
 
 void vertex() {
+	dynamic_sky_deposit_anchor = vec4(mat3(MODEL_MATRIX) * VERTEX, INSTANCE_CUSTOM.x);
 	plant_height_ratio = clamp(VERTEX.y / max(plant_height, 0.01), 0.0, 1.0);
 	// Authored yaw and lean vary across plants. The orientation stays constant
 	// when the streaming origin shifts, so the pigment cannot jump at cell edges.

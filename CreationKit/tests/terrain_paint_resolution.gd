@@ -30,12 +30,16 @@ func _run() -> void:
 		ok = _probe()
 	elif mode == "partitions" and Engine.is_editor_hint():
 		ok = _partitions()
+	elif mode == "create_dense" and Engine.is_editor_hint():
+		ok = _create(128, 510)
 	elif mode == "create" and Engine.is_editor_hint():
 		var pitch := args[1].to_int() if args.size() > 1 else 1024
 		ok = _create(pitch)
 	elif FileAccess.file_exists(OWNER) and FileAccess.get_file_as_string(OWNER) == SCENE:
 		if mode == "cleanup":
 			ok = _cleanup()
+		elif mode == "startup" and not Engine.is_editor_hint():
+			ok = await _check_dense_startup()
 		elif mode in ["paint", "verify"] and not Engine.is_editor_hint():
 			ok = await _exercise(mode == "verify")
 	print("Paint resolution %s %s" % [mode, "PASS" if ok else "FAIL"])
@@ -165,7 +169,31 @@ func _check_gutters() -> bool:
 	return true
 
 
-func _create(pitch: int) -> bool:
+func _check_dense_startup() -> bool:
+	# Two 510-segment cells exceed the moving prefetch limit. Check the
+	# actual Jolt path rather than relying on a machine-specific time limit.
+	if change_scene_to_file(SCENE) != OK:
+		return false
+	await scene_changed
+	await physics_frame
+	var world := current_scene.get_node("World") as StreamingWorld
+	var stats := world.get_diagnostics()
+	print("Dense startup cells ", stats.active_cells, " cached ", stats.get("startup_collision_prebuilds", 0))
+	if stats.active_cells != 2 or stats.get("startup_collision_prebuilds", 0) != 2:
+		return false
+	for x in 2:
+		var body := world.get_node("LiveCells/Cell_%d_0/TerrainBody" % x) as StaticBody3D
+		var shape := body.get_node("TerrainCollision").shape as ConcavePolygonShape3D
+		if shape.get_faces().size() != 6 * 510 * 510:
+			return false
+		var center := body.to_global(Vector3(0.5, 0, 0.5) * SIZE)
+		var ray := PhysicsRayQueryParameters3D.create(center + Vector3.UP, center - Vector3.UP)
+		if world.get_world_3d().direct_space_state.intersect_ray(ray).get("collider") != body:
+			return false
+	return true
+
+
+func _create(pitch: int, segments := SCULPT) -> bool:
 	if pitch not in [128, 256, 512, 1024, 2048] or DirAccess.dir_exists_absolute(STORE):
 		return false
 	if DirAccess.make_dir_absolute(STORE) != OK:
@@ -196,8 +224,8 @@ func _create(pitch: int) -> bool:
 	terrain.owner = level
 	terrain.storage_path = STORE
 	terrain.paint_resolution = pitch
-	terrain.sculpt_resolution = SCULPT
-	var ok := terrain._create_landscape_from_data(GRID, SIZE, SCULPT, PackedFloat32Array(), {}, true)
+	terrain.sculpt_resolution = segments
+	var ok := terrain._create_landscape_from_data(GRID, SIZE, segments, PackedFloat32Array(), {}, true)
 	terrain.set_paint_target_material(&"base", WeatherMaterial3D.new())
 	terrain.set_paint_target_material(TARGET, WeatherMaterial3D.new())
 	var scene := PackedScene.new()

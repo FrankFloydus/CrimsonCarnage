@@ -95,7 +95,13 @@ func _run() -> void:
 		_startup_failure("Choose a project level scene.")
 		return
 	var scene_revision := FileAccess.get_sha256(path)
-	var packed := ResourceLoader.load(path, "PackedScene") as PackedScene
+	# Match game startup on RenderingDevice. Scene dependencies can load in
+	# parallel, while instantiation and preview setup stay on the main thread.
+	var packed: PackedScene
+	if RenderingServer.get_rendering_device() and ResourceLoader.load_threaded_request(path, "PackedScene", true) == OK:
+		packed = ResourceLoader.load_threaded_get(path) as PackedScene
+	if packed == null:
+		packed = ResourceLoader.load(path, "PackedScene") as PackedScene
 	if packed == null:
 		_startup_failure("The saved level could not be opened.")
 		return

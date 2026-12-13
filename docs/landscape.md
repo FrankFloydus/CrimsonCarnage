@@ -102,7 +102,7 @@ Trees can specify `castShadowRole` and a local `castShadowAlpha` to change the c
 
 ## Paint and weather
 
-The [stock palette](../world/materials/landscape/) supplies `WeatherMaterial3D` resources for manual paint and region generation. The terrain shader blends albedo, normals, roughness, metallic and occlusion. Existing Godot resources can still use the legacy `TerrainAutoMaterial` rules. Automatic Dynamic Sky deposits are disabled in the shared project configuration, keeping painted ice, snow and sand visible during precipitation. [Directional materials on generated objects](../CreationKit/README.md#generate-objects-in-a-region) leave ground paint intact. [Terrain weather shader](../shaders/landscape/terrain_weather.gdshaderinc)
+The [stock palette](../world/materials/landscape/) supplies `WeatherMaterial3D` resources for manual paint and region generation. The terrain shader blends albedo, normals, roughness, metallic and occlusion. Existing Godot resources can still use the legacy `TerrainAutoMaterial` rules. Dynamic Sky adds snow and dust. Snow retains some of the painted color and relief even at maximum accumulation so paths remain distinguishable. [Directional materials on generated objects](../CreationKit/README.md#generate-objects-in-a-region) leave ground paint intact. [Terrain weather shader](../shaders/landscape/terrain_weather.gdshaderinc)
 
 Use roughness maps and the material's **Metallic Specular** slider to tune the palette. The imported stock maps translate the former shininess values into perceptual roughness. For a rough rock surface, see [Coastal Rock](../world/materials/landscape/coastal_rock.tres).
 
@@ -116,7 +116,15 @@ In Forward+, standing terrain water matches its screen-space reflections to the 
 
 Place a terrain directly under `StreamingWorld`, giving the world and terrain the same cell size. Set the world's bounds in metres and assign a `Node3D` as its streaming source. Baked cells near the source load geometry, collision, foliage, and authored content. Distant landscape tiles and landmarks maintain the surrounding view. The streaming origin follows the source by whole cells and the terrain projection remains anchored to the authored world.
 
-During play with Jolt, the world prepares the collision shape of a nearby baked terrain cell before it enters the active range. When a cell is needed before its collision is ready, it loads the collision immediately with the rest of the cell.
+### Terrain collision at startup and during movement
+
+[StreamingWorld](../../DreadEngine/modules/crimson_world/streaming_world.cpp) has two different Jolt paths. Check both when changing sculpt resolution, collision baking, spawn, cell attachment or prefetch. A successful movement test alone can miss serial collision builds at spawn.
+
+- **Game startup.** With 2–8 desired cells on the first attachment, the engine queues up to four baked collisions per partition. The [Jolt worker](../../DreadEngine/modules/jolt_physics/shapes/jolt_concave_polygon_shape_3d.cpp) accepts up to `6 × 512 × 512` face vertices per startup job. It uses immutable face data. The main thread waits for the batch, checks that the shape still matches, then attaches cells in their usual order. Ground must support the player on the first physics tick. `get_diagnostics().startup_collision_prebuilds` counts cached results.
+- **Movement.** The speculative queue prepares one nearby collision at a time. Its smaller limits are 16,384 mesh vertices and `6 × 128 × 128` face vertices. A full 510-segment grid contains 520,200 triangles, beyond both movement limits. Removing the startup path would make those cells build synchronously again. Cells outside either budget or needed before a usable result exists fall back to normal physics construction. A separate physics thread disables the Jolt prebuild path.
+- **Kit Render Window.** The preview removes the terrain physics body before mounting each cell. It uses the grid for picking. Measure dependency loading and first rendered frames separately from gameplay collision work.
+
+Run the [dense terrain startup regression](../CreationKit/docs/verification.md#dense-terrain-startup) after changes to these paths. Keep the fixture representative when raising terrain resolution. Check both memory and first-frame time before increasing concurrency.
 
 Authored 3D children of the terrain, such as rock formations and rivers, stay aligned with the ground when the streaming origin shifts during play or when starting from **Play from Here**.
 

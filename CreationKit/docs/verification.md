@@ -11,6 +11,7 @@ Choose the checks that exercise the change. These are procedures and expected ou
 | Qt form, table or shortcut | [Offscreen tests](#qt-layout-checks) where available and [visual inspection](#windows-and-visibility) in the installed application. |
 | Rendering or native hosting | Exercise each affected host in the installed Kit. For shared `PreviewViewport` changes, cover every host and the focus matrix below. |
 | Brushes, storage, regions or placement | [Terrain and regions](#terrain-and-regions) with an owned fixture, then inspect the affected view and the result in a fresh game process. |
+| Terrain startup, resolution, Jolt or streaming | [Dense terrain startup](#dense-terrain-startup) and [rendered probes](#rendered-probes-and-timing). |
 | Frame pacing | [Rendered probes and timing](#rendered-probes-and-timing) with repeatable input, including idle frames after release. |
 
 ## Prepare a run
@@ -49,6 +50,8 @@ For a record change, check catalogue discovery and the initial read, update one 
 ## Directional materials
 
 Run [directional_material.gd](../tests/directional_material.gd) with the installed engine against the game project using `--headless --script res://CreationKit/tests/directional_material.gd`. For a rendered check use `--rendering-driver d3d12 --windowed --resolution 512x512` in place of `--headless` and append `-- --render` for Blizzard or `-- --render --rain` for Rain. Expect a green projected top beside a red uncoated top. The rain check also verifies the collision field and splash sub-emitter. Run the generated region object round trip for publication and the region object editor test for UI controls.
+
+Use `-- --render --dust` for Sandstorm. Run `--script res://CreationKit/tests/snow_render.gd --rendering-driver d3d12 --windowed --resolution 960x512 -- --capture` to compare two generated shrubs and a synthetic path using the terrain weather shader. The test checks path contrast and remaining green foliage at 0%, 50% and 100% accumulation and writes `dread_snow_*.png` to the temporary directory. Append `--dust` for the sand deposit and `dread_dust_*.png`. With the same render options, [stair_weather.gd](../tests/stair_weather.gd) checks automatic binding of the stone shader from Clear through Sandstorm and Blizzard back to Clear.
 
 ## Qt layout checks
 
@@ -371,10 +374,27 @@ Run the [Save All harness](../tests/save_all.cpp) with the Qt checks above. It e
 
 In the Kit compare F5 and F6, test [Play from Here](../README.md#play-from-the-kit) on terrain and a platform, then restart. Close the game and check camera, selection, tools and panels. An independently launched game must remain open after Stop. Verify that a missing bake or collision error appears in **View → Warnings** and **Copy Report**.
 
+## Dense terrain startup
+
+Use the helper in [Terrain and regions](#terrain-and-regions) with the installed engine and project Jolt settings. Run serially with other paint resolution checks. The [fixture](../tests/terrain_paint_resolution.gd) owns a temporary two-cell landscape. It needs no production level.
+
+```powershell
+Invoke-DreadKitFixture -ScriptName terrain_paint_resolution -Editor -Steps @('create_dense')
+try {
+    Invoke-DreadKitFixture -ScriptName terrain_paint_resolution -Steps @('startup')
+} finally {
+    Invoke-DreadKitFixture -ScriptName terrain_paint_resolution -Steps @('cleanup')
+}
+Invoke-DreadKitFixture -ScriptName play_spawn
+```
+
+Expect two active cells, two cached collisions, full 510-segment geometry and a ground hit on both cells. A zero count can hide behind correct physics because the synchronous fallback still builds collision. Check the [two Jolt paths](../../docs/landscape.md#terrain-collision-at-startup-and-during-movement) before changing any limits.
+
 ## Rendered probes and timing
 
 Use the installed engine in graphical game mode and a fresh, absolute session directory for each run. These workers need a real renderer. Use an isolated host when the author's desktop is in use. For the following probes the argument pattern is `--script res://CreationKit/tests/<probe>.gd -- <absolute-session> res://scenes/levels/<id>.tscn scene`. For cell selection, place a `preview_environment.json` in the session with a point inside the requested cell, for example `{"cell":{"world_x":-62.5,"world_z":-62.5}}`. These are world coordinates in metres.
 
+- [Preview startup](../tests/preview_startup_probe.gd) logs initialization, ready and frames through full cell residency. [Game startup](../tests/startup_timing.gd) runs against the project main terrain scene with no session arguments and logs dependency load, tree entry, first frame and ground hits. Run both with `--verbose` in fresh processes. Record the first run separately from repeats on the same renderer, cell and resolution. A long first draw with fast tree entry needs renderer investigation. A long tree entry with no collision prebuilds warrants the dense test above.
 - [Cell coordinates](../tests/cell_coordinates.gd) needs a 2 × 2 world. Check the four labels against Cell View, the close-up hover badge, signed indices on simulated partitions, hiding with **B**, and the layout timings.
 - [Brush overlay](../tests/brush_overlay_probe.gd) uses a 1152 × 648 view, a saved level with `layer_1` and a cell covering X/Z (-62.5, -62.5). The probe explicitly focuses this point. Inspect the captured images and `overlay.txt`.
 - [Streaming](../tests/preview_motion_probe.gd) also runs without an authored world. Use `--headless --path DreadOrigin --script res://CreationKit/tests/preview_motion_probe.gd -- --streaming` to check two partitions, selection framing across the seam, a full turn, seam travel, outer edges and the return to orbit.

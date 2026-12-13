@@ -1,0 +1,8 @@
+[gd_resource type="WeatherMaterial3D" format=3 uid="uid://26ieo75hxlwi"]
+
+[ext_resource type="Texture2D" path="res://textures/surfaces/caves/bedrock_A.jpg" id="1_nmkwt"]
+
+[resource]
+resource_name = "Bedrock A"
+albedo_texture = ExtResource("1_nmkwt")
+uv1_scale = Vector3(0.15, 0.15, 0.15)

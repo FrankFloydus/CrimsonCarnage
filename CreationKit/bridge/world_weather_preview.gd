@@ -15,6 +15,8 @@ var _region_revision := 0
 var _weather_revisions := {}
 var _level_climate: DynamicSkyClimate
 var _particles: DynamicSkyParticleSettings
+var _materials: DynamicSkyMaterialWeatherSettings
+var _hidden_materials := DynamicSkyMaterialWeatherSettings.new()
 var _hidden_particles := DynamicSkyParticleSettings.new()
 var _calm := DynamicSkyWeather.new()
 var _zone_defaults: Dictionary[DynamicSkyWeatherZone, bool] = {}
@@ -32,6 +34,7 @@ func prepare(level: Node3D, sky: DynamicSky, initial: Dictionary) -> void:
 	_sky = sky
 	_map = level.get_node_or_null("ClimateRegions") as Node3D
 	_hidden_particles.enabled = false
+	_hidden_materials.enabled = false
 	_calm.resource_name = "Clear"
 	_calm.snow_coverage_without_module = 0.0
 	# Startup always takes the level on disk as authoritative. Publication
@@ -66,6 +69,7 @@ func _prepare_configuration(configuration: DynamicSkyConfiguration) -> void:
 	source.set("wind_shake_enabled", false)
 	_level_climate = source.get("climate") as DynamicSkyClimate
 	_particles = source.get("particle_settings") as DynamicSkyParticleSettings
+	_materials = source.get("material_weather_settings") as DynamicSkyMaterialWeatherSettings
 	if configuration:
 		_sky.configuration = configuration
 
@@ -200,6 +204,9 @@ func apply(request: Dictionary) -> Dictionary:
 			zone.enabled = world and _zone_defaults[zone]
 		_sky.climate = _level_climate if world else null
 		_sky.particle_settings = _particles if effects else _hidden_particles
+		# Calm weather still retains settled dust and melts snow gradually.
+		# Disable the binding to restore each surface's original shader parameters.
+		_sky.material_weather_settings = _materials if effects else _hidden_materials
 		var weather := _calm
 		if world:
 			weather = _sky.call("_starting_profile") as DynamicSkyWeather

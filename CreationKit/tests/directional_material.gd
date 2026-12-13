@@ -42,10 +42,10 @@ func _run() -> void:
 	var model := Models.Model.new(mesh, [settings, 2])
 	var coated: Mesh = model.parts[0].mesh
 	var material := coated.surface_get_material(0) as WeatherMaterial3D
-	_check(material != null and material.authored_snow_projection is DirectionalMaterial and not material.weather_enabled, "Coating missing")
+	_check(material != null and material.authored_snow_projection is DirectionalMaterial and material.weather_enabled, "Coating missing")
 	_check(mesh.material == original and original.authored_snow_projection == null, "Source mutated")
 	var sky := (load("res://addons/dynamic_sky/dynamic_sky.tscn") as PackedScene).instantiate() as DynamicSky
-	_check(not sky.material_weather_settings.enabled, "Automatic deposits still enabled")
+	_check(sky.material_weather_settings.enabled and sky.material_weather_settings.maximum_wetness == 0.0, "Expected solid deposits only")
 	if not "--render" in OS.get_cmdline_user_args():
 		sky.free()
 	else:
@@ -59,7 +59,12 @@ func _run() -> void:
 		root.add_child(level)
 		sky.time_of_day = 12.0
 		var weather := "rain" if "--rain" in OS.get_cmdline_user_args() else "blizzard"
+		if "--dust" in OS.get_cmdline_user_args():
+			weather = "sandstorm"
+		var channel := {"rain": "rain", "blizzard": "snow", "sandstorm": "dust"}
+		var component := {"rain": 3, "blizzard": 1, "sandstorm": 2}
 		sky.start_weather = load("res://addons/dynamic_sky/presets/%s.tres" % weather)
+		sky.material_weather_settings.startup_coating_mode = 0
 		level.add_child(sky)
 		for index in 2:
 			var batch := MultiMeshInstance3D.new()
@@ -74,7 +79,7 @@ func _run() -> void:
 			await RenderingServer.frame_post_draw
 		var view: Dictionary = sky.get("_view_weather")
 		print("Weather ", weather, " rain=", view.get("rain"), " snow=", view.get("snow"))
-		_check(float(view.get("rain" if weather == "rain" else "snow", 0.0)) > 0.0, "Test weather inactive")
+		_check(float(view.get(channel[weather], 0.0)) > 0.0, "Test weather inactive")
 		if weather == "rain":
 			var drops := sky.get_node("Precipitation/Rain") as GPUParticles3D
 			var contacts := sky.get_node("Precipitation/RainSplashes") as GPUParticles3D
@@ -85,12 +90,22 @@ func _run() -> void:
 		for node in level.get_children():
 			if node is MultiMeshInstance3D:
 				var state: Variant = node.get_instance_shader_parameter(&"dynamic_sky_weather")
-				_check(state == null or state == Vector4.ZERO, "Weather changed the surface under " + weather)
+				_check(state is Vector4 and state.x == 0.0 and state[component[weather]] > 0,
+						"Unexpected coating under %s: %s" % [weather, state])
 		var image := root.get_texture().get_image()
 		var left := image.get_pixel(image.get_width() / 4, image.get_height() / 2)
 		var right := image.get_pixel(image.get_width() * 3 / 4, image.get_height() / 2)
 		print("Projected and base pixels ", left, " ", right)
 		_check(left.g > left.r and right.r > right.g, "Expected green coating and red uncoated surface")
+		var preview := preload("../bridge/world_weather_preview.gd").new()
+		preview.prepare(level, sky, {})
+		_check(preview.apply({"weather_effects": false}).ok, "Could not disable weather")
+		for frame in 4:
+			await RenderingServer.frame_post_draw
+		image = root.get_texture().get_image()
+		left = image.get_pixel(image.get_width() / 4, image.get_height() / 2)
+		right = image.get_pixel(image.get_width() * 3 / 4, image.get_height() / 2)
+		_check(left.g > left.r and right.r > right.g, "Disabling weather removed the permanent projection")
 		level.free()
 		camera.free()
 	if not failed:

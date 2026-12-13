@@ -1,6 +1,7 @@
 #ifndef CRIMSON_TERRAIN_WEATHER_INCLUDED
 #define CRIMSON_TERRAIN_WEATHER_INCLUDED
 
+#define DYNAMIC_SKY_TERRAIN_DEPOSITS
 #include "res://addons/dynamic_sky/surfaces/deposits/weather_deposits.gdshaderinc"
 
 // The terrain compositor supplies the blended opt-in weight of its visible materials.

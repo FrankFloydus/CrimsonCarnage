@@ -1,9 +1,14 @@
 [gd_resource type="DynamicSkySurfaceDeposit" format=3 uid="uid://cek8ydp0d1vaf"]
 
+[ext_resource type="Texture2D" path="res://textures/sand_02.png" id="1_sand"]
+[ext_resource type="Texture2D" path="res://textures/sand_02_N.png" id="2_normal"]
 
 [resource]
 resource_name = "Dust Deposit"
-tint = Color(0.7810893, 0.5589411, 0.4563797, 1)
+albedo_texture = ExtResource("1_sand")
+normal_texture = ExtResource("2_normal")
+texture_scale = 2.4
+normal_strength = 0.13
 roughness = 0.94
 pattern_scale = 0.17
 coverage_scale = 0.72

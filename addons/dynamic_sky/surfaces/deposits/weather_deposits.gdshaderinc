@@ -7,6 +7,26 @@
 #include "res://addons/dynamic_sky/surfaces/rain_contact_normal.gdshaderinc"
 #include "res://addons/dynamic_sky/surfaces/radial_material_field.gdshaderinc"
 
+#ifdef DYNAMIC_SKY_PLANT_DEPOSITS
+varying vec4 dynamic_sky_deposit_anchor;
+
+float plant_snow_mask(vec3 anchor, float facing, float amount) {
+	if (amount <= 0.0) {
+		return 0.0;
+	}
+	vec2 patch_uv = anchor.xz + anchor.y * vec2(0.47, -0.63);
+	float crystals = snow_deposit_noise(patch_uv * 56.0);
+	float pockets = snow_deposit_noise(patch_uv * 12.0);
+	float retention = smoothstep(0.14, 0.91, facing);
+	float threshold = mix(pockets, crystals, 0.4) + (1.0 - retention) * 0.26;
+	float feather = clamp(0.08 + fwidth(threshold) * 0.45, 0.08, 0.24);
+	// Fill exposed leaves early, then close the remaining gaps more slowly.
+	float settled = 0.20 + 0.40 * amount * (2.0 - amount);
+	return smoothstep(threshold - feather, threshold + feather, settled)
+		* retention * smoothstep(0.0, 0.3, amount) * mix(0.62, 0.94, crystals);
+}
+#endif
+
 instance uniform vec4 dynamic_sky_weather = vec4(0.0);
 uniform bool dynamic_sky_weather_enabled = true;
 
@@ -144,26 +164,75 @@ void dynamic_sky_apply_deposits(
 		weather.z * deposit_dust_geometry.w, deposit_dust_geometry.x, deposit_dust_height_influence);
 	float dust = 0.0;
 	if (dust_amount > 0.0) {
-		float pattern = snow_deposit_noise(ground * deposit_dust_geometry.z + vec2(world_position.y * 0.19, 0.0));
-		dust = smoothstep(pattern - 0.22, pattern + 0.34, dust_amount) * mix(0.22, 0.92, upward);
-		dust *= smoothstep(0.0, 0.15, dust_amount);
+		vec3 dust_position = world_position;
+		float repeats = deposit_dust_geometry.x;
+		float frequency = deposit_dust_geometry.z;
+#ifdef DYNAMIC_SKY_PLANT_DEPOSITS
+		dust_position = dynamic_sky_deposit_anchor.xyz;
+		dust_position.xz += vec2(3.71, 7.13) * dynamic_sky_deposit_anchor.w;
+		repeats *= 4.0;
+		frequency *= 18.0;
+#endif
+		// A thin veil settles first. Denser pockets form on exposed, upward faces.
+		vec2 uv = (dust_position.xz + dust_position.y * vec2(0.47, -0.63)) * frequency;
+		float pockets = snow_deposit_noise(uv * 3.0);
+		float grain = snow_deposit_noise(uv * 19.0);
+		float pattern = mix(pockets, grain, 0.45);
+		float exposure = mix(0.14, 1.0, smoothstep(-0.15, 0.92, up.y));
+		float settled = smoothstep(pattern - 0.18, pattern + 0.22, dust_amount * 0.8);
+		dust = min(0.90, exposure * dust_amount * mix(0.22, 1.10, settled));
+#ifdef DYNAMIC_SKY_PLANT_DEPOSITS
+		dust *= smoothstep(0.12, 0.65, grain);
+#endif
 		if (dust > 0.001) {
 			TerrainPBR finish = deposit_sample(deposit_dust_albedo, deposit_dust_normal, deposit_dust_orm,
-				world_position, up, deposit_dust_geometry.x, deposit_dust_has_maps);
-			vec3 tint = deposit_dust_tint.rgb * mix(0.71, 0.96, pattern);
-			deposit_solid(finish, tint, deposit_dust_optics, deposit_dust_geometry.y, dust, up, view_from_world,
+				dust_position, up, repeats, deposit_dust_has_maps);
+			float shade = sqrt(clamp(dot(surface_albedo, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0));
+			finish.albedo *= mix(0.62, 1.0, shade) * mix(0.88, 1.12, grain);
+			vec3 substrate = normal_view;
+			deposit_solid(finish, deposit_dust_tint.rgb, deposit_dust_optics, deposit_dust_geometry.y, dust, up, view_from_world,
 				surface_albedo, normal_view, surface_roughness, surface_metallic, surface_specular, occlusion);
+			normal_view = deposit_normal(normalize(mix(substrate, view_from_world * up, 0.24 * dust)),
+				up, finish.deviation, view_from_world, deposit_dust_geometry.y * dust);
 		}
 	}
 
 	float snow_amount = deposit_relief_coverage(deposit_snow_height, ground,
 		weather.y * deposit_snow_geometry.w, deposit_snow_geometry.x, deposit_snow_height_influence);
+	vec3 snow_position = world_position;
+	float snow_repeats = deposit_snow_geometry.x;
+#ifdef DYNAMIC_SKY_PLANT_DEPOSITS
+	// Sample in the plant's resting frame. Two facing leaves at different heights
+	// should not inherit the same metre-wide patch of snow.
+	snow_position = dynamic_sky_deposit_anchor.xyz;
+	snow_position.xz += vec2(3.71, 7.13) * dynamic_sky_deposit_anchor.w;
+	snow_repeats *= 5.0;
+	float snow = plant_snow_mask(snow_position, up.y, snow_amount);
+#else
 	float snow = snow_deposition(ground, up.y, snow_amount, 1.0, deposit_snow_geometry.z);
+#ifdef DYNAMIC_SKY_TERRAIN_DEPOSITS
+	// Leave windows onto painted surfaces even when the simulation saturates.
+	if (snow_amount > 0.015) {
+		float drift = snow_deposit_noise(ground * 2.4) * 0.65 + snow_deposit_noise(ground * 13.0) * 0.35;
+		snow *= mix(0.35, 1.0, snow_amount) * mix(0.42, 0.80, smoothstep(0.18, 0.82, drift));
+	}
+#endif
+#endif
 	if (snow > 0.001) {
 		TerrainPBR finish = deposit_sample(deposit_snow_albedo, deposit_snow_normal, deposit_snow_orm,
-			world_position, up, deposit_snow_geometry.x, deposit_snow_has_maps);
+			snow_position, up, snow_repeats, deposit_snow_has_maps);
+#if defined(DYNAMIC_SKY_PLANT_DEPOSITS) || defined(DYNAMIC_SKY_TERRAIN_DEPOSITS)
+		// Keep the leaf veins and ground relief under the fine snow normal.
+		vec3 substrate = normal_view;
+		float shade = mix(0.55, 1.0, sqrt(clamp(dot(surface_albedo, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0)));
+		finish.albedo *= shade;
+#endif
 		deposit_solid(finish, deposit_snow_tint.rgb, deposit_snow_optics, deposit_snow_geometry.y, snow, up, view_from_world,
 			surface_albedo, normal_view, surface_roughness, surface_metallic, surface_specular, occlusion);
+#if defined(DYNAMIC_SKY_PLANT_DEPOSITS) || defined(DYNAMIC_SKY_TERRAIN_DEPOSITS)
+		normal_view = deposit_normal(normalize(mix(substrate, view_from_world * up, 0.32 * snow)),
+			up, finish.deviation, view_from_world, deposit_snow_geometry.y * snow);
+#endif
 	}
 
 	float liquid = weather.x * (1.0 - snow * 0.74);

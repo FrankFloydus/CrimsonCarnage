@@ -1,5 +1,7 @@
 shader_type spatial;
 
+#include "res://addons/dynamic_sky/surfaces/deposits/weather_deposits.gdshaderinc"
+
 varying vec3 stone_position;
 varying vec3 stone_color;
 
@@ -53,4 +55,10 @@ void fragment() {
 	float det = dot(dx, to_x);
 	vec3 gradient = dFdx(relief) * to_x + dFdy(relief) * to_y;
 	NORMAL = normalize(max(abs(det), 0.0000001) * NORMAL - sign(det) * gradient);
+
+	AO = 1.0;
+	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 world_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+	vec4 weather = dynamic_sky_radial_weather_at(world_position, dynamic_sky_weather);
+	APPLY_DYNAMIC_SKY_DEPOSITS(world_position, world_normal, weather);
 }
