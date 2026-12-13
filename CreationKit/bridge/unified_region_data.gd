@@ -4,13 +4,17 @@ extends RefCounted
 # resources, and world X/Z outlines use the same precision as Curve3D.
 const ArtCatalog := preload("art_catalog.gd")
 const MaterialStore := preload("material_store.gd")
+const PublishedModels := preload("published_models.gd")
 const RECORDS := &"_creation_kit_regions"
 const OWNER := &"_creation_kit_region_owner"
 const AREA := &"_creation_kit_region_area"
 const GENERATED := &"terrain_generated_paint"
+const GENERATED_OBJECTS := &"terrain_generated_objects"
+const MAX_OBJECTS := 32
 const MAX_AREAS := 128
 const MAX_TEXTURES := 16
 const LIMIT := 1000000.0
+static var _object_filename := RegEx.create_from_string(r"^object_[0-9a-f]{64}\.res$")
 
 
 static func texture_sets() -> Array[Dictionary]:
@@ -49,6 +53,18 @@ static func _path(resource: Variant) -> Variant:
 	return null
 
 
+static func _material(path: String, cache: Dictionary) -> BaseMaterial3D:
+	if not cache.has(path):
+		if not MaterialStore._material_path(path) or ArtCatalog.is_preview_asset(path) \
+				or not FileAccess.file_exists(path) or not ClassDB.is_parent_class(ResourceLoader.get_resource_type(path), &"BaseMaterial3D"):
+			return null
+		var material := ResourceLoader.load(path, "BaseMaterial3D") as BaseMaterial3D
+		if not material or material.resource_path != path:
+			return null
+		cache[path] = material
+	return cache[path]
+
+
 static func _textures(title: String, values: Variant, reading: bool, cache: Dictionary) -> Dictionary:
 	if not values is Array or values.size() > MAX_TEXTURES:
 		return _failure("%s can have at most %d Texture Sets." % [title, MAX_TEXTURES])
@@ -64,14 +80,8 @@ static func _textures(title: String, values: Variant, reading: bool, cache: Dict
 		var path: Variant = _path(raw.get("material")) if reading else raw.get("material")
 		if not path is String or path.is_empty():
 			return _failure("%s needs a saved Texture Set." % label)
-		if not cache.has(path):
-			if not MaterialStore._material_path(path) or ArtCatalog.is_preview_asset(path) \
-					or not FileAccess.file_exists(path) or not ClassDB.is_parent_class(ResourceLoader.get_resource_type(path), &"BaseMaterial3D"):
-				return _failure("%s needs a valid project Texture Set." % label)
-			var material := ResourceLoader.load(path, "BaseMaterial3D") as BaseMaterial3D
-			if not material or material.resource_path != path:
-				return _failure("Could not load the Texture Set for %s." % label)
-			cache[path] = material
+		if not _material(path, cache):
+			return _failure("%s needs a valid project Texture Set." % label)
 		if not _range(raw.get("density"), 0, 100) or not _range(raw.get("clustering"), 0, 100):
 			return _failure("%s needs density and clustering between 0 and 100 percent." % label)
 		if not _range(raw.get("slope_min"), 0, 90) or not _range(raw.get("slope_max"), raw.slope_min, 90):
@@ -88,6 +98,65 @@ static func _textures(title: String, values: Variant, reading: bool, cache: Dict
 	return {"ok": true, "rows": encoded, "stored": stored}
 
 
+# Numeric fields are [default, minimum, maximum]. The same constraints apply
+# to drafts over JSON and to native resources reopened from a saved scene.
+const OBJECT_FIELDS := {
+	"ground_radius": [1.0, 0.1, 64.0], "radius": [4.0, 0.1, 128.0], "parent_radius": [6.0, 0.1, 256.0],
+	"density": [30.0, 0.0, 100.0], "clustering": [0.0, 0.0, 100.0],
+	"slope_min": [0.0, 0.0, 90.0], "slope_max": [90.0, 0.0, 90.0],
+	"height_min": [-LIMIT, -LIMIT, LIMIT], "height_max": [LIMIT, -LIMIT, LIMIT],
+	"yaw": [180.0, 0.0, 180.0], "scale_variance": [15.0, 0.0, 90.0],
+	"sink": [0.0, -50.0, 50.0], "sink_variance": [0.0, 0.0, 50.0],
+}
+
+
+static func prepare_objects(title: String, values: Variant, reading := false, models: Dictionary = {}, textures: Dictionary = {}) -> Dictionary:
+	if not values is Array or values.size() > MAX_OBJECTS:
+		return _failure("%s can have at most %d object rules." % [title, MAX_OBJECTS])
+	var encoded: Array[Dictionary] = []
+	var stored: Array[Dictionary] = []
+	for raw: Variant in values:
+		var label := "%s, object %d" % [title, encoded.size() + 1]
+		if not raw is Dictionary:
+			return _failure("Invalid object rule in %s." % title)
+		var parent: Variant = raw.get("parent", -1)
+		if not _integer(parent, -1, encoded.size() - 1):
+			return _failure("%s needs an earlier parent object or no parent." % label)
+		var asset: Variant = _path(raw.get("asset")) if reading else raw.get("asset")
+		if not asset is String or asset.is_empty():
+			return _failure("Choose a published model for %s." % label)
+		if not models.has(asset):
+			if PublishedModels.entry_type(asset).is_empty():
+				return _failure("%s needs a model from the project's published models." % label)
+			var model := ResourceLoader.load(asset)
+			if not _valid_asset(model, asset):
+				return _failure("Could not load the published model for %s." % label)
+			models[asset] = model
+		var row := {"asset": asset, "parent": int(parent), "align": raw.get("align", false), "enabled": raw.get("enabled", true)}
+		if not row.align is bool or not row.enabled is bool:
+			return _failure("%s needs valid enabled and alignment settings." % label)
+		for key: String in OBJECT_FIELDS:
+			var field: Array = OBJECT_FIELDS[key]
+			var value: Variant = raw.get(key, field[0])
+			if not _range(value, field[1], field[2]):
+				return _failure("%s needs %s between %s and %s." % [label, key.replace("_", " "), field[1], field[2]])
+			row[key] = float(value)
+		if row.slope_min > row.slope_max or row.height_min > row.height_max:
+			return _failure("%s needs ordered slope and elevation ranges." % label)
+		for key: String in ["surface", "ground"]:
+			var path: Variant = _path(raw.get(key)) if reading else raw.get(key, "")
+			if not path is String or (not path.is_empty() and not _material(path, textures)):
+				return _failure("%s needs a valid Texture Set for %s." % [label, key])
+			row[key] = path
+		encoded.append(row)
+		var native := row.duplicate()
+		native.asset = models[asset]
+		native.surface = textures.get(row.surface)
+		native.ground = textures.get(row.ground)
+		stored.append(native)
+	return {"ok": true, "rows": encoded, "stored": stored}
+
+
 # RegionStore owns the common polygon, identity, preset and path checks.
 static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bool) -> Dictionary:
 	if not values is Array or values.size() > store.MAX_REGIONS:
@@ -95,14 +164,16 @@ static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bo
 	var rows: Array[Dictionary] = []
 	var stored: Array[Dictionary] = []
 	var textures := {}
+	var models := {}
 	var zones := {}
 	for raw: Variant in values:
 		if not raw is Dictionary:
 			return _failure("Expected a region record.")
 		var row := {"areas": [], "terrain_enabled": false, "seed": 0, "textures": [],
+				"objects_enabled": false, "objects": [],
 				"climate_enabled": false, "climate": "", "weather": "", "min_height": -10000.0, "max_height": 10000.0}
 		for key: String in ["id", "name", "color", "points", "enabled", "priority", "falloff",
-				"areas", "terrain_enabled", "seed", "textures", "climate_enabled", "climate", "weather", "min_height", "max_height"]:
+				"areas", "terrain_enabled", "seed", "textures", "objects_enabled", "objects", "climate_enabled", "climate", "weather", "min_height", "max_height"]:
 			if raw.has(key):
 				row[key] = raw[key]
 		if reading:
@@ -160,6 +231,14 @@ static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bo
 			return palette
 		if row.terrain_enabled and palette.rows.is_empty():
 			return _failure("Add at least one Texture Set or turn off landscape generation for %s." % title)
+		if not row.objects_enabled is bool:
+			return _failure("%s needs a valid object generation setting." % title)
+		var objects := prepare_objects(title, row.objects, reading, models, textures)
+		if not objects.ok:
+			return objects
+		if row.objects_enabled and objects.rows.is_empty():
+			return _failure("Add at least one object or turn off object generation for %s." % title)
+		row.objects = objects.rows
 		row.priority = int(row.priority)
 		row.seed = int(row.seed)
 		row.falloff = float(row.falloff)
@@ -175,6 +254,7 @@ static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bo
 		native.climate = climate.asset
 		native.weather = weather.asset
 		native.textures = palette.stored
+		native.objects = objects.stored
 		stored.append(native)
 		if row.climate_enabled:
 			for i in polygons.size() + 1:
@@ -233,5 +313,73 @@ static func generated_paths(level: String, paint: Variant) -> Dictionary:
 				or resource.resource_path.get_base_dir() != folder or resource.resource_path.get_extension() != "res" \
 				or not MaterialStore._project_path(resource.resource_path) or not FileAccess.file_exists(resource.resource_path):
 			return _failure("A generated landscape resource is missing or belongs to a different world.")
+		paths[key] = resource.resource_path
+	return {"ok": true, "paths": paths}
+
+
+static func _valid_asset(asset: Variant, path: String) -> bool:
+	return (asset is FoliageType or asset is PackedScene or asset is Mesh) and asset.resource_path == path
+
+
+static func _valid_transforms(transforms: Variant) -> bool:
+	if not transforms is Array or transforms.is_empty():
+		return false
+	for pose: Variant in transforms:
+		if not pose is Transform3D or not pose.is_finite() or not (pose.basis.determinant() > 0):
+			return false
+	return true
+
+
+# Bind only explicitly published models. Scene, Mesh and FoliageType resources
+# stay external to this batch, shared across every instance and partition.
+static func object_resource(batches: Dictionary) -> Resource:
+	if batches.is_empty():
+		return null
+	var assets := {}
+	for path: Variant in batches:
+		if not path is String or PublishedModels.entry_type(path).is_empty() or not _valid_transforms(batches[path]):
+			return null
+		var asset := ResourceLoader.load(path)
+		if not _valid_asset(asset, path):
+			return null
+		assets[path] = asset
+	var resource := Resource.new()
+	resource.set_meta(&"object_batches", batches)
+	resource.set_meta(&"object_assets", assets)
+	return resource
+
+
+static func valid_object_resource(resource: Resource) -> bool:
+	if not resource or resource.get_script() != null or resource.get_class() != "Resource":
+		return false
+	var batches: Variant = resource.get_meta(&"object_batches", false)
+	var assets: Variant = resource.get_meta(&"object_assets", false)
+	if not batches is Dictionary or not assets is Dictionary or batches.is_empty() or batches.size() != assets.size():
+		return false
+	for path: Variant in batches:
+		if not path is String or not _valid_asset(assets.get(path), path) or PublishedModels.entry_type(path).is_empty():
+			return false
+		if not _valid_transforms(batches[path]):
+			return false
+	return true
+
+
+static func valid_object_path(level: String, path: String) -> bool:
+	var folder := "res://world/%s/generated" % level.get_file().get_basename()
+	return path.get_base_dir() == folder and _object_filename.search(path.get_file()) != null \
+			and MaterialStore._project_path(path) and FileAccess.file_exists(path)
+
+
+static func generated_object_paths(level: String, objects: Variant) -> Dictionary:
+	if not objects is Dictionary:
+		return _failure("Invalid generated object references.")
+	var storage := "res://data/landscape/%s/" % level.get_file().get_basename()
+	var paths := {}
+	for key: Variant in objects:
+		var resource := objects[key] as Resource
+		if not key is String or not key.begins_with(storage) or not MaterialStore._project_path(key) \
+				or not resource or resource.is_built_in() or not valid_object_path(level, resource.resource_path) \
+				or not valid_object_resource(resource):
+			return _failure("A generated object resource is invalid, missing or belongs to a different world.")
 		paths[key] = resource.resource_path
 	return {"ok": true, "paths": paths}

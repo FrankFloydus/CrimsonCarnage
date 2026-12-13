@@ -716,7 +716,7 @@ void MainWindow::buildUi() {
     worldspacesAction_->setIcon(createWorldAction_->icon());
     worldspacesAction_->setToolTip(tr("Browse saved worlds, open a terrain grid in Cell View or create a new world."));
     auto *regions = worldMenu->addAction(tr("&Regions..."), this, &MainWindow::showRegions);
-    regions->setToolTip(tr("Draw or paint areas, preview landscape textures and edit regional weather. Save Regions publishes the result."));
+    regions->setToolTip(tr("Draw or paint areas, preview textures and objects, and edit regional weather. Save Regions publishes the result."));
     regions->setIcon(Appearance::recordIcon(QStringLiteral("Regions")));
     validate->setIcon(Appearance::recordIcon(QStringLiteral("Validate")));
     warningsAction->setIcon(Appearance::recordIcon(QStringLiteral("Warnings")));
@@ -999,7 +999,7 @@ void MainWindow::buildUi() {
 }
 
 void MainWindow::openProject() {
-    if (importJob_ || !pendingLabFiles_.isEmpty()) {
+    if (importJob_ || !pendingLabFiles_.isEmpty() || !pendingLabExports_.isEmpty()) {
         return;
     }
     if (worldspaces_ && worldspaces_->publishing()) {
@@ -1439,13 +1439,21 @@ void MainWindow::showTextureLab() {
         restoreWindowPlacement(*textureLab_, textureLayoutKey);
         watchWindow(*textureLab_, textureLayoutKey);
         connect(textureLab_, &TextureLabDialog::textureSaved, this, [this](const QString &filePath) {
-            const QString relative = QDir(paths_.project).relativeFilePath(filePath);
+            const auto root = QFileInfo(paths_.project).canonicalFilePath();
+            const auto saved = QFileInfo(filePath).canonicalFilePath();
+            if (root.isEmpty() || saved.isEmpty()) return;
+            const auto relative = QDir(root).relativeFilePath(saved);
+            if (QDir::isAbsolutePath(relative) || relative.startsWith(u'.') || relative.contains(QStringLiteral("/."))) return;
             if (relative.startsWith(QStringLiteral("textures/"))) {
                 if (!pendingLabFiles_.contains(filePath)) {
                     pendingLabFiles_.append(filePath);
                 }
                 runLabImport();
             } else {
+                // Preserve a custom export path. The existing refresh tells the
+                // open editor about it without copying it into textures/imported.
+                const auto resource = QStringLiteral("res://") + relative;
+                if (!pendingLabExports_.contains(resource)) pendingLabExports_.append(resource);
                 refresh();
             }
         });
@@ -1461,12 +1469,25 @@ void MainWindow::showRenderWindow() {
     }
 }
 
+QJsonArray MainWindow::regionObjectAssets() const {
+    // Match Object Window paths and exclude intermediate meshes such as trunk shadows.
+    QJsonArray assets;
+    for (const auto &record : records_) {
+        if (isWorldObjectRecord(record.type)) {
+            assets.append(QJsonObject{{"path", record.path}, {"name", record.name},
+                                      {"type", record.metadata.value("resource_type")}});
+        }
+    }
+    return assets;
+}
+
 void MainWindow::ensureRegionEditor() {
     if (paths_.project.isEmpty()) {
         return;
     }
     if (!regionsWindow_) {
         regionsWindow_ = new RegionDialog(paths_, this, RegionDialog::Mode::RegionMap);
+        regionsWindow_->setObjectAssets(regionObjectAssets());
         regionsWindow_->linkRegionScene(worldPreview_);
         regionsWindow_->openTextureSet = [this](const QString &path) {
             if (!path.isEmpty()) {
@@ -1675,7 +1696,11 @@ void MainWindow::refresh() {
     project_->setText(paths_.project.isEmpty() ? tr("No project") : QDir(paths_.project).dirName());
     project_->setToolTip(QDir::toNativeSeparators(paths_.project));
     setBusy(true, tr("Reading project records…"));
-    bridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("catalog")}}, [this](const QJsonObject &response) {
+    QJsonObject request{{QStringLiteral("action"), QStringLiteral("catalog")}};
+    if (!pendingLabExports_.isEmpty()) {
+        request.insert(QStringLiteral("saved_images"), QJsonArray::fromStringList(std::exchange(pendingLabExports_, QStringList{})));
+    }
+    bridge_.submit(paths_, request, [this](const QJsonObject &response) {
         if (!response.value(QStringLiteral("ok")).toBool()) {
             setBusy(false);
             showError(response);
@@ -1718,6 +1743,7 @@ void MainWindow::refresh() {
         }
         if (regionsWindow_) {
             regionsWindow_->setTextureSets(surfaces);
+            regionsWindow_->setObjectAssets(regionObjectAssets());
         }
         PreviewWeatherState::instance()->setWeatherCatalogue(weather);
         refillTable();
@@ -2319,7 +2345,7 @@ void MainWindow::updateActions() {
     const Record *record = selectedRecord();
     const bool edit = usable && record && record->type != QString::fromLatin1(clipType) &&
         (!isImageRecord(record->type) || record->metadata.value(QStringLiteral("image")).toBool() || record->metadata.value(QStringLiteral("map")).toBool());
-    openAction_->setEnabled(!busy_ && !recordDialog_ && !importJob_ && pendingLabFiles_.isEmpty());
+    openAction_->setEnabled(!busy_ && !recordDialog_ && !importJob_ && pendingLabFiles_.isEmpty() && pendingLabExports_.isEmpty());
     createWorldAction_->setEnabled(usable);
     worldspacesAction_->setEnabled(usable);
     importAudioAction_->setEnabled(usable && !recordDialog_ && !importJob_);

@@ -108,6 +108,7 @@ private:
     void showTextureLab();
     void showEnvironment(const QString &path = {});
     QJsonArray environments() const;
+    QJsonArray regionObjectAssets() const;
     void showWorldspaces(bool onlyIfEmpty = false);
     void showCellView(const QString &preferred = {});
     bool showTerrainCell(const QString &level, int x, int z, double size, const QString &name);
@@ -140,6 +141,7 @@ private:
     bool busy_ = false;
     QPointer<AssetImport::Job> importJob_;
     QStringList pendingLabFiles_;
+    QStringList pendingLabExports_;
     bool refreshPending_ = false;
     QString currentType_;
     QString tableType_;

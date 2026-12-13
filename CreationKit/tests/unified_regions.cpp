@@ -25,6 +25,7 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QSettings>
+#include <QSlider>
 #include <QSpinBox>
 #include <QTabBar>
 #include <QTemporaryDir>
@@ -93,7 +94,7 @@ int main(int argc, char **argv) {
     editor.activateWindow();
     QTest::qWait(35);
     REQUIRE(editor.list_->count() == 0 && !editor.dirty_);
-    REQUIRE(editor.regionTabs_->count() == 3 && !editor.paintRegions3D_->isEnabled());
+    REQUIRE(editor.regionTabs_->count() == 4 && !editor.paintRegions3D_->isEnabled());
 
     auto many = fixture;
     many["max_regions"] = 512;
@@ -196,7 +197,7 @@ int main(int argc, char **argv) {
     terrain->setChecked(false);
     REQUIRE(!tree->isEnabled() && region()["textures"].toArray() == rules);
     terrain->setChecked(true);
-    editor.regionTabs_->setCurrentIndex(2);
+    editor.regionTabs_->setCurrentIndex(3);
     editor.climateEnabled_->setChecked(true);
     const QString climate = "res://climates/arid.tres";
     editor.climate_->addItem("Arid", climate);
@@ -265,7 +266,7 @@ int main(int argc, char **argv) {
 
     for (const auto size : {QSize(1160, 735), QSize(840, 510)}) {
         editor.resize(size);
-        for (int page = 0; page < 3; ++page) {
+        for (int page = 0; page < editor.regionTabs_->count(); ++page) {
             editor.regionTabs_->setCurrentIndex(page);
             QTest::qWait(15);
             if (!screens.isEmpty()) {
@@ -362,6 +363,29 @@ int main(int argc, char **argv) {
     REQUIRE(editor.dirty_ && !editor.landscapeDirty_ && !scene.regionDraftDelay_.isActive());
     editor.climateEnabled_->toggle();
     REQUIRE(!editor.dirty_);
+    // A first drop enables scattering in the same undo step. Restore the
+    // pristine draft and ensure a late response cannot resurrect its objects.
+    const QJsonArray objectRules{QJsonObject{{"asset", "res://models/rock.tscn"}, {"parent", -1}}};
+    editor.editObjectRules("object_rules", QJsonObject{{"objects", objectRules}, {"objects_enabled", true}});
+    REQUIRE(editor.landscapeDirty_ && region()["objects"].toArray() == objectRules && region()["objects_enabled"].toBool());
+    QTest::qWait(100);
+    REQUIRE(request()["action"] == "region_draft" && request()["unified_regions"].toArray().at(0)["objects"].toArray() == objectRules && ack());
+    editor.undoBoundary_->click();
+    REQUIRE(!editor.dirty_ && !region()["objects_enabled"].toBool() && !request()["active"].toBool() && ack());
+    editor.redoBoundary_->click();
+    REQUIRE(editor.landscapeDirty_ && region()["objects"].toArray() == objectRules);
+    auto *seedDrag = editor.findChild<QSlider *>("regionObjectSeed_slider");
+    REQUIRE(seedDrag);
+    seedDrag->setSliderDown(true);
+    seedDrag->setValue(originalSeed + 4);
+    seedDrag->setValue(originalSeed + 6);
+    seedDrag->setValue(originalSeed + 8);
+    seedDrag->setSliderDown(false);
+    REQUIRE(seed->value() == originalSeed + 8);
+    editor.undoBoundary_->click();
+    REQUIRE(seed->value() == originalSeed && region()["objects"].toArray() == objectRules);
+    editor.undoBoundary_->click();
+    REQUIRE(!editor.dirty_);
     scene.regionMaterialSaved(sand);
     REQUIRE(request()["action"] == "region_material_saved" && request()["paths"].toArray().contains(sand) && ack());
     int sequence = 0;
@@ -448,9 +472,11 @@ int main(int argc, char **argv) {
     REQUIRE(editor.landscapeDirty_);
     saved["generated"] = true;
     saved["generated_paths"] = QJsonObject{{"part", "res://generated.res"}};
+    saved["generated_object_paths"] = QJsonObject{{"part", "res://object_example.res"}};
     editor.receiveLevel(saved, true);
     REQUIRE(editor.save_->isEnabled() && !editor.dirty_ && !editor.isWindowModified() && scene.saveRegionsAction_->isEnabled());
-    REQUIRE(request()["action"] == "region_generated" && request()["generated_paths"] == saved["generated_paths"] && ack());
+    REQUIRE(request()["action"] == "region_generated" && request()["generated_paths"] == saved["generated_paths"]);
+    REQUIRE(request()["generated_object_paths"] == saved["generated_object_paths"] && ack());
     scene.stopPreview();
     REQUIRE(!editor.paintRegions3D_->isEnabled());
     editor.applyBrushAreas({fresh, island}, 1, false);

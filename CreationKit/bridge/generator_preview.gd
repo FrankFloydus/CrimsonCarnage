@@ -6,6 +6,7 @@ const PLANT_FIELDS := ["family", "form", "appearance", "season", "card_budget", 
 const MODEL_ENVIRONMENT := preload("model_preview_environment.gd")
 const PUBLISHED_MODELS := preload("published_models.gd")
 const STATIC_COLLISION := preload("static_collision.gd")
+const AssetPublication := preload("res://addons/creation_kit_sync/publication.gd")
 const SURFACE_CHANNELS := preload("surface_preview_channels.gd")
 const PREVIEW_CAMERA := preload("preview_camera_navigation.gd")
 const PREVIEW_FRAME_RATE := 40
@@ -648,6 +649,7 @@ func _save(path: String) -> Dictionary:
 		DirAccess.remove_absolute(temporary)
 	if result != OK:
 		return _failure("Could not save %s: %s." % [path.get_file(), error_string(result)])
+	AssetPublication.notify_assets(PackedStringArray([path]))
 	return {"ok": true, "message": tr("Saved %s") % path, "path": path}
 
 

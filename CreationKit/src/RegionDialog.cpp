@@ -2,6 +2,7 @@
 #include "RegionMap.h"
 #include "RegionBrushSession.h"
 #include "RegionTextureEditor.h"
+#include "RegionObjectEditor.h"
 
 #include "Appearance.h"
 #include "AssetReferenceDrop.h"
@@ -82,7 +83,8 @@ bool sameLandscape(const QJsonArray &left, const QJsonArray &right) {
     auto next = [](const QJsonArray &records, qsizetype &index) {
         while (index < records.size()) {
             const auto row = records.at(index++).toObject();
-            if (row.value("enabled").toBool(true) && row.value("terrain_enabled").toBool()) {
+            if (row.value("enabled").toBool(true) &&
+                    (row.value("terrain_enabled").toBool() || row.value("objects_enabled").toBool())) {
                 return row;
             }
         }
@@ -98,7 +100,8 @@ bool sameLandscape(const QJsonArray &left, const QJsonArray &right) {
         if (first == second) {
             continue;
         }
-        for (const auto key : {"id", "points", "areas", "priority", "falloff", "textures", "seed"}) {
+        for (const auto key : {"id", "points", "areas", "priority", "falloff", "seed",
+                               "terrain_enabled", "textures", "objects_enabled", "objects"}) {
             if (first.value(key) != second.value(key)) {
                 return false;
             }
@@ -373,7 +376,7 @@ void RegionDialog::buildUi() {
     level_ = new QComboBox(levelControls);
     level_->setObjectName(QStringLiteral("regionLevel"));
     level_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-    const QString levelHelp = regionEditor ? tr("Choose a worldspace to edit its regions and generate terrain textures.") :
+    const QString levelHelp = regionEditor ? tr("Choose a worldspace to edit its regions, terrain textures and objects.") :
             tr("Choose a level to preview in the Godot renderer.");
     level_->setToolTip(levelHelp);
     auto *levelLabel = new QLabel(regionEditor ? tr("World") : tr("Level"), levelControls);
@@ -532,7 +535,7 @@ void RegionDialog::buildUi() {
         status_ = mapStatus_;
     }
     if (regionEditor) {
-        save_ = button(tr("Save Regions"), tr("Save regions and generate textures from saved terrain heights (Ctrl+S). Manual paint stays intact."), controlPanel, bottom);
+        save_ = button(tr("Save Regions"), tr("Save regions and generate textures and objects from saved heights (Ctrl+S). Manual paint and props stay intact."), controlPanel, bottom);
         save_->setObjectName(QStringLiteral("regionSave"));
         connect(save_, &QPushButton::clicked, this, &RegionDialog::saveRegions);
         auto *saveRegionsShortcut = new QShortcut(QKeySequence::Save, this);
@@ -540,7 +543,7 @@ void RegionDialog::buildUi() {
         unsaved_ = new QLabel(controlPanel);
         unsaved_->setObjectName(QStringLiteral("regionUnsaved"));
         unsaved_->setStyleSheet(QStringLiteral("QLabel { background: #ffcd72; color: #382600; padding: 3px 7px; border-radius: 3px; font-weight: bold; }"));
-        unsaved_->setToolTip(tr("The region draft is only in memory. Save Regions (Ctrl+S) writes it and generates the terrain textures."));
+        unsaved_->setToolTip(tr("The region draft is only in memory. Save Regions (Ctrl+S) writes it and generates textures and objects."));
         bottom->addWidget(unsaved_);
     }
     bottom->addStretch();
@@ -616,7 +619,7 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     list_ = new QListWidget(panel);
     list_->setObjectName(QStringLiteral("regionList"));
     list_->setAccessibleName(tr("Regions"));
-    list_->setToolTip(tr("Select a region to edit its areas, texture rules and weather. Each area uses the same settings."));
+    list_->setToolTip(tr("Select a region to edit its areas, textures, objects and weather. Each area uses the same settings."));
     list_->setUniformItemSizes(true);
     list_->setMinimumHeight(64);
     list_->setMaximumHeight(98);
@@ -624,7 +627,7 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     add_ = new QPushButton(tr("New Region"), panel);
     add_->setObjectName(QStringLiteral("regionAdd"));
-    add_->setToolTip(tr("Create a named region with one empty area and no texture or weather rules."));
+    add_->setToolTip(tr("Create a named region with one empty area and no generation or weather rules."));
     remove_ = new QPushButton(tr("Remove"), panel);
     remove_->setToolTip(tr("Remove the selected region, all its areas and rules from the draft. Save Regions applies the change."));
     for (auto *button : {add_, remove_}) {
@@ -644,10 +647,12 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     regionTabs_->setUsesScrollButtons(true);
     regionTabs_->addTab(tr("General"));
     regionTabs_->addTab(tr("Landscape Textures"));
+    regionTabs_->addTab(tr("Objects"));
     regionTabs_->addTab(tr("Climate / Weather"));
     regionTabs_->setTabToolTip(0, tr("Set the name, map color, priority and transition shared by all areas of this region."));
     regionTabs_->setTabToolTip(1, tr("Preview rule changes on the open 3D terrain. Save once to publish the rules and full-resolution textures."));
-    regionTabs_->setTabToolTip(2, tr("Optionally apply climate and weather within the same areas."));
+    regionTabs_->setTabToolTip(2, tr("Distribute trees, plants and statics inside the selected region. Hand-placed props stay separate."));
+    regionTabs_->setTabToolTip(3, tr("Optionally apply climate and weather within the same areas."));
     sidebar->addWidget(regionTabs_);
 
     auto *scroll = new QScrollArea(panel);
@@ -662,15 +667,32 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     auto *general = new QWidget(regionPages_);
     textureEditor_ = new RegionTextureEditor(regionPages_);
     textureEditor_->setProjectPath(paths_.project);
+    objectEditor_ = new RegionObjectEditor(regionPages_);
+    objectEditor_->changed = [this](const QString &field, const QJsonValue &value) { editObjectRules(field, value); };
+    // Update throughout a drag, recording just the first pre-drag value
+    // for Ctrl+Z. Both tabs control the same seed.
+    auto ruleSliders = objectEditor_->findChildren<QSlider *>();
+    if (auto *seed = textureEditor_->findChild<QSlider *>("regionSeed_slider")) {
+        ruleSliders.append(seed);
+    }
+    for (auto *slider : ruleSliders) {
+        connect(slider, &QSlider::sliderPressed, this, [this] {
+            ruleSliderActive_ = true;
+            ruleSliderRecorded_ = false;
+        });
+        connect(slider, &QSlider::sliderReleased, this, [this] { ruleSliderActive_ = false; });
+    }
     auto *weather = new QWidget(regionPages_);
     pages->addWidget(general);
     pages->addWidget(textureEditor_);
+    pages->addWidget(objectEditor_);
     pages->addWidget(weather);
     pages->addStretch();
     const auto showPage = [this, general, weather, scroll](int index) {
         general->setVisible(index == 0);
         textureEditor_->setVisible(index == 1);
-        weather->setVisible(index == 2);
+        objectEditor_->setVisible(index == 2);
+        weather->setVisible(index == 3);
         scroll->verticalScrollBar()->setValue(0);
     };
     connect(regionTabs_, &QTabBar::currentChanged, this, showPage);
@@ -680,7 +702,13 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
             openTextureSet(path);
         }
     };
-    textureEditor_->changed = [this](const QString &field, const QJsonValue &value) { editField(field, value); };
+    textureEditor_->changed = [this](const QString &field, const QJsonValue &value) {
+        if (field == "seed") {
+            editObjectRules(field, value);
+        } else {
+            editField(field, value);
+        }
+    };
 
     auto *fields = new QFormLayout(general);
     fields->setContentsMargins(0, 0, 0, 0);
@@ -717,7 +745,7 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     });
     enabled_ = new QCheckBox(tr("Enable this region"), general);
     enabled_->setObjectName(QStringLiteral("regionEnabled"));
-    enabled_->setToolTip(tr("Use this region for weather and texture generation. Clear to keep all its areas and rules inactive."));
+    enabled_->setToolTip(tr("Use this region for weather, textures and object generation. Clear to keep all its areas and rules inactive."));
     fields->addRow(QString{}, enabled_);
     priority_ = new QSpinBox(general);
     priority_->setRange(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
@@ -814,7 +842,7 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     area_->setMinimumWidth(60);
     area_->setMaximumWidth(185);
     area_->setAccessibleName(tr("Selected area"));
-    area_->setToolTip(tr("Choose an area. All areas in this region share its color, transition, textures and weather."));
+    area_->setToolTip(tr("Choose an area. All areas in this region share its color, transition, textures, objects and weather."));
     areas->addWidget(area_, 1);
     addArea_ = tool("regionAddArea", "AreaAdd", tr("Add Area"), tr("Create an empty area. Draw or paint it before saving."));
     mergeAreas_ = tool("regionMergeAreas", "AreaMerge", tr("Merge Areas"), tr("Combine this area with others in the same region. Separate islands keep their outlines."));
@@ -869,8 +897,8 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     clear_ = tool("regionClear", "BoundaryClear", tr("Clear"), tr("Remove the draft vertices and start a new outline. Undo restores them."));
     undo_ = tool("regionUndoPoint", "Undo", tr("Undo Point"), tr("Undo the last vertex edit (Ctrl+Z or Backspace)."));
     redoPoint_ = tool("regionRedoPoint", "Redo", tr("Redo Point"), tr("Redo a vertex edit (Ctrl+Y)."));
-    undoBoundary_ = tool("regionUndo", "Undo", tr("Undo"), tr("Undo an area or brush stroke in this region (Ctrl+Z)."));
-    redoBoundary_ = tool("regionRedo", "Redo", tr("Redo"), tr("Redo an area or brush stroke in this region (Ctrl+Y)."));
+    undoBoundary_ = tool("regionUndo", "Undo", tr("Undo"), tr("Undo a boundary, stroke or object rule in this region (Ctrl+Z)."));
+    redoBoundary_ = tool("regionRedo", "Redo", tr("Redo"), tr("Redo a boundary, stroke or object rule in this region (Ctrl+Y)."));
     fitMap_ = tool("renderResetView", "MapFit", tr("Fit Map"), tr("Fit the terrain in the map (Home)."));
     areas->addStretch();
     separator();
@@ -1002,7 +1030,7 @@ void RegionDialog::buildRenderMenus() {
     });
     saveRegionsAction_->setObjectName("renderSaveRegions");
     bind(saveRegionsAction_, {});
-    saveRegionsAction_->setToolTip(tr("Save regions and generate their textures from saved terrain heights."));
+    saveRegionsAction_->setToolTip(tr("Save regions and generate their textures and objects from saved terrain heights."));
     reloadAction_ = command(file, reload_, QStringLiteral("terrainReloadAction"));
     auto *edit = menu(tr("&Edit"));
     undoAction_ = command(edit, terrainUndo_, QStringLiteral("terrainUndoAction"), QKeySequence::Undo);
@@ -1041,7 +1069,7 @@ void RegionDialog::buildRenderMenus() {
         }
     });
     regionsAction_->setObjectName(QStringLiteral("renderRegions"));
-    regionsAction_->setToolTip(tr("Edit areas, texture rules, climate and weather for this level."));
+    regionsAction_->setToolTip(tr("Edit areas, textures, objects, climate and weather for this level."));
     regionOverlayAction_ = view->addAction(tr("Region Overlay"));
     regionOverlayAction_->setObjectName("renderRegionOverlay");
     regionOverlayAction_->setToolTip(tr("Show region areas in 3D without opening the Regions window. Ctrl+right-click an area to paint it. Esc exits painting."));
@@ -1979,6 +2007,7 @@ void RegionDialog::openLevel() {
     status_->setText(tr("Reading regions…"));
     storeBridge_.submit(storePaths_, {
         {QStringLiteral("action"), QStringLiteral("read")},
+        {QStringLiteral("object_catalogue"), !objectCatalogueProvided_},
         {QStringLiteral("level"), level}
     }, [this](const QJsonObject &response) { receiveLevel(response, false); });
 }
@@ -2026,13 +2055,17 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
     regionMap_->cancelDraft();
     mapReady_ = regionMap_->setGrid(response.value("grid").toObject(), !sameLevel || !mapReady_);
     updateMapHint();
-    textureEditor_->setTextureSets(response.value("texture_sets").toArray());
+    setTextureSets(response.value("texture_sets").toArray());
+    if (!objectCatalogueProvided_ && response.contains("object_assets")) {
+        objectEditor_->setAssets(response.value("object_assets").toArray());
+    }
     maxRegions_ = response.value("max_regions").toInt(128);
     maxAreas_ = response.value("max_areas").toInt(128);
     regions_ = response.value("unified_regions").toArray();
     savedRegions_ = regions_;
     const auto paths = response.value("generated_paths").toObject();
-    hasGenerated_ = !paths.isEmpty();
+    const auto objects = response.value("generated_object_paths").toObject();
+    hasGenerated_ = !paths.isEmpty() || !objects.isEmpty();
     if (!saveOperation) {
         mapPaint_->setChecked(false);
         boundaryHistory_.clear();
@@ -2060,7 +2093,8 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
         if (response.value("generated").toBool()) {
             setRegionStatus(response.value("stats").toString(tr("Landscape textures generated.")));
             if (matchingScene()) {
-                regionPeer_->pendingGenerated_ = {{"level", loadedLevel_}, {"generated_paths", paths}};
+                regionPeer_->pendingGenerated_ = {{"level", loadedLevel_}, {"generated_paths", paths},
+                        {"generated_object_paths", objects}};
                 regionPeer_->dispatchOverlay();
             }
         } else {
@@ -2075,9 +2109,17 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
     }
 }
 
+void RegionDialog::setObjectAssets(const QJsonArray &assets) {
+    if (objectEditor_) {
+        objectCatalogueProvided_ = true;
+        objectEditor_->setAssets(assets);
+    }
+}
+
 void RegionDialog::setTextureSets(const QJsonArray &materials) {
     if (textureEditor_) {
         textureEditor_->setTextureSets(materials);
+        objectEditor_->setTextureSets(materials);
     }
 }
 
@@ -2097,7 +2139,7 @@ void RegionDialog::saveRegions() {
         return;
     }
     if (matchingScene() && regionPeer_->saving_) {
-        setRegionStatus(tr("Wait for Save Terrain to finish before generating textures."));
+        setRegionStatus(tr("Wait for Save Terrain to finish before generating regions."));
         return;
     }
     for (int i = 0; i < regions_.size(); ++i) {
@@ -2136,10 +2178,25 @@ void RegionDialog::saveRegions() {
                 return;
             }
         }
+        const auto objects = region.value("objects").toArray();
+        if (region.value("objects_enabled").toBool() && objects.isEmpty()) {
+            report(2, tr("Add an object or turn off object generation."));
+            return;
+        }
+        for (int j = 0; j < objects.size(); ++j) {
+            const auto rule = objects.at(j).toObject();
+            if (rule.value("asset").toString().isEmpty() ||
+                    rule.value("slope_min").toDouble() > rule.value("slope_max").toDouble(90) ||
+                    rule.value("height_min").toDouble(-1000000) > rule.value("height_max").toDouble(1000000)) {
+                report(2, tr("Choose a model and check the slope and height ranges of object %1.").arg(j + 1));
+                objectEditor_->selectRule(j);
+                return;
+            }
+        }
         if (region.value("climate_enabled").toBool() &&
                 ((region.value("climate").toString().isEmpty() && region.value("weather").toString().isEmpty()) ||
                  region.value("min_height").toDouble() >= region.value("max_height").toDouble())) {
-            report(2, tr("Choose a climate or weather and check its height range."));
+            report(3, tr("Choose a climate or weather and check its height range."));
             return;
         }
     }
@@ -2147,7 +2204,7 @@ void RegionDialog::saveRegions() {
     loading_ = true;
     saving_ = true;
     refreshActions();
-    setRegionStatus(tr("Saving regions and generating full-resolution textures…"));
+    setRegionStatus(tr("Saving regions and generating textures and objects…"));
     storeBridge_.submit(storePaths_, {
         {"action", "region_publish"}, {"level", loadedLevel_},
         {"revision", revision_}, {"unified_regions", regions_}
@@ -2163,7 +2220,7 @@ bool RegionDialog::confirmDiscard() {
         return true;
     }
     const auto answer = QMessageBox::question(isVisible() ? this : static_cast<QWidget *>(RenderWindow::instance()),
-            tr("Unsaved Regions"), tr("Discard unsaved region edits in %1? Changes to boundaries, paint and texture rules will be lost.").arg(loadedLevel_.section('/', -1)),
+            tr("Unsaved Regions"), tr("Discard unsaved region edits in %1? Unsaved boundaries, paint, rules and climate changes will be lost.").arg(loadedLevel_.section('/', -1)),
             QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
     return answer == QMessageBox::Discard;
 }
@@ -2266,6 +2323,7 @@ void RegionDialog::selectRegion(int index) {
     const QJsonObject region = index < 0 ? QJsonObject{} : regions_.at(index).toObject();
     name_->setText(region.value(QStringLiteral("name")).toString());
     textureEditor_->setRegion(region);
+    objectEditor_->setRegion(region);
     climateEnabled_->setChecked(region.value("climate_enabled").toBool());
     selectPath(climate_, region.value(QStringLiteral("climate")).toString());
     selectPath(weather_, region.value(QStringLiteral("weather")).toString());
@@ -2297,6 +2355,8 @@ void RegionDialog::addRegion() {
     };
     record.insert("areas", QJsonArray{});
     record.insert("textures", QJsonArray{});
+    record.insert("objects", QJsonArray{});
+    record.insert("objects_enabled", false);
     record.insert("seed", 0);
     record.insert("terrain_enabled", false);
     record.insert("climate_enabled", false);
@@ -2309,7 +2369,7 @@ void RegionDialog::addRegion() {
     updateRegionDirty();
     rebuildRegionList(id);
     regionTabs_->setCurrentIndex(0);
-    setRegionStatus(tr("Draw or paint the first area. Textures and weather are optional."));
+    setRegionStatus(tr("Draw or paint the first area. Textures, objects and weather are optional."));
     name_->setFocus(Qt::OtherFocusReason);
     name_->selectAll();
 }
@@ -2326,6 +2386,43 @@ void RegionDialog::removeRegion() {
     rebuildRegionList(next < 0 ? QString{} : regions_.at(next).toObject().value(QStringLiteral("id")).toString());
 }
 
+// Exchange just the fields owned by this change. Boundary and object edits
+// share a history without rolling back unrelated climate or texture edits.
+static QJsonObject exchangeFields(QJsonObject &region, const QJsonObject &fields) {
+    QJsonObject before;
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        before.insert(it.key(), region.contains(it.key()) ? region.value(it.key()) : QJsonValue::Null);
+        region.insert(it.key(), it.value().isNull() ? QJsonValue(QJsonValue::Undefined) : QJsonValue(it.value()));
+    }
+    return before;
+}
+
+void RegionDialog::editObjectRules(const QString &key, const QJsonValue &value) {
+    const int row = list_->currentRow();
+    if (loading_ || populating_ || row < 0 || row >= regions_.size()) {
+        return;
+    }
+    auto region = regions_.at(row).toObject();
+    const auto fields = key == "object_rules" ? value.toObject() : QJsonObject{{key, value}};
+    const auto before = exchangeFields(region, fields);
+    if (before == fields) {
+        return;
+    }
+    auto &history = boundaryHistory_[boundaryKey()];
+    if (!ruleSliderActive_ || !ruleSliderRecorded_) {
+        history.undo.append(AreaState{{}, 0, 0, before});
+        ruleSliderRecorded_ = ruleSliderActive_;
+    }
+    history.redo.clear();
+    regions_.replace(row, region);
+    if (key == "seed") {
+        textureEditor_->setRegion(region);
+        objectEditor_->setRegion(region);
+    }
+    updateRegionDirty();
+    refreshActions();
+}
+
 void RegionDialog::editField(const QString &key, const QJsonValue &value) {
     const int index = list_->currentRow();
     if (populating_ || index < 0) {
@@ -2337,6 +2434,9 @@ void RegionDialog::editField(const QString &key, const QJsonValue &value) {
     }
     region.insert(key, value);
     regions_.replace(index, region);
+    if (key == "textures") {
+        objectEditor_->setRegion(region);
+    }
     if (key == QStringLiteral("name")) {
         list_->item(index)->setText(value.toString().isEmpty() ? tr("(Unnamed Region)") : value.toString());
         if (!value.toString().contains(regionFilter_->text().trimmed(), Qt::CaseInsensitive)) {
@@ -3442,7 +3542,7 @@ void RegionDialog::updateRegionDirty() {
     if (!landscapeDirty_) {
         setRegionStatus(dirty_ ? tr("Unsaved region changes.") : tr("No unsaved region changes."));
     } else if (!matchingScene()) {
-        setRegionStatus(tr("Open a cell from this world for a live texture preview."));
+        setRegionStatus(tr("Open a cell from this world to preview textures and objects."));
     }
     syncRegionDraft();
 }
@@ -3490,7 +3590,7 @@ void RegionDialog::syncRegionDraft(bool discard) {
     if (!alreadyQueued) {
         scene->regionDraftDelay_.start(scene->draftSent_ ? 60 : 16);
     }
-    setRegionStatus(tr("Previewing unsaved textures on saved terrain heights…"));
+    setRegionStatus(tr("Previewing region changes on saved terrain heights…"));
 }
 
 void RegionDialog::readRegionDraftStatus() {
@@ -3569,9 +3669,22 @@ void RegionDialog::regionCommand(const QString &command) {
         auto &source = command == "undo" ? history.undo : history.redo;
         auto &destination = command == "undo" ? history.redo : history.undo;
         if (!source.isEmpty()) {
-            destination.append(AreaState{areaGroups(regions_.at(list_->currentRow()).toObject()), area_->currentIndex(), selectedPart_});
+            const int row = list_->currentRow();
+            auto region = regions_.at(row).toObject();
             const auto state = source.takeLast();
-            editAreas(state.groups, state.selected, state.part, false, false);
+            if (state.objectFields.isEmpty()) {
+                destination.append(AreaState{areaGroups(region), area_->currentIndex(), selectedPart_});
+                editAreas(state.groups, state.selected, state.part, false, false);
+            } else {
+                destination.append(AreaState{{}, 0, 0, exchangeFields(region, state.objectFields)});
+                regions_.replace(row, region);
+                objectEditor_->setRegion(region);
+                if (state.objectFields.contains("seed")) {
+                    textureEditor_->setRegion(region);
+                }
+                updateRegionDirty();
+                refreshActions();
+            }
         }
     } else if (command == "stop") {
         paintRegions3D_->setChecked(false);

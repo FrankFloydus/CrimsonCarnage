@@ -32,6 +32,7 @@ class PreviewViewport;
 class RegionMap;
 class QToolButton;
 class RegionBrushSession;
+class RegionObjectEditor;
 class RegionTextureEditor;
 class WorldObjectPanel;
 class LandscapeToolOptions;
@@ -50,6 +51,7 @@ public:
     void showInRenderWindow();
     void linkRegionScene(RegionDialog *scene);
     void setTextureSets(const QJsonArray &materials);
+    void setObjectAssets(const QJsonArray &assets);
     void regionMaterialSaved(const QString &path);
     QList<QWidget *> previewTools() const { return previewTools_; }
     bool allowClose(QWidget *closingWindow = nullptr);
@@ -115,6 +117,7 @@ private:
     void addRegion();
     void removeRegion();
     void editField(const QString &key, const QJsonValue &value);
+    void editObjectRules(const QString &key, const QJsonValue &value);
     void refreshActions();
 
     PreviewViewport *previewViewport() const;
@@ -159,6 +162,8 @@ private:
         QList<QJsonArray> groups;
         int selected;
         int part;
+        // A region command changes either its contours or its generation rules.
+        QJsonObject objectFields{};
     };
     struct BoundaryHistory {
         QList<AreaState> undo;
@@ -299,6 +304,10 @@ private:
     QTabBar *regionTabs_ = nullptr;
     QWidget *regionPages_ = nullptr;
     RegionTextureEditor *textureEditor_ = nullptr;
+    RegionObjectEditor *objectEditor_ = nullptr;
+    bool objectCatalogueProvided_ = false;
+    bool ruleSliderActive_ = false;
+    bool ruleSliderRecorded_ = false;
     QComboBox *area_ = nullptr;
     int selectedPart_ = 0;
     int populatedAreas_ = 0;

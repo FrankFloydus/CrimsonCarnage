@@ -110,6 +110,11 @@ func _reload_regions() -> String:
 		if updated:
 			updated.free()
 		return "The saved weather map is not a Creation Kit region map."
+	# Generated objects are refreshed independently by the draft renderer.
+	# Keep its live tile connections and transfer only the weather projection.
+	var generated := updated.get_node_or_null(^"GeneratedObjects")
+	if generated and generated.get_script() == preload("res://scripts/world/region_generated_objects.gd"):
+		generated.free()
 	for child: Node in updated.get_children():
 		if not child is DynamicSkyWeatherZone or child.get_script() or not child.get("spline_path"):
 			updated.free()

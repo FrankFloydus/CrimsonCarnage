@@ -13,6 +13,7 @@ const AudioRecordStore = preload("audio_record_store.gd")
 const ProjectChecks = preload("project_checks.gd")
 const PublishedModels = preload("published_models.gd")
 const StaticCollision = preload("static_collision.gd")
+const AssetPublication := preload("res://addons/creation_kit_sync/publication.gd")
 const PRESETS := "res://addons/dynamic_sky/presets/"
 const STAGING := "res://.godot/creation_kit"
 const LIVE_WEATHER_FOLDER := STAGING + "/live_weather"
@@ -201,6 +202,8 @@ func _dispatch(filename: String) -> Dictionary:
 		"environment":
 			return EnvironmentStore.dispatch(request, _replace_staged_file)
 		"catalog":
+			if request.has("saved_images"):
+				_notify_exported_images(request.saved_images)
 			return _catalog()
 		"static_collision_read":
 			return StaticCollision.new(_replace_staged_file).read(request.get("path"))
@@ -420,6 +423,25 @@ func _clip_record(path: String, display_name: String) -> Dictionary:
 	return {"type": "Sound Clip", "name": display_name, "path": path, "metadata": metadata}
 
 
+# Texture Lab exports outside textures/ stay at their chosen project path.
+# The editor can import these sources in place. Normal imports notify below.
+static func _notify_exported_images(paths: Variant) -> void:
+	if not paths is Array:
+		return
+	var saved := PackedStringArray()
+	for path: Variant in paths:
+		if not path is String or not MaterialStore._project_path(path) or path.get_extension().to_lower() != "png" \
+				or path.begins_with("res://textures/") or ArtCatalog.is_preview_asset(path) or not FileAccess.file_exists(path):
+			continue
+		var folder: String = path.get_base_dir()
+		while folder != "res://" and not FileAccess.file_exists(folder.path_join(".gdignore")):
+			folder = folder.get_base_dir()
+		if folder == "res://":
+			saved.append(path)
+	if not saved.is_empty():
+		AssetPublication.notify_assets(saved, true)
+
+
 func _validate_imports(paths: Variant, kind: Variant) -> Dictionary:
 	if not paths is Array or kind not in ["Sound Clip", "Image", "Texture"]:
 		return _failure("Select a supported import category and files.")
@@ -448,6 +470,10 @@ func _validate_imports(paths: Variant, kind: Variant) -> Dictionary:
 			row["revision"] = FileAccess.get_sha256(path)
 			ready.append(path)
 			records.append(row)
+	# Imports may succeed for only part of a batch. Publish the verified
+	# sources once, after Godot has produced the imported resources.
+	if not ready.is_empty():
+		AssetPublication.notify_assets(PackedStringArray(ready))
 	return {"ok": true, "ready": ready, "records": records, "problems": problems}
 
 
@@ -528,7 +554,7 @@ func _remember_defaults(path: String, kind: String, data: Dictionary) -> String:
 	var payload := JSON.stringify({"path": path, "type": kind, "data": data})
 	if not _write_bytes(pending, payload.to_utf8_buffer()):
 		return "The record was saved, but its original settings could not be stored."
-	var error := _replace_staged_file(pending, output, "")
+	var error := _move_staged_file(pending, output, "")
 	if error.is_empty():
 		return ""
 	if FileAccess.file_exists(pending):
@@ -1628,13 +1654,23 @@ func _publish_live_weather(path: String) -> String:
 		return "The preset was saved, but its live update could not be staged."
 	for attempt in range(3):
 		var revision := FileAccess.get_sha256(target) if FileAccess.file_exists(target) else ""
-		if _replace_staged_file(temp, target, revision).is_empty():
+		if _move_staged_file(temp, target, revision).is_empty():
 			return ""
 	DirAccess.remove_absolute(temp)
 	return "The preset was saved. The running editor or game could not be notified."
 
 
 func _replace_staged_file(source: String, target: String, revision: String, removing := false) -> String:
+	var error := _move_staged_file(source, target, revision, removing)
+	# Environment assignment already emits a level event. For every other
+	# record, including deletion and history replay, publish the final path.
+	if error.is_empty() and not AssetPublication.valid_paths(target, "") and MaterialStore._project_path(target):
+		AssetPublication.notify_assets(PackedStringArray([target]))
+	return error
+
+
+# Also used for private defaults and live weather messages, which are not assets.
+func _move_staged_file(source: String, target: String, revision: String, removing := false) -> String:
 	if OS.get_name() == "Windows":
 		OS.set_environment("CREATION_KIT_COMMIT_SOURCE", ProjectSettings.globalize_path(source))
 		OS.set_environment("CREATION_KIT_COMMIT_TARGET", ProjectSettings.globalize_path(target))

@@ -4,19 +4,14 @@ extends RefCounted
 # Only the map publication changes which immutable resources the game loads.
 const Catalog := preload("terrain_catalog.gd")
 const Materials := preload("material_store.gd")
+const Unified := preload("unified_region_data.gd")
+const ObjectGeneration := preload("region_object_generation.gd")
 const MAX_INTERVALS := 4096
 
 
-static func discard(created: Array) -> void:
-	for path: String in created:
-		if path.begins_with("res://world/") and path.get_base_dir().get_file() == "generated" \
-				and path.get_file().begins_with("paint_") and path.ends_with(".res") and Materials._project_path(path):
-			DirAccess.remove_absolute(path)
-
-
 static func _failure(message: String, created: Array = []) -> Dictionary:
-	discard(created)
-	return {"ok": false, "error": message}
+	# The map owner checks for concurrent publication before retiring any files.
+	return {"ok": false, "error": message, "created": created}
 
 
 static func _height(source: String, revisions: Dictionary) -> Image:
@@ -76,6 +71,44 @@ static func _padded(part: Dictionary, parts: Array[Dictionary], revisions: Dicti
 	return {"size": n, "heights": image.get_data().to_float32_array()}
 
 
+static func _store(file: String, data: Resource, created: Array[String]) -> bool:
+	if not Materials._project_path(file):
+		return false
+	if FileAccess.file_exists(file):
+		return true
+	var folder := file.get_base_dir()
+	if DirAccess.make_dir_recursive_absolute(folder) != OK:
+		return false
+	var stage := folder.path_join("stage_" + Crypto.new().generate_random_bytes(12).hex_encode() + ".res")
+	if ResourceSaver.save(data, stage, ResourceSaver.FLAG_COMPRESS) != OK or DirAccess.rename_absolute(stage, file) != OK:
+		DirAccess.remove_absolute(stage)
+		return false
+	created.append(file)
+	return true
+
+
+# Keep object-only partitions independent: terrain_generated_paint requires
+# at least one mask, and changing a placement must not invalidate that mask.
+static func _publish_objects(folder: String, batches: Dictionary, created: Array[String]) -> Resource:
+	var data := Unified.object_resource(batches)
+	if not data:
+		return null
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	var keys := batches.keys()
+	keys.sort()
+	for path: String in keys:
+		hash.update(var_to_bytes(path))
+		hash.update(var_to_bytes(batches[path]))
+	var file := folder.path_join("object_" + hash.finish().hex_encode() + ".res")
+	if not _store(file, data, created):
+		return null
+	var saved := ResourceLoader.load(file, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
+	if not Unified.valid_object_resource(saved) or saved.get_meta(&"object_batches") != batches:
+		return null
+	return ResourceLoader.load(file, "Resource")
+
+
 static func _publish_texture_set(folder: String, result: Dictionary, created: Array[String]) -> Resource:
 	var hash := HashingContext.new()
 	hash.start(HashingContext.HASH_SHA256)
@@ -93,20 +126,12 @@ static func _publish_texture_set(folder: String, result: Dictionary, created: Ar
 		hash.update(var_to_bytes(image.get_size()))
 		hash.update(image.get_data())
 	var file := folder.path_join("paint_" + hash.finish().hex_encode() + ".res")
-	if not Materials._project_path(file):
+	var resource := Resource.new()
+	resource.set_meta("materials", materials)
+	resource.set_meta("uv", result.uv)
+	resource.set_meta("weights", result.weights)
+	if not _store(file, resource, created):
 		return null
-	if not FileAccess.file_exists(file):
-		if DirAccess.make_dir_recursive_absolute(folder) != OK:
-			return null
-		var resource := Resource.new()
-		resource.set_meta("materials", materials)
-		resource.set_meta("uv", result.uv)
-		resource.set_meta("weights", result.weights)
-		var stage := folder.path_join("stage_" + Crypto.new().generate_random_bytes(12).hex_encode() + ".res")
-		if ResourceSaver.save(resource, stage, ResourceSaver.FLAG_COMPRESS) != OK or DirAccess.rename_absolute(stage, file) != OK:
-			DirAccess.remove_absolute(stage)
-			return null
-		created.append(file)
 	var saved := ResourceLoader.load(file, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
 	if not saved or saved.get_script() or saved.get_class() != "Resource" or saved.get_meta("uv", Vector4.ZERO) != result.uv:
 		return null
@@ -152,16 +177,24 @@ static func generate(level: String, records: Array) -> Dictionary:
 	var folder := "res://world/".path_join(key).path_join("generated")
 	var created: Array[String] = []
 	var paint := {}
+	var objects := {}
 	var count := 0
+	var instances := 0
+	var touched := 0
 	var footprints: Array[Rect2] = []
+	var object_footprints: Array[Rect2] = []
 	for record: Dictionary in records:
-		if not record.get("enabled", true) or not record.get("terrain_enabled", false):
+		var scatter: bool = record.get("objects_enabled", false)
+		if not record.get("enabled", true) or (not record.get("terrain_enabled", false) and not scatter):
 			continue
 		for polygon: Array in [record.points] + record.get("areas", []):
 			var box := Rect2(Vector2(polygon[0][0], polygon[0][1]), Vector2.ZERO)
 			for point: Array in polygon:
 				box = box.expand(Vector2(point[0], point[1]))
-			footprints.append(box.grow(record.falloff))
+			var area := box.grow(record.falloff)
+			footprints.append(area)
+			if scatter:
+				object_footprints.append(area)
 	for part in parts:
 		if not footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
 			continue
@@ -172,15 +205,30 @@ static func generate(level: String, records: Array) -> Dictionary:
 				records, part.bounds, field.heights, field.size, part.resolution)
 		if not result.get("ok", false):
 			return _failure(result.get("error", "Region generation failed."), created)
-		if result.weights.is_empty():
-			continue
-		var generated := _publish_texture_set(folder, result, created)
-		if not generated:
-			return _failure("Could not save and verify generated landscape textures at " + part.storage, created)
-		paint[part.storage] = generated
-		count += result.weights.size()
+		# Ground stamps are applied to the generated masks before hashing them.
+		if object_footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
+			var placed := ObjectGeneration.generate(records, part.bounds, field, result, part.resolution)
+			if not placed.ok:
+				return _failure(placed.error, created)
+			if not placed.batches.is_empty():
+				var resource := _publish_objects(folder, placed.batches, created)
+				if not resource:
+					return _failure("Could not save and verify generated objects at " + part.storage, created)
+				objects[part.storage] = resource
+				for path: String in placed.batches:
+					instances += placed.batches[path].size()
+		if not result.weights.is_empty():
+			var generated := _publish_texture_set(folder, result, created)
+			if not generated:
+				return _failure("Could not save and verify generated landscape textures at " + part.storage, created)
+			paint[part.storage] = generated
+			count += result.weights.size()
+		if paint.has(part.storage) or objects.has(part.storage):
+			touched += 1
 	for path: String in revisions:
 		if revisions[path] != FileAccess.get_sha256(path):
 			return _failure("The saved terrain changed while generating. Generate again.", created)
-	return {"ok": true, "paint": paint, "created": created,
-			"stats": "Generated %d texture masks across %d partitions." % [count, paint.size()]}
+	var stats := "Generated %d texture masks across %d partitions." % [count, touched]
+	if not object_footprints.is_empty():
+		stats = "Generated %d texture masks and %d objects across %d partitions." % [count, instances, touched]
+	return {"ok": true, "paint": paint, "objects": objects, "created": created, "stats": stats}

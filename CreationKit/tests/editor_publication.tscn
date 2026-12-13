@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://CreationKit/tests/editor_publication.gd" id="1_sync"]
+
+[node name="EditorPublication" type="Node"]
+script = ExtResource("1_sync")

@@ -4,7 +4,9 @@ Costruirai un valico in un mondo di quattro celle. A ovest ci saranno dune, argi
 
 **Se hai già salvato Sabbia**, tienila. Al capitolo 2 le assegnerai la vera texture delle dune. Se parti da zero, lo stesso capitolo spiega come crearla dal PNG. Desert e Frozen saranno due regioni che creerai durante la prova.
 
-**Se hai già il mondo e vuoi provare le regole**, apri una sua cella in **Cell View** e affianca **3D Render Window** e **Regions**. Dal [capitolo 7](#7-prova-desert-in-3d) puoi regolare la pendenza guardando la parete. Prova le modifiche in anteprima. Quando ti convincono, **Save Regions** salva tutte le regioni del mondo e genera le texture in un unico passaggio. Usa **Ctrl+S** in **Regions** o nella vista 3D con il pennello delle regioni attivo. Se hai appena scolpito, usa prima **Save Terrain** nella vista 3D e aspetta il bake.
+**Se hai già il mondo e vuoi provare le regole**, apri una sua cella in **Cell View** e affianca **3D Render Window** e **Regions**. Dal [capitolo 7](#7-prova-desert-in-3d) puoi regolare la pendenza guardando la parete. Prova le modifiche in anteprima. Quando ti convincono, **Save Regions** salva tutte le regioni del mondo e genera le texture e gli eventuali oggetti in un unico passaggio. Usa **Ctrl+S** in **Regions** o nella vista 3D con il pennello delle regioni attivo. Se hai appena scolpito, usa prima **Save Terrain** nella vista 3D e aspetta il bake.
+
+**Per provare direttamente gli oggetti regionali**, vai a [Palme sulla sabbia ed erba vicino ai tronchi](#oggetti-regionali). Ti basta una regione disegnata. L'esempio completo usa le superfici dei capitoli 7 e 8.
 
 ## 1. Trova le otto texture originali
 
@@ -169,7 +171,7 @@ Desert copre anche la futura zona Frozen per avere sabbia e roccia sotto la sfum
 
 Premi **Save Regions** oppure **Ctrl+S nella finestra Regions**. Il Kit convalida tutte le regioni del mondo, calcola le superfici sulle ultime quote salvate e pubblica regole e maschere insieme. La vista 3D riceve il risultato senza riaprire la cella. Controlla che l'avviso **Unsaved changes** sia scomparso. In `Generated … texture masks across … partitions.` leggi quante maschere hanno copertura effettiva. Puoi verificarle in **Cell View** selezionando una cella e cercando **Generated** nella colonna **Use** dei materiali.
 
-La bozza usa fino a **512 intervalli per asse e per partizione**. La generazione definitiva arriva a **4.096**. Controlla in particolare i bordi stretti e le chiazze piccole dopo il salvataggio. Se decidi di scartare tutta la bozza regionale, premi **Reload** e conferma **Discard**. Un Texture Set già salvato nel proprio editor resta modificato.
+La bozza ordinaria usa fino a **512 intervalli per asse e per partizione**. La generazione definitiva arriva a **4.096**. Una regola per oggetti con il filtro **On surface** usa già la griglia definitiva nella partizione interessata. Controlla in particolare i bordi stretti e le chiazze piccole dopo il salvataggio. Se decidi di scartare tutta la bozza regionale, premi **Reload** e conferma **Discard**. Un Texture Set già salvato nel proprio editor resta modificato.
 
 ## 8. Crea Frozen sopra la metà orientale
 
@@ -217,7 +219,7 @@ Seleziona **Area 2**, attiva il pennello e passa con **Shift + sinistro** su una
 
 **Remove Area** elimina tutti i contorni dell'area selezionata. Se era l'unica area della regione, la svuota e lascia la voce nel selettore. Anche cancellare l'ultima chiazza con **Shift** lascia l'area vuota. Prima di **Save Regions**, disegna o ridipingi ogni area vuota oppure rimuovila se ne rimane un'altra completa.
 
-Il mondo può contenere **512 regioni**. Il limite di **128 contorni** vale per tutta la regione e comprende i pezzi che delimitano i fori. Ogni contorno ammette da **3 a 512 vertici**. Il selettore dell'area somma i vertici di tutti i contorni, quindi può mostrare più di 512. Apri la freccia accanto a **Edit Boundary** per vedere il conteggio di ciascun contorno. Restano disponibili **16 regole di superficie** per regione, sommando Parent e Child.
+Il mondo può contenere **512 regioni**. Il limite di **128 contorni** vale per tutta la regione e comprende i pezzi che delimitano i fori. Ogni contorno ammette da **3 a 512 vertici**. Il selettore dell'area somma i vertici di tutti i contorni, quindi può mostrare più di 512. Apri la freccia accanto a **Edit Boundary** per vedere il conteggio di ciascun contorno. Ogni regione ammette **16 regole di superficie** e **32 regole per gli oggetti**, sommando Parent e Child.
 
 ### Riunisci i nevai con Merge Areas
 
@@ -229,6 +231,27 @@ Se vuoi dipingere insieme i nevai delle due montagne, lascia almeno una chiazza 
 4. Controlla che tra i nevai si veda ancora il terreno di prima. Puoi dipingerli insieme e continuare a correggere i singoli contorni con la freccia di **Edit Boundary**. Prova **Ctrl+Z** e **Ctrl+Y**. Basta un comando per annullare o ripristinare l'intera unione.
 
 Prima di passare alla vista 3D, premi **Save Regions** per tenere i nevai oppure **Reload → Discard** per scartare la prova.
+
+<a id="oggetti-regionali"></a>
+### Prova facoltativa · palme sulla sabbia ed erba vicino ai tronchi
+
+**Obiettivo.** Fai crescere le palme sulla sabbia, lascia libere le pareti e la neve e crea piccoli gruppi di erba attorno ai tronchi. Sotto ogni palma aggiungi un disco sfumato di ghiaia. I due modelli sono già nel progetto. L'esercizio riprende la gerarchia di [Hoddminir, Region generation part II](https://hoddminir.blogspot.com/2021/02/region-generation-part-ii-objects.html). Nel Kit le distanze sono in metri.
+
+1. Affianca **Regions** e la vista 3D dello stesso mondo. Inquadra una zona di pianura sabbiosa. Spegni le tinte regionali con **R** se sono attive. Se hai appena scolpito, usa **Save Terrain** e attendi il bake.
+2. Scegli **Desert → Objects** e attiva **Enable Objects**. Lascia **Seed** a **31**. È lo stesso numero di **Landscape Textures**. Cambiandolo sposti anche le chiazze dei materiali.
+3. Premi **Add Parent**, cerca `coconut_palm_tall_crown.tres` e scegli [Coconut Palm Tall Crown](../../models/vegetation/trees/coconut_palm/variations/coconut_palm_tall_crown.tres). Imposta **Radius** a **8 m**, **Density** a **40%** e **On surface** a **Sabbia**. Espandi **Slope, Height and Clustering** e porta **Max slope** a **15°**. In **Rotation, Size and Sink** lascia **Conform to slope** spento per tenere i tronchi verticali.
+4. Guarda la pianura. Digita **0%** in **Density**, conferma con **Invio** e fai clic sulla riga della palma. Le palme spariscono. Nella finestra **Regions** prova **Ctrl+Z**, poi **Ctrl+Y** e infine **Ctrl+Z** per tornare al 40%. Per distanziare le palme aumenta **Radius**. Per ridurre i tentativi riusciti a parità di spazio abbassa **Density**.
+5. Seleziona la palma, premi **Add Child**, cerca `spinifex_grass_compact.tres` e scegli [Spinifex Grass Compact](../../models/vegetation/plants/spinifex_grass/variations/spinifex_grass_compact.tres). Verifica che la riga sia rientrata sotto la palma. Imposta **Radius** a **0,7 m**, **Parent radius** a **4 m**, **Density** a **35%** e **On surface** a **Sabbia**. Attiva **Conform to slope**. Avvicina la camera alla base dei tronchi per vedere i ciuffi. Togli e rimetti la spunta alla riga della palma. L'erba deve seguirla.
+6. Riseleziona la **palma**. Espandi **Ground Texture**, scegli **Texture Set → Ghiaia** e imposta **Paint radius** a **2 m**. La palma viene scelta sulla sabbia prima che il Kit stenda la ghiaia. Per vedere solo l'effetto sul suolo alterna **Ghiaia** e **None**.
+7. Premi **Save Regions**, aspetta la generazione e riapri la cella. Verifica le palme in gioco con **F6** sulla scena del tuo livello. Per tornare al paesaggio precedente, togli la spunta a **Enable Objects** e premi ancora **Save Regions**. Le regole rimangono disponibili. **Remove** elimina invece la regola selezionata e tutti i suoi figli.
+
+**Se stai usando Passo Nord.** Per riprodurre la prova nella regione Desert già disegnata, conserva il suo Seed **131**. Sulla palma usa **Radius 4,5 m**, **Density 55%**, **Max slope 18°**, **On surface → Sabbia** e **Ground Texture → Ghiaia** con **Paint radius 1,7 m**. Per l’erba usa i valori del passo 5. Nella prova su questa versione del mondo sono comparse 23 palme e 132 ciuffi. Il conteggio dipende anche dalle quote, dalle aree e dalle texture salvate. Puoi provare senza salvare e poi usare **Reload → Discard**.
+
+**Perché il filtro è importante qui.** Desert copre l'intero mondo. Con **Any surface** la regola può raggiungere anche la zona Frozen. Con **On surface → Sabbia** la probabilità dipende da quanta sabbia generata resta in quel punto. Se stai usando una regione priva di regole di superficie, lascia **Any surface** e salta il passaggio 6. La pittura a mano resta sopra il risultato. Una strada dipinta a mano non impedisce la crescita degli alberi.
+
+**Per variare la distribuzione**, aumenta **Clustering** per addensare i gruppi. In **Rotation, Size and Sink**, **Yaw ±** varia la rotazione, **Size ±** varia la scala e **Sink** positivo abbassa il modello. **Sink ±** varia quell'affondamento. Puoi trascinare un modello dall'Object Window nello spazio vuoto di **Generated Objects** per creare una radice o su una riga per creare un figlio. **Up** e **Down** cambiano l'ordine di generazione tra fratelli. **Replace…** cambia il modello conservando regola e discendenti.
+
+**Limiti della prova.** Puoi avere 32 regole per regione e fino a 32.768 istanze per partizione. Riduci la densità, aumenta **Radius** o restringi **Parent radius** se superi il limite di tentativi. I figli rimangono nella partizione del genitore e le impronte sfumano al bordo. Il conteggio della bozza riguarda tutto il mondo. La camera può inquadrare solo una parte delle piante. Per spostare liberamente una singola palma, [posala come prop](../README.md#props-and-history) e usa **Save Objects**. Per dipingere vegetazione con il pennello usa ancora [l'editor Godot](../../docs/landscape.md#painting-foliage).
 
 ## 9. Rifinisci la linea della neve direttamente in 3D
 
@@ -365,6 +388,7 @@ Scegli un meteo fisso in **Preview Weather** per confrontare Sabbia e Ghiaccio s
 | Il pennello regionale segnala troppi punti | Usa un pennello più largo o tratti più brevi. Ogni contorno ammette al massimo 512 vertici. |
 | Il Child non appare | Controlla il Parent, la sua copertura residua, la pendenza e la quota. Per la prova alza la Density del Child al 100%. |
 | Ctrl + clic destro prende la regione quando volevo il materiale | Esci dalla pittura regionale con **Esc** e nascondi l'overlay con **R**. Per scegliere una superficie manuale usa anche **V**. |
+| Non vedo palme o erba | Controlla **Enable this region**, **Enable Objects** e le spunte della gerarchia. Prova **Any surface** e una pendenza di 0°–90°. Avvicinati al terreno. Un figlio richiede un genitore già collocato. |
 | Il pennello non lascia segni | Controlla di essere in **Paint → Paint**, con una texture diversa da **None**, layer visibile e sbloccato, Paint Alpha sopra zero e nessuna selezione **Edit Mask** che escluda quel punto. |
 
 ### Quale salvataggio serve?
@@ -372,8 +396,9 @@ Scegli un meteo fisso in **Preview Weather** per confrontare Sabbia e Ghiaccio s
 | Hai modificato | Salva con | Effetto |
 | --- | --- | --- |
 | PNG assegnato, scala UV o rugosità | **Save** nel Texture Set | Aggiorna il materiale condiviso. La distribuzione resta valida. |
-| Altezza della montagna | **Save Terrain**, poi **Save Regions** | Aspetta il bake prima di ricalcolare le superfici. Funziona anche con regole invariate. |
+| Altezza della montagna | **Save Terrain**, poi **Save Regions** | Aspetta il bake prima di ricalcolare le superfici e le posizioni degli oggetti. Funziona anche con regole invariate. |
 | Pittura manuale, strada o Edit Layers senza cambiare le quote | **Save Terrain** | La sola pittura manuale non richiede una nuova generazione. |
-| Regole, assegnazione di un Texture Set, confine, priorità, transizione, Seed, colore o meteo | **Save Regions** in **Regions** oppure **File → Save Regions** in 3D | Pubblica tutte le regioni e le maschere definitive insieme, mantenendo la pittura manuale. |
+| Posizione, rotazione o scala di un prop manuale | **Save Objects** | Salva il piazzamento manuale nel mondo. |
+| Regole di superficie o di oggetti, assegnazione di un Texture Set, confine, priorità, transizione, Seed, colore o meteo | **Save Regions** in **Regions** oppure **File → Save Regions** in 3D | Pubblica insieme tutte le regioni, le maschere e gli oggetti generati. |
 
-**Se hai cambiato sia rilievo sia regole**, salva prima il terreno, attendi il bake e poi premi **Ctrl+S nella finestra Regions**. Le regole di superficie lasciano separati pittura manuale, oggetti e vegetazione.
+**Se hai cambiato sia rilievo sia regole**, salva prima il terreno, attendi il bake e poi premi **Ctrl+S nella finestra Regions**. La generazione conserva pittura a mano, prop manuali e vegetazione dipinta.

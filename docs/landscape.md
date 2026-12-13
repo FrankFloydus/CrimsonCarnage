@@ -58,7 +58,7 @@ Turn off landscape editing with **H**. In **View → Props**, choose a published
 
 Select an unlocked managed reference and press **2** to move, **3** to rotate or **4** to scale uniformly. Drag an arrow, plane, ring or handle with the left button. Hold **Ctrl** for increments of 0.5 m, 15° or 0.1 respectively. **Esc** cancels a drag. **Ctrl+Z** and **Ctrl+Y** undo and redo a completed drag. **Props → Reference** exposes the same three modes. Use **Save Objects** to keep the result.
 
-The [editor sync plugin](../addons/creation_kit_sync/plugin.cfg) refreshes clean Godot scene tabs after Kit saves. A warning means the editor retained a local edit. Review the two versions before saving or reloading. The editor can also prompt about a main scene change in **project.godot** on first creation.
+The [editor sync plugin](../addons/creation_kit_sync/plugin.cfg) refreshes clean Godot scene tabs after Kit saves. A warning means the editor retained a local edit. Review the two versions before saving or reloading. The [pending refresh](../CreationKit/docs/architecture.md#editor-refresh) resumes when the edit is resolved. A running game reads new placements when the level next loads. The editor can also prompt about a main scene change in **project.godot** on first creation.
 
 ## Edit in Godot
 

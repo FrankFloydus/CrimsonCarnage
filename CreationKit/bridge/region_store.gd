@@ -4,6 +4,8 @@ const CONTENT_BRIDGE := preload("content_bridge.gd")
 const TerrainCatalog := preload("terrain_catalog.gd")
 const Unified := preload("unified_region_data.gd")
 const RegionGeneration := preload("region_generation.gd")
+const GeneratedRuntime := preload("res://scripts/world/region_generated_objects.gd")
+const GENERATED_NODE := &"GeneratedObjects"
 const AutoMaterialStore := preload("auto_material_store.gd")
 const PRESETS := "res://addons/dynamic_sky/presets/"
 const WorldspaceStore := preload("worldspace_store.gd")
@@ -79,7 +81,7 @@ func _dispatch(request: Variant) -> Dictionary:
 			return {"ok": true, "level": level, "grid": grid, "has_regions": false,
 					"max_regions": MAX_REGIONS, "max_areas": Unified.MAX_AREAS,
 					"revision": "", "regions": [], "auto_regions": [], "auto_default": "", "cell_names": [],
-					"unified_regions": [], "generated_paths": {}}
+					"unified_regions": [], "generated_paths": {}, "generated_object_paths": {}}
 	if not level is String or not registry.has(level) or not _is_project_file(level) or not FileAccess.file_exists(level):
 		return _failure("Choose a level that supports regions.")
 	var path: String = registry[level].regions
@@ -112,6 +114,8 @@ func _dispatch(request: Variant) -> Dictionary:
 		if request.action in ["read", "save", "region_generate", "region_publish"]:
 			response["profiles"] = AutoMaterialStore.catalog()
 			response["texture_sets"] = Unified.texture_sets()
+		if request.action == "read" and request.get("object_catalogue", true):
+			response["object_assets"] = Unified.PublishedModels.collect()
 		response["grid"] = TerrainCatalog.grid(level)
 		response["has_regions"] = true
 	return response
@@ -140,7 +144,7 @@ func _is_project_file(path: String) -> bool:
 func _read(level: String, path: String, extra_meta: Dictionary = {}) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {"ok": true, "level": level, "path": path, "revision": "", "regions": [], "auto_regions": [], "auto_default": "", "cell_names": [],
-					"unified_regions": [], "generated_paths": {}}
+					"unified_regions": [], "generated_paths": {}, "generated_object_paths": {}}
 	var revision := FileAccess.get_sha256(path)
 	var scene := ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if scene == null or revision.is_empty():
@@ -150,6 +154,7 @@ func _read(level: String, path: String, extra_meta: Dictionary = {}) -> Dictiona
 		return _failure("The saved region map is missing its Node3D root.")
 	var extracted := _read_regions(map)
 	var generated := Unified.generated_paths(level, map.get_meta(Unified.GENERATED, {}))
+	var generated_objects := Unified.generated_object_paths(level, map.get_meta(Unified.GENERATED_OBJECTS, {}))
 	var names := _read_cell_names(map.get_meta(CELL_NAMES, {}))
 	# Keep any other scene metadata native and out of the JSON bridge.
 	for key: StringName in map.get_meta_list():
@@ -160,13 +165,16 @@ func _read(level: String, path: String, extra_meta: Dictionary = {}) -> Dictiona
 		return extracted
 	if not generated.ok:
 		return generated
+	if not generated_objects.ok:
+		return generated_objects
 	if not names.ok:
 		return names
 	if FileAccess.get_sha256(path) != revision:
 		return _failure("The region map changed while loading. Reload it and try again.")
 	return {"ok": true, "level": level, "path": path, "revision": revision, "regions": extracted.regions,
 			"auto_regions": extracted.auto_regions, "auto_default": extracted.auto_default, "cell_names": names.cells,
-			"unified_regions": extracted.unified_regions, "generated_paths": generated.paths}
+			"unified_regions": extracted.unified_regions, "generated_paths": generated.paths,
+			"generated_object_paths": generated_objects.paths}
 
 
 func _read_cell_names(metadata: Variant) -> Dictionary:
@@ -190,14 +198,24 @@ func _is_cell_axis(value: Variant) -> bool:
 
 
 func _read_regions(map: Node3D) -> Dictionary:
-	if map.get_class() != "Node3D" or map.name != MAP_NAME or map.get_script() != null or map.get_meta("_creation_kit_region_map", false) != true or not map.transform.is_equal_approx(Transform3D.IDENTITY) or map.get_child_count() > MAX_REGIONS * (Unified.MAX_AREAS + 1):
+	if map.get_class() != "Node3D" or map.name != MAP_NAME or map.get_script() != null or map.get_meta("_creation_kit_region_map", false) != true or not map.transform.is_equal_approx(Transform3D.IDENTITY) or map.get_child_count() > MAX_REGIONS * (Unified.MAX_AREAS + 1) + 1:
 		return _failure("The saved scene is not an editable Creation Kit region map.")
 	var records: Array[Dictionary] = []
 	var ids: Dictionary = {}
 	var unified := Unified.prepare(map.get_meta(Unified.RECORDS, []), ids, self, true)
 	if not unified.ok:
 		return unified
+	var objects: Variant = map.get_meta(Unified.GENERATED_OBJECTS, {})
+	if not objects is Dictionary:
+		return _failure("Invalid generated object references.")
+	var needs_runtime: bool = not objects.is_empty()
 	for child: Node in map.get_children():
+		if child.get_class() == "Node3D" and child.name == GENERATED_NODE:
+			if not needs_runtime or child.get_script() != GeneratedRuntime or child.get_child_count() != 0 \
+					or not (child as Node3D).transform.is_equal_approx(Transform3D.IDENTITY):
+				return _failure("The generated object node does not match the saved region map.")
+			needs_runtime = false
+			continue
 		var zone := child as DynamicSkyWeatherZone
 		if zone == null or zone.get_class() != "DynamicSkyWeatherZone" or zone.get_script() != null or zone.region_mode != DynamicSkyWeatherZone.SPLINE or zone.region != null or not zone.transform.is_equal_approx(Transform3D.IDENTITY):
 			return _failure("The saved map contains an unsupported zone shape or transform.")
@@ -237,6 +255,8 @@ func _read_regions(map: Node3D) -> Dictionary:
 		if not validation.ok:
 			return validation
 		records.append(row)
+	if needs_runtime:
+		return _failure("The generated object node is missing from the saved region map.")
 	if not unified.zones.is_empty():
 		return _failure("A saved climate region is missing one or more areas.")
 	var auto_default := ""
@@ -296,12 +316,21 @@ func _save_unified(level: String, path: String, request: Dictionary) -> Dictiona
 			saved.auto_regions, saved.auto_default, extra_meta, records, request.action != "save")
 
 
+# Another writer may adopt the same immutable output before this job fails,
+# even if the failure occurred during generation of a later partition.
+func _rollback_generated(level: String, path: String, created: Array) -> void:
+	if not created.is_empty():
+		var current := _read(level, path)
+		if current.ok:
+			_retire_generated(path, current.revision, created, current)
+
+
 # Only consider hashes owned by the prior revision or created by our failed
 # request. Partitions can share a hash. Never enumerate or clear the folder.
 func _retire_generated(path: String, revision: String, candidates: Array, current: Dictionary) -> void:
 	var folder := path.get_base_dir().path_join("generated")
-	var key := RegEx.create_from_string("^paint_[0-9a-f]{64}\\.res$")
-	var retained := current.values()
+	var key := RegEx.create_from_string(r"^(paint|object)_[0-9a-f]{64}\.res$")
+	var retained: Array = current.generated_paths.values() + current.generated_object_paths.values()
 	for file: String in candidates:
 		if file in retained or file.get_base_dir() != folder or key.search(file.get_file()) == null \
 				or not _is_project_file(file) or not FileAccess.file_exists(file):
@@ -309,7 +338,7 @@ func _retire_generated(path: String, revision: String, candidates: Array, curren
 		if FileAccess.get_sha256(path) != revision:
 			return
 		if DirAccess.remove_absolute(file) != OK:
-			push_warning("Could not remove the previous generated texture resource " + file)
+			push_warning("Could not remove the previous generated region resource " + file)
 
 
 func _save(level: String, path: String, revision: Variant, records: Variant,
@@ -371,6 +400,9 @@ func _save_map(level: String, path: String, revision: String, records: Array, ce
 	var previous := Unified.generated_paths(level, extra_meta.get(Unified.GENERATED, {}))
 	if not previous.ok:
 		return previous
+	var previous_objects := Unified.generated_object_paths(level, extra_meta.get(Unified.GENERATED_OBJECTS, {}))
+	if not previous_objects.ok:
+		return previous_objects
 	var map := Node3D.new()
 	map.name = MAP_NAME
 	for key: StringName in extra_meta:
@@ -436,18 +468,28 @@ func _save_map(level: String, path: String, revision: String, records: Array, ce
 		generated = RegionGeneration.generate(level, unified.rows)
 		if not generated.ok:
 			map.free()
-			return generated
+			_rollback_generated(level, path, generated.created)
+			return _failure(generated.error)
 		map.set_meta(Unified.GENERATED, generated.paint)
+		if generated.objects.is_empty():
+			if map.has_meta(Unified.GENERATED_OBJECTS):
+				map.remove_meta(Unified.GENERATED_OBJECTS)
+		else:
+			map.set_meta(Unified.GENERATED_OBJECTS, generated.objects)
+	# Cell renames and rule-only saves also rebuild the scene. Bind their
+	# existing batches again, without regenerating or copying any placements.
+	if not map.get_meta(Unified.GENERATED_OBJECTS, {}).is_empty():
+		var runtime := Node3D.new()
+		runtime.name = GENERATED_NODE
+		runtime.set_script(GeneratedRuntime)
+		map.add_child(runtime)
+		runtime.owner = map
 	var response := _publish_map(level, path, revision, map, records, auto_regions, auto_default, unified.rows)
 	if generate:
 		if not response.ok:
-			# A concurrent publisher can adopt the very same content hash while
-			# this transaction is staged. Keep any references it just published.
-			var current := _read(level, path)
-			if current.ok:
-				_retire_generated(path, current.revision, generated.created, current.generated_paths)
+			_rollback_generated(level, path, generated.created)
 		else:
-			_retire_generated(path, response.revision, previous.paths.values(), response.generated_paths)
+			_retire_generated(path, response.revision, previous.paths.values() + previous_objects.paths.values(), response)
 			response.generated = true
 			response.stats = generated.stats
 	return response
@@ -459,6 +501,10 @@ func _publish_map(level: String, path: String, revision: String, map: Node3D, re
 	if not generated.ok:
 		map.free()
 		return generated
+	var objects := Unified.generated_object_paths(level, map.get_meta(Unified.GENERATED_OBJECTS, {}))
+	if not objects.ok:
+		map.free()
+		return objects
 	var scene := PackedScene.new()
 	var error := scene.pack(map)
 	map.free()
@@ -485,9 +531,10 @@ func _publish_map(level: String, path: String, revision: String, map: Node3D, re
 	if not _same_region_colors(records, response.regions) or not _same_region_colors(auto_regions, response.auto_regions):
 		DirAccess.remove_absolute(staged)
 		return _failure("The saved region colors could not be verified.")
-	if not Unified.same(unified_rows, response.unified_regions) or response.generated_paths != generated.paths:
+	if not Unified.same(unified_rows, response.unified_regions) or response.generated_paths != generated.paths \
+			or response.generated_object_paths != objects.paths:
 		DirAccess.remove_absolute(staged)
-		return _failure("The saved regions or generated landscape references could not be verified.")
+		return _failure("The saved regions, generated textures or objects could not be verified.")
 	var commit_error := _commit(staged, path, revision)
 	if not commit_error.is_empty():
 		DirAccess.remove_absolute(staged)
@@ -595,6 +642,8 @@ static func _polygon(values: Variant) -> PackedVector2Array:
 func _add_zone(map: Node3D, record: Dictionary, validated: Dictionary) -> DynamicSkyWeatherZone:
 	var zone := DynamicSkyWeatherZone.new()
 	zone.name = String(record.name).validate_node_name()
+	if zone.name == GENERATED_NODE:
+		zone.name = "GeneratedObjectsZone"
 	map.add_child(zone, true)
 	zone.owner = map
 	zone.set_meta("_creation_kit_region_id", record.id)

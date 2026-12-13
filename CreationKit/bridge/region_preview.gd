@@ -7,6 +7,7 @@ const CellCoordinates := preload("cell_coordinates.gd")
 const PropPreview := preload("prop_preview.gd")
 const ViewHistory := preload("terrain_view_history.gd")
 const RegionEdit := preload("region_view_edit.gd")
+const Unified := preload("unified_region_data.gd")
 const RegionDraft := preload("region_draft_preview.gd")
 const MaterialStore := preload("material_store.gd")
 const WorldWeather := preload("world_weather_preview.gd")
@@ -594,6 +595,18 @@ func _preview_generated(request: Dictionary) -> Dictionary:
 			if not _valid_generated(data):
 				return _failure("Invalid generated landscape resource " + path.get_file())
 			loaded[path] = _region_draft.with_material_updates(data) if _region_draft else data
+	var paths_by_partition: Variant = request.get("generated_object_paths", {})
+	if not paths_by_partition is Dictionary:
+		return _failure("Invalid generated object paths.")
+	var objects := {}
+	for key: Variant in paths_by_partition:
+		var path: Variant = paths_by_partition[key]
+		if not key is String or not partitions.has(key) or not path is String or not Unified.valid_object_path(_level_path, path):
+			return _failure("A generated object resource is missing or belongs to a different world.")
+		var data := ResourceLoader.load(path, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
+		if not Unified.valid_object_resource(data):
+			return _failure("Invalid generated objects in " + path.get_file())
+		objects[key] = data
 	for key: String in partitions:
 		var terrain: Terrain = partitions[key]
 		# Missing partitions must forget their previous generation, even on a future stream-in.
@@ -603,7 +616,7 @@ func _preview_generated(request: Dictionary) -> Dictionary:
 		_region_draft_id = -1
 		_region_snapshot_id = -1
 		_region_snapshot = []
-		_region_draft.published(paths, loaded)
+		_region_draft.published(paths, loaded, objects)
 	return {"ok": true}
 
 

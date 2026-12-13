@@ -16,6 +16,8 @@ qt_add_executable(DreadCreationKit WIN32
     src/WarningsWindow.cpp
     src/ContentBridge.h
     src/ContentBridge.cpp
+    src/RegionObjectEditor.h
+    src/RegionObjectEditor.cpp
     src/RegionTextureEditor.h
     src/RegionTextureEditor.cpp
     src/EnvironmentDialog.cpp
