@@ -71,6 +71,81 @@ static func _padded(part: Dictionary, parts: Array[Dictionary], revisions: Dicti
 	return {"size": n, "heights": image.get_data().to_float32_array()}
 
 
+# Object placement and guide sampling keep their one-sample gradient border.
+# Only texture rules with spatial smoothing need heights further across seams.
+static func surface_masks(rows: Array, part: Dictionary, parts: Array[Dictionary], field: Dictionary,
+		resolution: Vector2i, revisions: Dictionary) -> Dictionary:
+	var radius := 0.0
+	for row: Dictionary in rows:
+		if not row.get("enabled", true) or not row.get("terrain_enabled", true):
+			continue
+		for rule: Dictionary in row.get("textures", []):
+			var value: Variant = rule.get("edge_softness", 0.0)
+			if not Unified._range(value, 0.0, 10.0):
+				return _failure("Edge Softness must be between 0 and 10 metres.")
+			radius = maxf(radius, value)
+	if radius == 0.0:
+		return StreamingWorld.generate_region_textures(rows, part.bounds, field.heights, field.size, resolution)
+	var size: Vector2i = field.size
+	var rate := Vector2(size - Vector2i.ONE) / Vector2(part.bounds.size)
+	var border := 1 + ceili(radius * maxf(rate.x, rate.y))
+	var extended := _extend_heights(part, parts, field, border, revisions)
+	if extended.is_empty():
+		return _failure("Could not read consistent neighbouring heights for Edge Softness.")
+	return StreamingWorld.generate_region_textures(rows, part.bounds, extended, size, resolution, border)
+
+
+static func _extend_heights(part: Dictionary, parts: Array[Dictionary], field: Dictionary, border: int,
+		revisions: Dictionary) -> PackedFloat32Array:
+	var size: Vector2i = field.size
+	var step := (size - Vector2i.ONE) / Vector2i(part.cells)
+	var margin := Vector2i.ONE * border
+	var target := Rect2i(Vector2i.ZERO, size + 2 * margin)
+	var image := Image.create_empty(target.size.x, target.size.y, false, Image.FORMAT_RF)
+	var source := Image.create_from_data(size.x + 2, size.y + 2, false, Image.FORMAT_RF, field.heights.to_byte_array())
+	var filled := Rect2i(margin, size)
+	image.blit_rect(source, Rect2i(Vector2i.ONE, size), margin)
+	# Offset in source samples, not partition indices. This includes diagonal
+	# neighbours and short final partitions without duplicating seam vertices.
+	for other in parts:
+		if other.offset == part.offset:
+			continue
+		var origin := margin + (Vector2i(other.offset) - Vector2i(part.offset)) * step
+		var extent := Vector2i(other.cells) * step + Vector2i.ONE
+		var overlap := target.intersection(Rect2i(origin, extent))
+		if not overlap.has_area():
+			continue
+		var adjacent := _height(other.source, revisions)
+		if not adjacent or adjacent.get_size() != extent:
+			return PackedFloat32Array()
+		image.blit_rect(adjacent, Rect2i(overlap.position - origin, overlap.size), overlap.position)
+		filled = filled.merge(overlap)
+	# Extend the nearest world edge. Preserve the one-sided derivatives used
+	# for the original grid, including when other rules have zero softness.
+	for axis in 2:
+		for side in [-1, 1]:
+			var edge := filled.position if side < 0 else filled.end - Vector2i.ONE
+			var width: int = edge[axis] if side < 0 else target.end[axis] - edge[axis] - 1
+			if width == 0:
+				continue
+			var strip := filled
+			strip.position[axis] = edge[axis]
+			strip.size[axis] = 1
+			var line := image.get_region(strip)
+			var direction := Vector2i.ZERO
+			direction[axis] = side
+			for i in strip.size[1 - axis]:
+				var pixel := Vector2i.ZERO
+				pixel[1 - axis] = i
+				var at := strip.position + pixel
+				line.set_pixelv(pixel, Color(2.0 * image.get_pixelv(at).r - image.get_pixelv(at - direction).r, 0, 0))
+			for i in range(1, width + 1):
+				image.blit_rect(line, Rect2i(Vector2i.ZERO, strip.size), strip.position + i * direction)
+		filled.position[axis] = 0
+		filled.size[axis] = target.size[axis]
+	return image.get_data().to_float32_array()
+
+
 static func _store(file: String, data: Resource, created: Array[String]) -> bool:
 	if not Materials._project_path(file):
 		return false
@@ -305,5 +380,5 @@ static func _surface(job: Dictionary, parts: Array[Dictionary], revisions: Dicti
 	if field.is_empty():
 		return "Could not read consistent saved heights at " + part.storage
 	job.field = field
-	job.result = StreamingWorld.generate_region_textures(job.rows, part.bounds, field.heights, field.size, part.resolution)
+	job.result = surface_masks(job.rows, part, parts, field, part.resolution, revisions)
 	return "" if job.result.get("ok",false) else job.result.get("error","Region generation failed.")

@@ -1,4 +1,5 @@
 #include "WeatherPreviewPane.h"
+#include "WarningsWindow.h"
 
 #include "AuthoringSection.h"
 #include "PreviewViewport.h"
@@ -452,6 +453,7 @@ void WeatherPreviewPane::stop() {
 }
 
 void WeatherPreviewPane::fail(const QString &message) {
+    WarningsWindow::reportError(this, tr("Weather Preview"), path_, (message + "\n" + QString::fromUtf8(diagnostics_)).trimmed());
     failed_ = true;
     stop();
     updateActions();

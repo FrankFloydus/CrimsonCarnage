@@ -254,7 +254,8 @@ func draw(canvas: Node2D,camera: Camera3D,ground: Callable,shift: Vector2,pivot:
 		var uv: Vector2 = (target-guide.box.position)/guide.box.size
 		var cell := Vector2i(uv*Vector2(guide.size)).min(guide.size-Vector2i.ONE)
 		var weight: float = guide.pixels[cell.x+cell.y*guide.size.x]/255.0
-		reading += "   ·   "+(("Pass" if weight >= 0.5 else "Fail") if inspect.view == "selected" and guide.op != "influence" else ("%d%%" % roundi(100.0*weight)))
+		var binary: bool = inspect.view == "selected" and guide.op != "influence" and guide.get("falloff", 0.0) == 0.0
+		reading += "   ·   "+(("Pass" if weight >= 0.5 else "Fail") if binary else ("%d%%" % roundi(100.0*weight)))
 	var pointer := _project(sample)
 	if pointer.is_finite() and not corner:
 		canvas.draw_circle(pointer,4,DARK)

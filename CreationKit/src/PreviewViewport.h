@@ -18,6 +18,8 @@
 
 class PreviewViewport final : public QWidget {
 public:
+    inline static bool gameRunning = false;
+
     explicit PreviewViewport(QWidget *parent = nullptr) : QWidget(parent) {
         setAttribute(Qt::WA_NativeWindow);
         setAutoFillBackground(true);
@@ -74,7 +76,7 @@ public:
     // A null foreground HWND, another app or an overlapping tool never implies
     // that the surface has gone away.
     bool canPresent() const {
-        return isVisible() && !window()->isMinimized() && !size().isEmpty();
+        return !gameRunning && isVisible() && !window()->isMinimized() && !size().isEmpty();
     }
 
     bool syncNativeWindow(quintptr handle, bool enabled = true) {

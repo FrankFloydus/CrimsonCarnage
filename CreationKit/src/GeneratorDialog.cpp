@@ -1,4 +1,5 @@
 #include "GeneratorDialog.h"
+#include "WarningsWindow.h"
 #include "AuthoringSection.h"
 
 #include "Appearance.h"
@@ -1165,6 +1166,7 @@ void GeneratorDialog::updateActions() {
 }
 
 void GeneratorDialog::fail(const QString &message) {
+    WarningsWindow::reportError(this, tr("Asset Preview"), assetPath_, (message + "\n" + QString::fromUtf8(diagnostics_)).trimmed());
     const bool savingAsset = !failed_ && runningAction_ == QStringLiteral("save");
     failed_ = true;
     pollTimer_.stop();

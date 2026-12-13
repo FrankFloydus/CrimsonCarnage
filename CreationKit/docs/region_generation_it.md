@@ -190,6 +190,30 @@ La bozza ordinaria usa fino a **512 intervalli per asse e per partizione**. La g
 5. In 3D spegni le tinte. Da sinistra verso destra devi passare da sabbia a neve e da arenaria ad ardesia. Il ghiaccio compare sulle parti più piane. Se la roccia scura manca, abbassa la pendenza minima sia di Ardesia sia di Scisto Gelato.
 6. In **Frozen → General** prova **Soft 10** e **Wide 30** tenendo la camera ferma sul confine. Osserva quanto si allarga la sfumatura. Per il resto della prova scegli **Soft 10**.
 
+### Sfumare il ghiaccio in base alla pendenza
+
+Seleziona **Ghiaccio** e apri **Slope and Height**. Con **Slope Falloff** a 0° le chiazze si interrompono appena la pendenza supera gli 8°. Porta **Slope Falloff** a 4° e scegli **Centered** senza cambiare il seed. La sfumatura occupa in totale 4°, metà per lato. A 6°, 7°, 8°, 9° e 10° rimangono rispettivamente il 100%, 84,375%, 50%, 15,625% e 0% del ghiaccio previsto in quel punto. La quota restante torna alla neve.
+
+Anche i parent hanno questi controlli. **Height Falloff** regola la larghezza in metri attorno alle soglie di quota. Al minimo la copertura cresce e al massimo scende. Quando due sfumature dello stesso intervallo si sovrappongono, vale il limite più vicino. I fattori di pendenza e quota si moltiplicano. Il minimo di 0°, il massimo di 90° e gli estremi iniziali di quota lasciano aperto il rispettivo lato. Lascia a zero entrambe le larghezze per conservare i tagli netti.
+
+### Conservare il ghiaccio sul piano e sfumarlo sulla riva
+
+Regola il materiale che prende copertura. Tra neve e ghiaccio è il figlio **Ghiaccio**. Tra neve e ardesia è il parent successivo **Ardesia**, che prende il posto della neve.
+
+1. Seleziona **Ghiaccio** e prova **Edge Softness** a **0,75 m**. Il raggio, da 0 a 10 m, ammorbidisce il contorno delle chiazze anche a quota costante. A zero il filtro è spento. Controlla il risultato sulla superficie 3D.
+2. Per tenere il ghiaccio sul piano a quota 0 e farlo sparire entro 20 cm, attiva **Additional Conditions → GetTerrainHeight**, scegli `<=` e imposta **0,20 m**, **Falloff 0,20 m** e **Falloff Mode → Inside**. In alternativa usa **Height → Maximum** e **Height Falloff** con gli stessi valori. Usa un solo limite di quota per evitare che i due fattori si moltiplichino.
+3. Lascia invariati seed e densità. Confronta le modalità a parità di limite massimo (0,20 m) e larghezza (0,20 m).
+
+| Modalità | Inizio della sfumatura | Ghiaccio assente per effetto della quota |
+|---|---|---|
+| **Inside** | 0 m | da 0,20 m |
+| **Centered** | 0,10 m | da 0,30 m |
+| **Outside** | 0,20 m | da 0,40 m |
+
+La tabella descrive il solo fattore di quota. **Edge Softness** può estendere la sfumatura sul terreno vicino. **Inside** con larghezza positiva mantiene il limite anche con il filtro attivo. Con un massimo di 0 m e **Inside** il ghiaccio scompare già sul piano a 0 m.
+
+Le condizioni numeriche con `<`, `<=`, `>`, `>=` e **Between** usano l'unità della funzione. **Between** sfuma ai due estremi. In un gruppo **All** i pesi si moltiplicano, in **Any** prevale il più alto. Le condizioni booleane e i confronti `==` e `!=` restano esatti.
+
 ### Come leggere il confine tra due regioni
 
 - **Priority** stabilisce quale regione ha la precedenza nella sovrapposizione. Frozen a 10 copre Desert a 0. Per la prova porta Frozen a −1 e osserva il deserto ricoprire anche la zona orientale. Ripristina 10. A parità di valore, per le superfici prevale l'ultima regione nell'ordine salvato. Scegli priorità distinte quando vuoi un risultato preciso.

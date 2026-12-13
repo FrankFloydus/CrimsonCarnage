@@ -30,6 +30,16 @@ When closing the Kit, choose **Save**, **Discard** or **Cancel**. **Cancel** ret
 | New terrain heights with unchanged region rules | **Save Terrain**, then **Save Regions** | Wait for the bake. Save Regions recalculates coverage and placements even when the region draft has no edits. Manual paint stays on top. |
 | Placed props and individual edits to generated objects | **Save Objects** | Saves placements, transforms and exclusions. Visibility and picking locks remain local. |
 
+## Play from the Kit
+
+The **Play** toolbar launches one game process. **Play Game** (F5) starts the project's main scene. **Play Current World** (F6) uses the saved level loaded in the 3D Render Window. **Restart** (Ctrl+F5) repeats the previous launch with its original settings and position. **Stop** (F8) affects only that Kit session. Use the shortcuts with a Kit window focused. In the game F8 still controls play speed. Embedded 3D previews pause drawing until the game exits.
+
+When edits are pending, **Save & Play** runs Save All in its normal order. A conflict or new unsaved edit prevents launch. Targets already saved remain published. **Play Saved** leaves drafts open and plays the last published data. **Cancel** returns to editing. **Play Settings → Always Save Before Play** skips this prompt.
+
+**Use Preview Time** and **Use Preview Weather** start enabled. Turn either off to use the scene value. **World** samples the starting region. A selected preset starts the simulation and regional influence returns over five seconds. **Lock Time** and **Lock Weather** independently hold the initial values. Both start off. Preview display toggles do not disable game effects.
+
+In the 3D view, briefly right-click without modifiers for **Play from Here**, **Play from Camera** or **Copy World Coordinates**. Camera starts on the surface directly below the eye. Both starts face the horizontal camera direction and respect **Local Override** for enabled preview settings. A drag still looks around. Tool gestures take precedence. Choose a dry, walkable surface with saved collision. If a click hits a decorative mesh, the game checks for support up to 1.5 m below it at the same X and Z. A steep or submerged first hit still blocks the launch. Bake terrain before testing changed ground.
+
 ## Desktop windows
 
 Click a column header to sort and drag its edge to resize it. The Object Window keeps widths and sorting per category. Sorting a list does not reorder the underlying rules or layers. The main toolbar offers direct access to scene commands, terrain and region saves, landscape editing, grid and region overlays, Texture Lab, validation and warnings. Actions that need an open cell become available with the preview.
@@ -98,6 +108,10 @@ A region can contain up to **128 contours in total**, including the pieces neede
 
 #### Preview and publish the surface
 
+**Slope Falloff** (degrees) and **Height Falloff** (metres) soften each parent or child over the entered width. Choose **Inside** to reach zero at the limit, **Centered** to put half the fade on either side, or **Outside** to start fading at the limit. Zero keeps the original comparison. Existing rules default to **Centered**.
+
+Use **Edge Softness** (0–10 m) on the texture that takes coverage from another layer. It smooths the shape of the patches in world space. Zero keeps the original edges. For ice on snow, try **0.75 m** on the ice child. Use **Inside** with a positive falloff for a strict cutoff. See the [worked example](docs/region_generation_it.md#sfumare-il-ghiaccio-in-base-alla-pendenza).
+
 In **Landscape Textures**, click a thumbnail to inspect the albedo. Double-click a rule name or click **Open** to edit the shared Texture Set. To change just the selected rule, right-click → **Replace Texture Set…**, filter by name or path and confirm. Its hierarchy, density, slope and height stay intact.
 
 Open a cell from the same world in 3D. Adjust a slope threshold, density, transition or boundary. Turn off the color overlay to judge the surface directly. The draft reads saved heights. Ordinary drafts use up to 512 intervals per partition axis. A generated object rule with an **On surface** filter uses the publication grid for the affected partition. Discarding restores the published surface. Later parents take precedence, children replace parts of their parent and manual paint stays on top.
@@ -112,6 +126,7 @@ In **World → Regions** select a rule under **Landscape Textures** or **Objects
 
 - **Selected** isolates the chosen term. **Combined** shows the weight before selection. **Result** shows the resulting rule coverage or placements. Two rules can contribute to one material. Use **Inspect** on the map and hover over the readout for the individual contribution and composite. The linked 3D view also reports manual cover and the remaining generated contribution.
 - Open **Additional Conditions** and press **+**. Choose **Context**. Open the **Function** dropdown or type a name, alias or keywords into it. Use the arrow keys and **Enter** to choose, then set the comparison and its arguments. The **Preview** checkbox in the item controls both views. It starts in **Selected**. Uncheck it to stop previewing the pending edit. Closing the item restores the previous preview mode. Change the parameters before pressing **OK** and watch the Regions map and the linked 3D terrain. Purple means zero and gold means full weight. Right-click a condition to group it with **All** or **Any**. **Esc** drops the pending edit. **OK** applies it to the draft.
+- For numeric lower limits, upper limits and **Between**, set **Falloff** in the function's units and choose **Falloff Mode**. **All** multiplies weights and **Any** uses the strongest match. Boolean tests, equality and inequality remain exact.
 - Use **Influences** for gradual changes. Try a decreasing **GetDistanceToRegionCorner** curve. Choose **Distribution → Patches**, vary **Patch Size** in metres and adjust **Aggregation** and **Irregularity**. **Legacy** retains the original clustering algorithm.
 - Wait for **Full Quality** on saved heights. Hold **Compare** in Regions to see the last published result in the linked 3D view. Release it to restore the draft. Use **Save Regions** to publish. Preview and inspection alone do not change the record.
 
@@ -235,7 +250,7 @@ A stroke can cross cell and partition edges. The Kit groups the changes for undo
 
 ## Project checks
 
-**File → Validate Loaded Data** runs all checks. **File → Project Checks** runs naming and location, missing dependencies, or catalogue integrity individually. **View → Warnings** opens the latest report. Results include the affected path and the problem Godot found. Checks are read-only and use the same project and resource catalogue as the Kit. Inspect the error and warning counts even when the check completes successfully.
+**File → Validate Loaded Data** runs all checks. **File → Project Checks** runs naming and location, missing dependencies, or catalogue integrity individually. **View → Warnings** lists session errors from game launches and previews alongside the latest report. Open it even before running validation. **Copy Report** includes diagnostic text and script locations. Session errors remain until the project changes or the Kit closes. Results include the affected path and the problem Godot found. Checks are read-only and use the same project and resource catalogue as the Kit. Inspect the error and warning counts even when the check completes successfully.
 
 Naming checks apply the [project conventions](../docs/naming_conventions.md). Dependency checks follow Godot resource paths and UIDs, import sidecars, glTF files, and vegetation import links. Catalogue checks load every listed record through Godot. Demo support assets and the ignored source archive stay outside the authoring catalogue.
 

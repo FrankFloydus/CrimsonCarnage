@@ -65,7 +65,7 @@ WarningsWindow::WarningsWindow(QWidget *parent) : QDialog(parent, Qt::Window) {
     auto *bottom = new QHBoxLayout;
     bottom->addStretch();
     copy_ = new QPushButton(tr("Copy Report"), this);
-    copy_->setToolTip(tr("Copy all results from the latest project check to the clipboard."));
+    copy_->setToolTip(tr("Copy session errors and the latest project check to the clipboard."));
     copy_->setEnabled(false);
     auto *close = new QPushButton(tr("Close"), this);
     copy_->setAutoDefault(false);
@@ -96,7 +96,12 @@ void WarningsWindow::run(const WorkspacePaths &paths, const QString &check) {
     summary_->setText(tr("Checking project files with Godot…"));
     progress_->show();
     copy_->setEnabled(false);
-    table_->setRowCount(0);
+    // A project validation replaces the previous report, never session errors.
+    for (int row = table_->rowCount() - 1; row >= 0; --row) {
+        if (!table_->item(row, 0)->data(Qt::UserRole).toBool()) {
+            table_->removeRow(row);
+        }
+    }
     if (!bridge_) {
         bridge_ = std::make_unique<ContentBridge>();
     }
@@ -125,6 +130,16 @@ void WarningsWindow::fillResults(const QJsonObject &report) {
     filterResults();
 }
 
+void WarningsWindow::reportError(QWidget *source, const QString &check, const QString &path, const QString &message) {
+    for (auto *owner = source; owner; owner = owner->parentWidget()) {
+        auto *dialog = owner->findChild<QDialog *>("projectWarnings", Qt::FindDirectChildrenOnly);
+        if (auto *log = dynamic_cast<WarningsWindow *>(dialog)) {
+            log->recordIssue(check, path, message);
+            return;
+        }
+    }
+}
+
 void WarningsWindow::recordIssue(const QString &check, const QString &path, const QString &message) {
     if (message.isEmpty()) {
         return;
@@ -133,7 +148,11 @@ void WarningsWindow::recordIssue(const QString &check, const QString &path, cons
     appendIssue({{QStringLiteral("severity"), QStringLiteral("error")},
                  {QStringLiteral("check"), check}, {QStringLiteral("path"), path},
                  {QStringLiteral("message"), message}});
+    table_->item(table_->rowCount() - 1, 0)->setData(Qt::UserRole, true);
     table_->setSortingEnabled(true);
+    if (!running_ && check != tr("Project Validation")) {
+        summary_->setText(tr("Session error in %1. Use Copy Report for full details.").arg(check));
+    }
     copy_->setEnabled(!running_);
     filterResults();
 }

@@ -140,9 +140,19 @@ QString summaryFor(const QJsonObject &item, const QJsonArray &catalog, bool infl
     if (subject.isEmpty()) subject = args.value("source").toString();
     if (subject.isEmpty()) subject = args.value("region").toString();
     if (!subject.isEmpty()) summary += QObject::tr(" · %1").arg(QFileInfo(subject).completeBaseName());
+    if (item.value("falloff").toDouble() > 0.0) {
+        const auto mode = item.value("falloff_mode").toString();
+        const auto label = mode == "inside" ? QObject::tr("Inside") : mode == "outside" ? QObject::tr("Outside") : QObject::tr("Centered");
+        summary += QObject::tr(" · %1 falloff %2").arg(label, valueText(item.value("falloff"), unit));
+    }
     if (item.value("not").toBool()) summary = QObject::tr("Not · %1").arg(summary);
     if (!item.value("enabled").toBool(true)) summary = QObject::tr("Disabled · %1").arg(summary);
     return summary;
+}
+
+bool supportsConditionFalloff(const QString &comparison) {
+    return comparison == "<" || comparison == "<=" || comparison == ">" ||
+            comparison == ">=" || comparison == "between";
 }
 
 struct ValueRange {
@@ -387,6 +397,18 @@ private:
 };
 } // namespace
 
+QComboBox *makeRegionFalloffMode(QWidget *parent, const QString &name, const QString &value) {
+    auto *mode = new QComboBox(parent);
+    mode->setAccessibleName(name);
+    mode->setToolTip(QObject::tr("Inside fades up to the limit. Centered fades around the limit. Outside fades past the limit."));
+    mode->addItem(QObject::tr("Inside"), QStringLiteral("inside"));
+    mode->addItem(QObject::tr("Centered"), QStringLiteral("centered"));
+    mode->addItem(QObject::tr("Outside"), QStringLiteral("outside"));
+    const int index = mode->findData(value);
+    mode->setCurrentIndex(index < 0 ? 1 : index);
+    return mode;
+}
+
 QToolButton *makeRegionRulePreviewButton(QWidget *parent, const QString &name, const QString &tip) {
     auto *button = new PreviewRuleButton(parent);
     button->setObjectName(name);
@@ -433,14 +455,14 @@ private:
     QJsonArray textures_, regions_, sources_;
     QString id_, priorId_;
     QComboBox *context_, *comparison_ = nullptr, *expected_ = nullptr, *curve_ = nullptr, *direction_ = nullptr;
-    QComboBox *corner_ = nullptr;
+    QComboBox *corner_ = nullptr, *falloffMode_ = nullptr;
     QLineEdit *search_;
     QComboBox *functions_;
     QStandardItemModel *catalog_;
     FunctionFilter *filter_;
     QFormLayout *fields_;
-    QWidget *secondValue_ = nullptr;
-    QDoubleSpinBox *low_ = nullptr, *high_ = nullptr, *strength_ = nullptr;
+    QWidget *secondValue_ = nullptr, *falloffWidth_ = nullptr;
+    QDoubleSpinBox *low_ = nullptr, *high_ = nullptr, *strength_ = nullptr, *falloff_ = nullptr;
     InfluenceCurve *influenceCurve_ = nullptr;
     QHash<QString, QComboBox *> pickers_;
     QHash<QString, QDoubleSpinBox *> parameters_;
@@ -722,9 +744,9 @@ void ConditionItemDialog::rebuildFields() {
     comparison_ = nullptr;
     expected_ = nullptr;
     curve_ = nullptr;
-    direction_ = nullptr;
-    low_ = high_ = strength_ = nullptr;
-    secondValue_ = nullptr;
+    direction_ = falloffMode_ = nullptr;
+    low_ = high_ = strength_ = falloff_ = nullptr;
+    secondValue_ = falloffWidth_ = nullptr;
     influenceCurve_ = nullptr;
     parameters_.clear();
     pickers_.clear();
@@ -849,12 +871,26 @@ void ConditionItemDialog::rebuildFields() {
         high_ = addNumber(tr("Upper value"), "conditionHigh", unit, tr("Upper bound of an inclusive comparison."), range,
                 fieldsValue_.value("high").toDouble(low_->value() / factor) * factor);
         secondValue_ = high_->parentWidget();
+        falloff_ = addNumber(tr("Falloff"), "conditionFalloff", unit,
+                tr("Width of the transition in the sampled unit. Zero gives a hard threshold."),
+                {0.0, range.high - range.low, range.step}, fieldsValue_.value("falloff").toDouble() * factor);
+        falloffWidth_ = falloff_->parentWidget();
+        falloffMode_ = makeRegionFalloffMode(this, tr("Falloff Mode"), fieldsValue_.value("falloff_mode").toString());
+        falloffMode_->setObjectName("conditionFalloffMode");
+        fields_->addRow(tr("Falloff Mode"), falloffMode_);
+        connect(falloffMode_, &QComboBox::currentIndexChanged, this, [this] { changed(); });
         rebuildComparison();
     }
 }
 
 void ConditionItemDialog::rebuildComparison() {
-    if (secondValue_) fields_->setRowVisible(secondValue_, comparison_->currentData() == QStringLiteral("between"));
+    const auto comparison = comparison_->currentData().toString();
+    if (secondValue_) fields_->setRowVisible(secondValue_, comparison == "between");
+    if (falloffWidth_) {
+        const bool hasBoundary = supportsConditionFalloff(comparison);
+        fields_->setRowVisible(falloffWidth_, hasBoundary);
+        fields_->setRowVisible(falloffMode_, hasBoundary);
+    }
 }
 
 QJsonObject ConditionItemDialog::value() const {
@@ -879,6 +915,12 @@ QJsonObject ConditionItemDialog::value() const {
         result.insert("value", readNumber(low_) * inputScale);
         result.insert("op", comparison_->currentData().toString());
         if (comparison_->currentData() == QStringLiteral("between")) result.insert("high", readNumber(high_) * inputScale);
+        if (supportsConditionFalloff(comparison_->currentData().toString())) {
+            const double width = readNumber(falloff_) * inputScale;
+            const auto mode = falloffMode_->currentData().toString();
+            if (width > 0.0 || fieldsValue_.contains("falloff")) result.insert("falloff", width);
+            if (mode != "centered" || fieldsValue_.contains("falloff_mode")) result.insert("falloff_mode", mode);
+        }
         result.insert("not", initial_.value("not").toBool());
     }
     return result;

@@ -60,6 +60,7 @@
 #include <QStyledItemDelegate>
 #include <QTableView>
 #include <QToolBar>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <utility>
@@ -792,6 +793,7 @@ void MainWindow::buildUi() {
     toolsBar->addSeparator();
     toolsBar->addAction(validate);
     toolsBar->addAction(warningsAction);
+    buildPlayToolbar();
     addToolBar(Qt::TopToolBarArea, new PreviewWeatherToolBar(this));
     warnings_ = new WarningsWindow(this);
     renderer3D_ = new RenderWindow(this);
@@ -1020,6 +1022,10 @@ void MainWindow::openProject() {
         recordDialog_->activateWindow();
         return;
     }
+    if (game_.active() || playAfterSave_) {
+        statusBar()->showMessage(tr("Stop the game before changing project."), 5500);
+        return;
+    }
     const QString project = QFileDialog::getExistingDirectory(this, tr("Open Godot Project"), paths_.project);
     if (project.isEmpty()) {
         return;
@@ -1048,6 +1054,8 @@ void MainWindow::openProject() {
         worldspaces_->close();
     }
     firstWorldRead_ = true;
+    game_.clearHistory();
+    game_.changed();
     paths_.project = project;
     static_cast<RecordTable *>(table_)->project = project;
     MaterialThumbnails::instance().configure(paths_);
@@ -1386,6 +1394,127 @@ QList<QPointer<QWidget>> MainWindow::modifiedEditors() {
     return editors;
 }
 
+void MainWindow::buildPlayToolbar() {
+    auto *bar = addToolBar(tr("Play"));
+    bar->setObjectName("gamePlayToolbar");
+    bar->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    auto command = [this, bar](QString label, QString tip, QKeySequence key, auto run) {
+        auto *action = bar->addAction(label);
+        action->setToolTip(tip + " (" + key.toString() + ")");
+        action->setShortcut(key);
+        action->setShortcutContext(Qt::ApplicationShortcut);
+        action->setAutoRepeat(false);
+        connect(action, &QAction::triggered, this, run);
+        return action;
+    };
+    auto *main = command(tr("Play Game"), tr("Start the project's main scene"), Qt::Key_F5,
+                         [this] { requestPlay(false); });
+    auto *world = command(tr("Play Current World"), tr("Start the world loaded in the Render Window"), Qt::Key_F6,
+                          [this] { requestPlay(true); });
+    auto *restart = command(tr("Restart"), tr("Repeat the last launch including its position and environment"),
+                            QKeySequence(Qt::CTRL | Qt::Key_F5), [this] { requestPlay(false, {}, true); });
+    auto *stop = command(tr("Stop"), tr("Stop the game started by this Kit while a Kit window has focus"), Qt::Key_F8,
+                         [this] { game_.stop(); });
+    game_.changed = [this, main, world, restart, stop] {
+        main->setEnabled(!game_.active());
+        world->setEnabled(!game_.active());
+        restart->setEnabled(game_.last().has_value());
+        stop->setEnabled(game_.active());
+    };
+    game_.changed();
+    game_.error = [this](const QString &message) {
+        warnings_->recordIssue(tr("Play Game"), {}, message);
+        QMessageBox::warning(this, tr("Play Game"), message);
+    };
+    game_.status = [this](const QString &message) { statusBar()->showMessage(message, 6000); };
+
+    auto *button = new QToolButton(bar);
+    button->setText(tr("Play Settings"));
+    button->setToolTip(tr("Configure saving and the starting conditions for new game sessions."));
+    auto *menu = new QMenu(button);
+    menu->setToolTipsVisible(true);
+    button->setMenu(menu);
+    button->setPopupMode(QToolButton::InstantPopup);
+    bar->addWidget(button);
+    auto option = [menu](QString name, QString label, QString tip, bool initial = false) {
+        auto *a = menu->addAction(label);
+        a->setCheckable(true);
+        a->setToolTip(tip);
+        a->setChecked(QSettings().value(name, initial).toBool());
+        connect(a, &QAction::toggled, menu, [name](bool enabled) { QSettings().setValue(name, enabled); });
+    };
+    option("play/time", tr("Use Preview Time"), tr("Start at the preview hour instead of the scene hour."), true);
+    option("play/weather", tr("Use Preview Weather"), tr("Start with World or the selected weather preset."), true);
+    option("play/lockTime", tr("Lock Time"), tr("Hold the starting hour during play."));
+    option("play/lockWeather", tr("Lock Weather"), tr("Hold the starting weather even across region boundaries."));
+    menu->addSeparator();
+    option("play/save", tr("Always Save Before Play"), tr("Run Save All without asking before starting a game."));
+}
+
+void MainWindow::requestPlay(bool current, const QJsonObject &spawn, bool restart) {
+    if (savingAll_ || (game_.active() && !restart) || (restart && !game_.last())) {
+        return;
+    }
+    const QSettings settings;
+    GameLaunchController::Request request{paths_, {}, {}, spawn};
+    if (restart) {
+        request = *game_.last();
+    } else {
+        if (current) {
+            request.scene = worldPreview_ ? worldPreview_->playLevel() : QString{};
+            if (request.scene.isEmpty() || (!spawn.isEmpty() && spawn.value("scene") != request.scene)) {
+                game_.error(tr("Load a saved world in the Render Window first."));
+                return;
+            }
+        }
+        const auto *global = PreviewWeatherState::instance();
+        const auto local = spawn.isEmpty() ? QJsonObject{} : worldPreview_->playEnvironment();
+        if (settings.value("play/time", true).toBool() && !local.value("time_default").toBool()) {
+            request.environment.insert("time", local.value("time_minutes").toInt(global->timeMinutes()) / 60.0);
+        }
+        if (settings.value("play/weather", true).toBool()) {
+            request.environment.insert("weather", local.value("weather").toString(global->worldWeatherPath()));
+        }
+        request.environment.insert("lock_time", settings.value("play/lockTime", false).toBool());
+        request.environment.insert("lock_weather", settings.value("play/lockWeather", false).toBool());
+    }
+    QStringList pending;
+    for (const auto &widget : modifiedEditors()) {
+        auto *editor = dynamic_cast<KitSaveParticipant *>(widget.data());
+        if (editor ? editor->isSaving() : recordSaving_) {
+            game_.error(tr("Wait for the current save to finish before playing."));
+            return;
+        }
+        if (widget == worldPreview_) {
+            pending << worldPreview_->pendingTargets();
+        } else {
+            pending << (widget == regionsWindow_ ? tr("Regions") : widget->windowTitle().remove("[*]"));
+        }
+    }
+    if (!pending.isEmpty()) {
+        bool save = settings.value("play/save", false).toBool();
+        if (!save) {
+            QMessageBox box(QMessageBox::Question, tr("Unsaved Changes"),
+                    tr("Pending changes\n%1\n\nPlay Saved uses only published data and keeps your drafts.").arg(pending.join('\n')),
+                    QMessageBox::Cancel, QApplication::activeWindow());
+            auto *publish = box.addButton(tr("Save && Play"), QMessageBox::AcceptRole);
+            auto *saved = box.addButton(tr("Play Saved"), QMessageBox::ActionRole);
+            box.setDefaultButton(QMessageBox::Cancel);
+            box.exec();
+            save = box.clickedButton() == publish;
+            if (!save && box.clickedButton() != saved) {
+                return;
+            }
+        }
+        if (save) {
+            playAfterSave_ = request;
+            saveAll();
+            return;
+        }
+    }
+    game_.play(request);
+}
+
 void MainWindow::saveAll(bool closeAfter) {
     if (savingAll_) {
         saveAgain_ = true;
@@ -1461,6 +1590,7 @@ void MainWindow::saveNextEditor() {
 
 void MainWindow::finishSaveAll(bool ok, const QString &reason) {
     const bool closing = std::exchange(closeAfterSave_, false);
+    auto launch = std::exchange(playAfterSave_, std::nullopt);
     const bool again = std::exchange(saveAgain_, false);
     savingAll_ = false;
     saveQueue_.clear();
@@ -1473,6 +1603,7 @@ void MainWindow::finishSaveAll(bool ok, const QString &reason) {
         return;
     }
     if (again) {
+        playAfterSave_ = launch;
         saveAll(closing);
         return;
     }
@@ -1481,6 +1612,9 @@ void MainWindow::finishSaveAll(bool ok, const QString &reason) {
         return;
     }
     statusBar()->showMessage(tr("All changes saved."), 5500);
+    if (launch && !closing) {
+        game_.play(*launch);
+    }
     if (closing) {
         QTimer::singleShot(0, this, &QWidget::close);
     }
@@ -1801,6 +1935,14 @@ void MainWindow::showCellView(const QString &preferred) {
 bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name, const QRectF &frame) {
     if (!worldPreview_) {
         worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
+        worldPreview_->playRequested = [this](const QJsonObject &spawn) { requestPlay(true, spawn); };
+        worldPreview_->playShortcut = [this](int key) {
+            if (key == 8) {
+                game_.stop();
+            } else {
+                requestPlay(key == 6, {}, key == 105);
+            }
+        };
         worldPreview_->saveAllRequested = [this] { saveAll(); };
         if (regionsWindow_) {
             regionsWindow_->linkRegionScene(worldPreview_);

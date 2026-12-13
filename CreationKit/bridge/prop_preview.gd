@@ -1204,9 +1204,7 @@ func handle_input(event: InputEvent) -> bool:
 	return false
 
 
-func _pick(screen: Vector2) -> String:
-	var start := _camera.project_position(screen, _camera.near)
-	var end := _camera.project_position(screen, _camera.far)
+func _mesh_contact(start: Vector3, end: Vector3) -> Dictionary:
 	var nearest := ""
 	for id in _placements:
 		var prop := _placements[id]
@@ -1237,7 +1235,25 @@ func _pick(screen: Vector2) -> String:
 	var regional := _generated.hit(start, end, _camera.cull_mask) if _store.container else {}
 	if not regional.is_empty():
 		end = regional.position
-	elif nearest.is_empty() or _placements[nearest].locked:
+	return {"position": end, "nearest": nearest, "regional": regional}
+
+
+func play_contact(origin: Vector3, direction: Vector3) -> Dictionary:
+	var ground := _terrain_hit(origin, direction, _camera.far)
+	var end := ground if ground.is_finite() else origin + direction * _camera.far
+	var mesh := _mesh_contact(origin, end)
+	if not mesh.nearest.is_empty() or not mesh.regional.is_empty():
+		return {"position": mesh.position, "surface": "mesh"}
+	return {"position": ground, "surface": "terrain"}
+
+
+func _pick(screen: Vector2) -> String:
+	var start := _camera.project_position(screen, _camera.near)
+	var contact := _mesh_contact(start, _camera.project_position(screen, _camera.far))
+	var nearest: String = contact.nearest
+	var regional: Dictionary = contact.regional
+	var end: Vector3 = contact.position
+	if regional.is_empty() and (nearest.is_empty() or _placements[nearest].locked):
 		return ""
 	if _terrain_hit(start, start.direction_to(end), start.distance_to(end), true).is_finite():
 		return ""

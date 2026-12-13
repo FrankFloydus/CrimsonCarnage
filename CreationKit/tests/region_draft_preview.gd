@@ -86,6 +86,30 @@ func _exercise(worlds: Array[StreamingWorld], terrains: Array[Terrain]) -> bool:
 	if not _apply([row]) or not await _settle() or not _preview._draft.is_empty():
 		printerr("Backtracking should restore the original bake.")
 		return false
+	row.textures[0].height_min = 0.0
+	for width: float in [0.0, 4.0, 0.0]:
+		row.textures[0].height_falloff = width
+		if not _apply([row]) or not await _settle() or _preview._draft.size() != 2:
+			return false
+		for key: String in [west, east]:
+			var mask: Image = _preview._draft[key].get_meta("weights")[0]
+			var seam := PITCH if key == west else 0
+			if mask.get_pixel(seam, PITCH >> 1).r8 != (128 if width else 255):
+				printerr("Changing only height falloff left a stale draft on ", key)
+				return false
+	row.textures[0].height_falloff = 1.0
+	row.textures[0].edge_softness = 0.75
+	for mode in ["outside", "centered"]:
+		row.textures[0].height_falloff_mode = mode
+		if not _apply([row]) or not await _settle() or _preview._draft.size() != 2:
+			return false
+		for key: String in [west, east]:
+			var mask: Image = _preview._draft[key].get_meta("weights")[0]
+			var seam := PITCH if key == west else 0
+			if mask.get_pixel(seam, PITCH >> 1).r8 != (128 if mode == "centered" else 255):
+				printerr("Changing mode left a stale draft on ", key)
+				return false
+	row.textures = _record().textures
 	row.seed = 51
 	# Change the draft in the same frame as the first request.
 	if not _apply([row]):

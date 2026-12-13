@@ -35,6 +35,20 @@ func _initialize() -> void:
 		var expected: float = checks[fn][0]
 		var maximum: float = checks[fn][1]
 		var args: Dictionary = checks[fn][2]
+		for mode: String in ["inside", "centered", "outside"]:
+			var width := 0.2
+			var threshold := expected + (0.1 if mode == "inside" else (-0.1 if mode == "outside" else 0.0))
+			var soft := {"function":fn,"args":args,"op":"<=","value":threshold,"falloff":width,"falloff_mode":mode}
+			var compiled := _prepare(soft, false)
+			_check(compiled.ok, fn+" "+mode+" compile")
+			if not compiled.ok:
+				continue
+			var plan: Variant = compiled.plan
+			var guide: Dictionary = plan.visual_guide(0, heights, Vector2i(2,2))
+			var preview: PackedVector2Array = plan.preview_batch([POINT],[4.0],[GRADE],[3.5],0)
+			_check(absf(plan.sample(POINT,4.0,GRADE,3.5)-0.5)<0.0001, fn+" "+mode+" sample")
+			_check(preview[0].distance_to(Vector2(0.5,0.5))<0.0001, fn+" "+mode+" preview")
+			_check(guide.get("falloff") == width and guide.get("falloff_mode") == mode, fn+" "+mode+" guide")
 		for op: String in ["<=",">=","between","<",">","==","!="]:
 			for offset in [-0.1,0.0,0.1]:
 				# Use the same slope precision as the packed preview input for exact comparisons.

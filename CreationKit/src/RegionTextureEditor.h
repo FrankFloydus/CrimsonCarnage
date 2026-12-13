@@ -72,6 +72,7 @@ private:
     RegionRuleControls *ruleControls_;
     QComboBox *material_;
     QList<QDoubleSpinBox *> values_;
+    QList<QComboBox *> falloffModes_;
     QJsonArray materials_;
     QHash<QString, int> materialRows_;
     QString regionId_;

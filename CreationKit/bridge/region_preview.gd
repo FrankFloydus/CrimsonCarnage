@@ -22,6 +22,9 @@ class SceneOverlay extends Node2D:
 		render.call(self)
 
 var _level_path: String
+var _play_sequence := 0
+var _right_press: InputEventMouseButton
+var _right_start := 0
 var _region_edit: RegionEdit
 var _rule_guides := preload("region_rule_guides.gd").new()
 var _region_draft: RegionDraft
@@ -777,7 +780,68 @@ func _request_regions(command := "open") -> void:
 	_write("region_open.json", {"sequence": _open_regions, "command": command})
 
 
+func _play_point(hit: Dictionary) -> Dictionary:
+	var point: Vector3 = hit.position
+	if not point.is_finite():
+		return {"error": "No terrain or mesh at this point."}
+	for world in _grid_worlds:
+		var local := world.to_local(point) + world.get_origin_offset()
+		if not Rect2(Vector2.ZERO, Vector2(world.get_world_size())).has_point(Vector2(local.x, local.z)):
+			continue
+		var cell := Vector2i((Vector2(local.x, local.z) / world.get_cell_size()).floor())
+		var back := _camera.global_basis.z
+		hit.absolute = world.to_global(local)
+		return {
+			"kit": true, "scene": _level_path, "world": str(_props._level.get_path_to(world)),
+			"x": cell.x, "z": cell.y, "position": [local.x, local.y, local.z],
+			"surface": hit.surface, "yaw": atan2(back.x, back.z),
+		}
+	return {"error": "The point is outside the saved world."}
+
+
+func _play_menu(screen: Vector2) -> void:
+	var hit := _props.play_contact(_camera.project_ray_origin(screen), _camera.project_ray_normal(screen))
+	var here := _play_point(hit)
+	var below := _props.play_contact(_camera.global_position, Vector3.DOWN)
+	_play_sequence += 1
+	_write("play.json", {
+		"sequence": _play_sequence, "scene": _level_path, "here": here,
+		"camera": _play_point(below), "coordinates": str(hit.get("absolute", "")),
+	})
+
+
+func _context_input(event: InputEvent) -> bool:
+	# Leave modified clicks and tool-owned presses to their original handlers.
+	if _right_press:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and not event.pressed:
+			var start := _right_press.position
+			_right_press = null
+			if Time.get_ticks_msec() - _right_start <= 350 and start.distance_to(event.position) <= 4.0:
+				_play_menu(start)
+			return true
+		if event is InputEventMouseMotion and event.position.distance_to(_right_press.position) <= 4.0:
+			return true
+		_navigation.handle_input(_right_press)
+		_right_press = null
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed \
+			and not event.get_modifiers_mask() and event.button_mask == MOUSE_BUTTON_MASK_RIGHT \
+			and not _navigation.is_navigating() and not _authoring.is_dragging() and not _props.is_placing():
+		_right_press = event
+		_right_start = Time.get_ticks_msec()
+		return true
+	return false
+
+
 func _preview_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.alt_pressed and not event.shift_pressed \
+			and not event.meta_pressed and event.keycode in [KEY_F5, KEY_F6, KEY_F8] \
+			and (not event.ctrl_pressed or event.keycode == KEY_F5):
+		if not event.echo:
+			_play_sequence += 1
+			var key: int = 105 if event.ctrl_pressed else 5 + event.keycode - KEY_F5
+			_write("play.json", {"sequence": _play_sequence, "shortcut": key})
+		root.set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_S \
 			and not event.echo and not event.alt_pressed and not event.shift_pressed and not event.meta_pressed:
 		_save_requested = true
@@ -859,7 +923,7 @@ func _preview_input(event: InputEvent) -> void:
 				_record_prop_edit(before)
 			root.set_input_as_handled()
 			return
-	if _authoring.handle_input(event) or _navigation.handle_input(event):
+	if _authoring.handle_input(event) or _context_input(event) or _navigation.handle_input(event):
 		root.set_input_as_handled()
 
 
@@ -922,6 +986,7 @@ func _flush_terrain_status() -> void:
 
 
 func _release_input() -> void:
+	_right_press = null
 	if _region_edit:
 		_region_edit.cancel()
 	if _props != null:
@@ -1021,7 +1086,7 @@ func _write(name: String, data: Dictionary) -> void:
 	if file == null:
 		_retry_write(name, data)
 		return
-	file.store_string(JSON.stringify(data, "", true, name in ["region_stroke.json","region_corner.json"]))
+	file.store_string(JSON.stringify(data, "", true, name in ["region_stroke.json","region_corner.json","play.json"]))
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(temporary, path) != OK:

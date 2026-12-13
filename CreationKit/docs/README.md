@@ -33,6 +33,7 @@ Open these documents through `DreadOrigin/CreationKit/` in the game repository. 
 | --- | --- | --- |
 | Wrong catalogue or stale record | [One-shot jobs and revisions](architecture.md#one-request-per-headless-job) | [Headless project checks](verification.md#headless-project-checks) |
 | Missing image or slow catalogue scroll | [Object Window and material previews](architecture.md#object-window-and-material-previews) | [Qt checks](verification.md#qt-layout-checks) |
+| [Play from the Kit](../README.md#play-from-the-kit) | [Game launch](architecture.md#game-launch) | [Launch checks](verification.md#game-launch) |
 | Empty or covered 3D surface, camera or input | [Shared viewport](ui.md#embedded-3d-views) and [worker traffic](architecture.md#interactive-preview-sessions) | [Windows and visibility](verification.md#windows-and-visibility) |
 | Clipped controls or wrong item after sorting | [Forms and tables](ui.md#forms-and-tables) | [Qt layout checks](verification.md#qt-layout-checks) |
 | Missing cell, terrain save or stale Godot tab | [Terrain sessions](architecture.md#terrain-sessions) and [editor refresh](architecture.md#editor-refresh) | [Cross-cell persistence](verification.md#cross-cell-persistence) |

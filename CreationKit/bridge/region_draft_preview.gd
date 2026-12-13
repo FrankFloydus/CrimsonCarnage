@@ -461,7 +461,7 @@ static func _generate(job: Dictionary, parts: Array[Dictionary]) -> void:
 			result.weights = original
 			result.uv = job.paint.get_meta(&"uv")
 		else:
-			result = StreamingWorld.generate_region_textures(job.rows, part.bounds, job.field.heights, job.field.size, resolution)
+			result = Generation.surface_masks(job.rows, part, parts, job.field, resolution, {})
 			if not result.get("ok", false):
 				job.error = result.get("error", "Could not preview the terrain.")
 				return
@@ -583,6 +583,8 @@ static func _build_guide(job: Dictionary, data: Dictionary) -> void:
 		guide.caption = "Inside" if bool(guide.low) != bool(guide.invert) else "Outside"
 	else:
 		guide.caption = ("NOT " if guide.invert else "") + (("Between " + first + " and " + last) if guide.op == "between" else (guide.op + " " + first))
+		if guide.get("falloff", 0.0) > 0.0:
+			guide.caption += " · %s %.2f%s" % [str(guide.falloff_mode).capitalize(), guide.falloff * scale, unit]
 	for key: String in ["samples","refs","outline","start_lines","end_lines"]:
 		if guide.has(key):
 			guide[key] = "" if guide[key].is_empty() else Marshalls.raw_to_base64(guide[key].to_byte_array())

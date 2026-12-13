@@ -264,7 +264,8 @@ func _record() -> Dictionary:
 		"climate_enabled": true, "climate": CLIMATE_PATH, "weather": WEATHER_PATH,
 		"min_height": -50.0, "max_height": 100.0, "terrain_enabled": true, "seed": 273,
 		"textures": [{"material": _snow, "parent": -1, "density": 100.0, "clustering": 0.0,
-				"slope_min": 0.0, "slope_max": 90.0, "height_min": -50.0, "height_max": 100.0}],
+				"slope_min": 0.0, "slope_max": 90.0, "height_min": -50.0, "height_max": 100.0,
+				"slope_falloff": 4.0, "height_falloff": 8.25}],
 	}
 
 
@@ -284,6 +285,7 @@ func _projection(map: Node, island: Array) -> bool:
 		return false
 	var row: Dictionary = records[0]
 	if row.id != "pass" or row.seed != 273 or row.textures.size() != 1 or row.areas.size() != 1 \
+			or row.textures[0].get("slope_falloff") != 4.0 or row.textures[0].get("height_falloff") != 8.25 \
 			or row.points != _polygon(FOOTPRINT) or row.areas[0] != _polygon(island) \
 			or not row.textures[0].material is BaseMaterial3D or row.textures[0].material.resource_path != _snow:
 		return false
@@ -394,6 +396,20 @@ func _exercise_publication(saved: Dictionary, original: Array) -> bool:
 		printerr("An invalid draft reached publication or created masks")
 		return false
 	draft.textures[0].slope_min = 0.0
+	for key: String in ["slope_falloff", "height_falloff"]:
+		var width: float = draft.textures[0][key]
+		for invalid: Variant in [-0.01, INF, NAN, null, "4"]:
+			draft.textures[0][key] = invalid
+			if _dispatch(request).ok or _map_commits != before or DirAccess.get_files_at(folder) != files:
+				printerr("Invalid ", key, " reached publication: ", invalid)
+				return false
+		draft.textures[0][key] = width
+	for key: String in ["slope_falloff_mode", "height_falloff_mode", "edge_softness"]:
+		draft.textures[0][key] = 10.1 if key == "edge_softness" else "ambiguous"
+		if _dispatch(request).ok or _map_commits != before or DirAccess.get_files_at(folder) != files:
+			printerr("Invalid ", key, " reached publication.")
+			return false
+		draft.textures[0].erase(key)
 	_reject_publication = true
 	var conflict := _dispatch(request)
 	_reject_publication = false
@@ -471,7 +487,37 @@ func _exercise_groups(saved: Dictionary) -> bool:
 			printerr("Grouped islands, texture masks or named cells changed during ", action, ": ", current.get("error", ""))
 			return false
 	print("Area groups survived save, rename, publication and regeneration. Invalid group counts were rejected.")
-	return true
+	return _exercise_falloff(current)
+
+
+func _exercise_falloff(saved: Dictionary) -> bool:
+	var row: Dictionary = saved.unified_regions[0].duplicate(true)
+	var child: Dictionary = row.textures[0].duplicate()
+	child.merge({"parent": 0, "material": _gravel, "height_min": 0.0, "height_falloff": 4.0}, true)
+	child.merge({"slope_falloff_mode": "outside", "height_falloff_mode": "centered", "edge_softness": 0.75,
+			"conditions": [{"function": "GetTerrainHeight", "args": {}, "op": "<=", "value": 2.0,
+					"falloff": 0.5, "falloff_mode": "inside", "enabled": true, "not": false}]}, true)
+	row.textures.append(child)
+	var request := {"action": "region_publish", "level": _level_path, "revision": saved.revision, "unified_regions": [row]}
+	var result := _dispatch(request)
+	var reopened := _request("read")
+	if not result.ok or not reopened.ok or reopened.revision != result.revision \
+			or not Unified.same(reopened.unified_regions, [row]):
+		printerr("Texture falloff did not survive publication and reopen.")
+		return false
+	for index in 2:
+		var storage := _storage_root.path_join("region_%d_0" % index)
+		var data := ResourceLoader.load(reopened.generated_paths[storage], "", ResourceLoader.CACHE_MODE_IGNORE)
+		var weights: Array = data.get_meta(&"weights", [])
+		var seam := PITCH if index == 0 else 0
+		if weights.size() != 2 or weights[0].get_pixel(seam, PITCH >> 1).r8 != 127 \
+				or weights[1].get_pixel(seam, PITCH >> 1).r8 != 128:
+			printerr("Falloff failed to split the available weight at the seam in ", storage)
+			return false
+	request.revision = reopened.revision
+	request.unified_regions = saved.unified_regions
+	var restored := _dispatch(request)
+	return restored.ok and restored.generated_paths == saved.generated_paths
 
 
 func _coverage(paths: Dictionary, moved := false) -> Array:

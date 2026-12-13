@@ -120,21 +120,28 @@ try {
 		$locked = $true
 	}
 	if (!$locked) {
-		[Console]::WriteLine('The preset is currently being saved. Try again.')
+		[Console]::WriteLine('The preset is currently being saved. Try again. ' + $target)
 		exit 2
 	}
-	if ($revision.Length -eq 0) {
-		[System.IO.File]::Move($source, $target)
-	} else {
-		$bytes = $sha.ComputeHash([System.IO.File]::ReadAllBytes($target))
-		$hash = [System.BitConverter]::ToString($bytes).Replace('-', '')
-		if ($hash -ne $revision) {
-			[Console]::WriteLine('The preset has changed on disk. Reload it before saving.')
-			exit 2
-		}
-		if ($remove) {
-			[System.IO.File]::Move($target, $source)
-		} else {
+	# A reader may briefly deny replacement. Keep the mutex while waiting,
+	# but recheck the revision on every attempt since external writers do not.
+	$delays = @(50, 100, 200, 400, 800, 800)
+	for ($attempt = 0; ; $attempt++) {
+		try {
+			if ($revision.Length -eq 0) {
+				[System.IO.File]::Move($source, $target)
+				break
+			}
+			$bytes = $sha.ComputeHash([System.IO.File]::ReadAllBytes($target))
+			$hash = [System.BitConverter]::ToString($bytes).Replace('-', '')
+			if ($hash -ne $revision) {
+				[Console]::WriteLine('The preset has changed on disk. Reload it before saving. ' + $target)
+				exit 2
+			}
+			if ($remove) {
+				[System.IO.File]::Move($target, $source)
+				break
+			}
 			$backup = $source + '.previous'
 			[System.IO.File]::Replace($source, $target, $backup)
 			try {
@@ -142,10 +149,22 @@ try {
 			} catch {
 				# The prior revision can remain in the ignored staging folder.
 			}
+			break
+		} catch {
+			$cause = $_.Exception.GetBaseException()
+			# ERROR_SHARING_VIOLATION or ERROR_LOCK_VIOLATION only.
+			if ($cause -isnot [System.IO.IOException] -or ($cause.HResult -band 65535) -notin 32, 33) {
+				throw
+			}
+			if ($attempt -ge $delays.Length) {
+				[Console]::WriteLine('File still in use. Close the application holding it and retry the save. ' + $target)
+				exit 1
+			}
+			Start-Sleep -Milliseconds $delays[$attempt]
 		}
 	}
 } catch {
-	[Console]::WriteLine($_.Exception.Message)
+	[Console]::WriteLine($_.Exception.GetBaseException().Message + ' ' + $target)
 	exit 1
 } finally {
 	if ($locked) {

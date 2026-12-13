@@ -1,4 +1,9 @@
 #include "RegionDialog.h"
+#include "WarningsWindow.h"
+#include <QApplication>
+#include <QClipboard>
+#include <QMenu>
+#include <QMessageBox>
 #include "RegionMap.h"
 #include "RegionBrushSession.h"
 #include "RegionTextureEditor.h"
@@ -274,8 +279,18 @@ RegionDialog::RegionDialog(const WorkspacePaths &paths, QWidget *parent, Mode mo
     environmentDelay_.setSingleShot(true);
     environmentDelay_.setInterval(110);
     connect(&environmentDelay_, &QTimer::timeout, this, &RegionDialog::dispatchOverlay);
+    diagnosticDelay_.setSingleShot(true);
+    connect(&diagnosticDelay_, &QTimer::timeout, this, [this] {
+        if (previewReady_ && diagnostics_.contains("ERROR:")) {
+            WarningsWindow::reportError(this, tr("3D Render Window"), loadedLevel_, QString::fromUtf8(diagnostics_).trimmed());
+            diagnostics_.clear();
+        }
+    });
     connect(&previewProcess_, &QProcess::readyReadStandardError, this, [this] {
-        diagnostics_ = (diagnostics_ + previewProcess_.readAllStandardError()).right(2500);
+        diagnostics_ = (diagnostics_ + previewProcess_.readAllStandardError()).right(65536);
+        if (!diagnosticDelay_.isActive()) {
+            diagnosticDelay_.start(300);
+        }
     });
     connect(&previewProcess_, &QProcess::readyReadStandardOutput, this, [this] {
         previewProcess_.readAllStandardOutput();
@@ -1972,6 +1987,20 @@ void RegionDialog::syncSaveState() {
     }
 }
 
+QStringList RegionDialog::pendingTargets() const {
+    QStringList targets;
+    if (sculptState_.value("dirty").toBool() || sculptState_.value("active").toBool()) {
+        targets << tr("Terrain");
+    }
+    if (propDragging_ || (worldObjects_ && worldObjects_->dirty())) {
+        targets << tr("Objects");
+    }
+    if (targets.isEmpty() || historyChangePending() || !pendingCommands_.isEmpty()) {
+        return {tr("Terrain and objects (pending edits)")};
+    }
+    return targets;
+}
+
 bool RegionDialog::hasUnsavedChanges() const {
     if (regionMap_) {
         return dirty_ || regionMap_->draftModified() || hasPendingStroke();
@@ -3023,6 +3052,7 @@ void RegionDialog::startPreview() {
         QStringLiteral("--"), previewSession_->path(), loadedLevel_,
         QStringLiteral("scene")
     });
+    diagnosticDelay_.stop();
     diagnostics_.clear();
     closingPreview_ = false;
     mapStatus_->setText(tr("Opening terrain cell…"));
@@ -3102,6 +3132,7 @@ void RegionDialog::stopPreview() {
     previewRendering_ = true;
     requestId_ = 0;
     unsentPreview_.clear();
+    playSequence_ = 0;
     focusRevision_ = -1;
     releasePending_ = false;
     if (previewProcess_.state() != QProcess::NotRunning) {
@@ -3115,10 +3146,13 @@ void RegionDialog::stopPreview() {
 }
 
 void RegionDialog::failPreview(const QString &message) {
+    diagnosticDelay_.stop();
+    const QString detail = QString::fromUtf8(diagnostics_).trimmed();
+    WarningsWindow::reportError(this, tr("3D Render Window"), loadedLevel_,
+                                detail.isEmpty() ? message : message + "\n" + detail);
     completeSave(false, message);
     stopPreview();
-    const QString diagnostics = QString::fromUtf8(diagnostics_).trimmed();
-    mapStatus_->setText(diagnostics.isEmpty() ? message : message + QStringLiteral("\n") + diagnostics.right(350));
+    mapStatus_->setText(message + tr(" See View > Warnings for details."));
     if (status_ != mapStatus_) {
         status_->setText(message);
     }
@@ -3178,6 +3212,9 @@ void RegionDialog::pollPreview() {
 #endif
         syncPreviewWindow();
         previewReady_ = true;
+        if (diagnostics_.contains("ERROR:")) {
+            diagnosticDelay_.start(300);
+        }
         if (regionPeer_) {
             regionPeer_->refreshActions();
             regionPeer_->syncRegionDraft();
@@ -3200,6 +3237,39 @@ void RegionDialog::pollPreview() {
     if (mode_ == Mode::Scene) {
         readLandscapeState();
         readHistoryShortcuts();
+        const auto play = readJson(previewSession_->filePath("play.json"));
+        if (play.value("sequence").toInteger() > playSequence_) {
+            playSequence_ = play.value("sequence").toInteger();
+            if (play.contains("shortcut") && playShortcut) {
+                const int key = play.value("shortcut").toInt();
+                QTimer::singleShot(0, this, [this, key] { playShortcut(key); });
+            } else if (playRequested && play.value("scene") == loadedLevel_) {
+                auto *menu = new QMenu(this);
+                menu->setAttribute(Qt::WA_DeleteOnClose);
+                menu->setToolTipsVisible(true);
+                auto add = [this, menu, play](QString text, QString key, QString tip) {
+                    const auto point = play.value(key).toObject();
+                    auto *action = menu->addAction(text);
+                    action->setToolTip(point.value("error").toString(tip));
+                    connect(action, &QAction::triggered, this, [this, point] {
+                        if (point.contains("error")) {
+                            WarningsWindow::reportError(this, tr("Play"), loadedLevel_, point.value("error").toString());
+                            QMessageBox::warning(this, tr("Play"), point.value("error").toString());
+                        } else {
+                            playRequested(point);
+                        }
+                    });
+                };
+                add(tr("Play from Here"), "here", tr("Start on the picked surface facing the view direction."));
+                add(tr("Play from Camera"), "camera", tr("Start on the ground below the camera."));
+                auto *copy = menu->addAction(tr("Copy World Coordinates"));
+                const auto coordinates = play.value("coordinates").toString();
+                copy->setEnabled(!coordinates.isEmpty());
+                copy->setToolTip(tr("Copy the absolute X, Y, Z position in metres."));
+                connect(copy, &QAction::triggered, this, [coordinates] { QApplication::clipboard()->setText(coordinates); });
+                menu->popup(QCursor::pos());
+            }
+        }
         const auto props = readJson(previewSession_->filePath(QStringLiteral("props.json")));
         applyPropState(props.value(QStringLiteral("sequence")).toInteger(-1), props.value(QStringLiteral("state")).toObject());
     }
@@ -3224,6 +3294,10 @@ void RegionDialog::pollPreview() {
         }
         if (response.value(QStringLiteral("id")).toInteger(-1) == requestId_) {
             previewTimeout_.stop();
+            if (!response.value("ok").toBool()) {
+                WarningsWindow::reportError(this, tr("3D Render Window / %1").arg(previewAction_), loadedLevel_,
+                                            response.value("error").toString(tr("The preview action failed.")));
+            }
             const QString completed = std::move(previewAction_);
             previewAction_.clear();
             const bool terrainSave = sculptCommand_ == QStringLiteral("save");

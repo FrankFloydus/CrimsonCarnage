@@ -3,6 +3,7 @@
 #include "AssetImport.h"
 #include "ContentBridge.h"
 #include "KitSaveParticipant.h"
+#include "GameLaunchController.h"
 #include "RecordTableModel.h"
 
 #include <QHash>
@@ -125,6 +126,10 @@ private:
     void saveRecord(QJsonObject draft, const QString &fileName);
     bool recordDirty() const;
     QList<QPointer<QWidget>> modifiedEditors();
+    void buildPlayToolbar();
+    void requestPlay(bool current, const QJsonObject &spawn = {}, bool restart = false);
+    GameLaunchController game_{this};
+    std::optional<GameLaunchController::Request> playAfterSave_;
     void saveAll(bool closeAfter = false);
     void saveNextEditor();
     void finishSaveAll(bool ok, const QString &reason);

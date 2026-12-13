@@ -116,6 +116,20 @@ static func _textures(title: String, values: Variant, reading: bool, cache: Dict
 		var row := {"parent": int(parent), "material": path}
 		for key: String in ["density", "clustering", "slope_min", "slope_max", "height_min", "height_max"]:
 			row[key] = float(raw[key])
+		for key: String in ["slope_falloff", "height_falloff"]:
+			if raw.has(key):
+				if not _range(raw[key], 0.0, INF):
+					return _failure("%s needs a finite, non-negative %s." % [label, key.replace("_", " ")])
+				row[key] = float(raw[key])
+		for key: String in ["slope_falloff_mode", "height_falloff_mode"]:
+			if raw.has(key):
+				if not raw[key] is String or raw[key] not in ["inside", "centered", "outside"]:
+					return _failure("%s needs Inside, Centered or Outside for %s." % [label, key.replace("_", " ")])
+				row[key] = raw[key]
+		if raw.has("edge_softness"):
+			if not _range(raw.edge_softness, 0.0, 10.0):
+				return _failure("%s needs Edge Softness between 0 and 10 metres." % label)
+			row.edge_softness = float(raw.edge_softness)
 		var issue := _conditions(raw, row, label, cache)
 		if not issue.is_empty():
 			return _failure(issue)

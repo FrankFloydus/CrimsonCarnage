@@ -7,6 +7,8 @@ qt_add_executable(DreadCreationKit WIN32
     src/main.cpp
     src/MainWindow.h
     src/MainWindow.cpp
+    src/GameLaunchController.cpp
+    src/GameLaunchController.h
     src/RecordTableModel.h
     src/RecordTableModel.cpp
     src/RenderWindow.h

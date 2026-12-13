@@ -17,6 +17,7 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -410,7 +411,8 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
         values_.append(field);
         field->setProperty("key", key);
         const auto range = low < 0 ? AuthoringSliderRange{-500, 3000, 1, 90} :
-                                     AuthoringSliderRange{low, high, 0.1, 74};
+                           key == "height_falloff" ? AuthoringSliderRange{0, 100, 0.1, 74} :
+                                                    AuthoringSliderRange{low, high, 0.1, 74};
         auto *slider = authoringSlider(field, parent, range);
         connect(field, &QDoubleSpinBox::valueChanged, this, [this, key](double value) { editRule(key, value); });
         return slider;
@@ -424,6 +426,11 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     details->addRow(tr("Clustering"), clustering);
     details->labelForField(density)->setToolTip(density->toolTip());
     details->labelForField(clustering)->setToolTip(clustering->toolTip());
+    auto *edgeSoftness = number(details_, tr("Edge Softness"), "edge_softness", "EdgeSoftness",
+            tr("Spatial smoothing radius in metres. Zero keeps the generated edge. Inside falloff limits still apply."),
+            " m", 0, 10);
+    details->addRow(tr("Edge Softness"), edgeSoftness);
+    details->labelForField(edgeSoftness)->setToolTip(edgeSoftness->toolTip());
 
     limits_ = new QWidget(details_);
     body->addWidget(authoringSection(limits_, "regionTextureLimits", tr("Slope and Height"),
@@ -447,6 +454,35 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
             tr("Lowest eligible elevation in world metres. The initial minimum includes all terrain."), " m", -1000000, 1000000), 2, 1);
     ranges->addWidget(number(limits_, tr("Max Height"), "height_max", "HeightMax",
             tr("Highest eligible elevation in world metres. The initial maximum includes all terrain."), " m", -1000000, 1000000), 2, 2);
+    auto *falloffs = new QFormLayout;
+    falloffs->setContentsMargins(0, 0, 0, 0);
+    falloffs->setSpacing(4);
+    const auto falloffField = [&](const QString &label, const QString &name, const QString &key,
+                                  const QString &tip, const QString &unit, double maximum) {
+        auto *controls = new QWidget(limits_);
+        auto *line = new QHBoxLayout(controls);
+        line->setContentsMargins(0, 0, 0, 0);
+        line->setSpacing(5);
+        auto *width = number(controls, label, key, name, tip, unit, 0, maximum);
+        auto *mode = makeRegionFalloffMode(controls, tr("%1 Mode").arg(label));
+        mode->setObjectName("regionTexture" + name + "Mode");
+        const auto modeKey = key + "_mode";
+        mode->setProperty("key", modeKey);
+        falloffModes_.append(mode);
+        line->addWidget(width, 1);
+        line->addWidget(mode);
+        controls->setFocusProxy(width);
+        falloffs->addRow(label, controls);
+        falloffs->labelForField(controls)->setToolTip(tip);
+        connect(mode, &QComboBox::currentIndexChanged, this, [this, mode, modeKey] {
+            editRule(modeKey, mode->currentData().toString());
+        });
+    };
+    falloffField(tr("Slope Falloff"), "SlopeFalloff", "slope_falloff",
+            tr("Transition width in degrees. Zero keeps a hard edge. Minimum 0 and maximum 90 stay open."), "°", 90);
+    falloffField(tr("Height Falloff"), "HeightFalloff", "height_falloff",
+            tr("Transition width in metres. Zero keeps a hard edge. Default elevation limits stay open."), " m", 2000000);
+    ranges->addLayout(falloffs, 3, 0, 1, 3);
 
     ruleControls_ = new RegionRuleControls(details_, false);
     body->addWidget(ruleControls_);
@@ -625,6 +661,11 @@ void RegionTextureEditor::updateControls() {
     for (auto *number : std::as_const(values_)) {
         number->setValue(row.value(number->property("key").toString()).toDouble());
     }
+    for (auto *mode : std::as_const(falloffModes_)) {
+        const auto value = row.value(mode->property("key").toString()).toString("centered");
+        const int index = mode->findData(value);
+        mode->setCurrentIndex(index < 0 ? mode->findData("centered") : index);
+    }
     detailFields_->setRowVisible(legacyClustering_, row.value("distribution").toObject().value("mode").toString().isEmpty());
     ruleControls_->setRule(row, rows_, selectedRuleIndex(), regionId_);
     if (!tree_->signalsBlocked() && ruleSelected) ruleSelected(selectedRuleIndex());
@@ -747,7 +788,8 @@ void RegionTextureEditor::addRule(bool child) {
     item->setData(0, Qt::UserRole, QJsonObject{
         {"material", QString{}}, {"density", child ? 25 : 100}, {"clustering", 0},
         {"rule_id", QUuid::createUuid().toString(QUuid::WithoutBraces)},
-        {"slope_min", 0}, {"slope_max", 90}, {"height_min", -1000000}, {"height_max", 1000000}
+        {"slope_min", 0}, {"slope_max", 90}, {"height_min", -1000000}, {"height_max", 1000000},
+        {"slope_falloff", 0}, {"height_falloff", 0}
     });
     updateLabel(item);
     if (child) {

@@ -16,6 +16,7 @@ public:
 
     void run(const WorkspacePaths &paths, const QString &check);
     void resetForProject();
+    static void reportError(QWidget *source, const QString &check, const QString &path, const QString &message);
     void recordIssue(const QString &check, const QString &path, const QString &message);
 
 private:

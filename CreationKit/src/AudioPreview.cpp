@@ -1,4 +1,5 @@
 #include "AudioPreview.h"
+#include "WarningsWindow.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -303,6 +304,7 @@ void AudioPreview::closeWorker() {
 }
 
 void AudioPreview::fail(const QString &message) {
+    WarningsWindow::reportError(this, tr("Audio Preview"), {}, message);
     closeWorker();
     workerError_ = true;
     status_->setText(message);

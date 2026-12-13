@@ -58,6 +58,11 @@ public:
     bool allowClose(QWidget *closingWindow = nullptr);
     std::function<void()> saveAllRequested;
     void syncSaveState();
+    QString playLevel() const { return loadedLevel_ == requestedLevel_ ? loadedLevel_ : QString{}; }
+    QJsonObject playEnvironment() const { return previewEnvironment(); }
+    QStringList pendingTargets() const;
+    std::function<void(const QJsonObject &)> playRequested;
+    std::function<void(int)> playShortcut;
     bool hasUnsavedChanges() const override;
     bool isSaving() const override;
     void saveChanges(SaveResult done) override;
@@ -186,6 +191,7 @@ private:
     QJsonObject regionOverlay_;
     QJsonObject pendingGenerated_;
     // The map owns edits. Only the linked scene owns the coalesced render request.
+    qint64 playSequence_ = 0;
     bool landscapeDirty_ = false;
     bool draftSent_ = false;
     QJsonObject pendingRegionDraft_;
@@ -242,6 +248,7 @@ private:
     std::unique_ptr<QTemporaryDir> previewSession_;
     QTimer previewPoll_;
     QTimer previewTimeout_;
+    QTimer diagnosticDelay_;
     QTimer environmentDelay_;
     QTimer propDragDelay_;
     QJsonObject propDragSample_;

@@ -1,4 +1,5 @@
 #include "MaterialPreviewPane.h"
+#include "WarningsWindow.h"
 
 #include "AuthoringSection.h"
 #include "PreviewChannelPicker.h"
@@ -323,6 +324,7 @@ void MaterialPreviewPane::stop() {
 }
 
 void MaterialPreviewPane::fail(const QString &message) {
+    WarningsWindow::reportError(this, tr("Material Preview"), material_.value("path").toString(), (message + "\n" + diagnostics_).trimmed());
     const bool thumbnailsFailed = thumbnailOnly_;
     stop();
     if (thumbnailsFailed) {

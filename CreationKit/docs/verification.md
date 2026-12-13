@@ -235,6 +235,10 @@ Invoke-DreadKitFixture -ScriptName region_generation
 
 ### Rule diagnostics
 
+Run [the Windows commit tests](../tests/test_windows_commit.py) from the game checkout with `python -B CreationKit/tests/test_windows_commit.py -v` for publication changes. They use disposable files to check transient and persistent locks, a revision change during retry and a create conflict.
+
+For falloff edits, run the native `*Region generation*` cases, `region_condition_guides`, `region_draft_preview` and the Qt `region_texture_actions` and `unified_regions` tests. In the [ice example](region_generation_it.md#conservare-il-ghiaccio-sul-piano-e-sfumarlo-sulla-riva), check the three threshold positions with Edge Softness off. Then enable 0.75 m with Inside and check both sides of a partition boundary. Reopen after Save Regions and compare the actual ground with the draft.
+
 From the workspace root use the installed engine. Keep captures outside the project. The render probe creates a disposable level, compares the standalone map with the linked view, captures three modes and checks camera stability and overlay removal after rapid changes.
 
 ```powershell
@@ -356,6 +360,12 @@ Run these scripts with `Invoke-DreadKitFixture -ScriptName <name>` in headless g
 - [auto_material_records](../tests/auto_material_records.gd) and [auto_material_regions](../tests/auto_material_regions.gd) cover native records and map revisions.
 - [auto_material_palette](../tests/auto_material_palette.gd), [terrain_default_profile](../tests/terrain_default_profile.gd) and [auto_material_round_trip](../tests/auto_material_round_trip.gd) cover older palette data, initial bakes and runtime reopen.
 - The [sample](../tests/auto_material_sample_probe.gd) and [live preview](../tests/auto_material_preview_probe.gd) probes depend on the retired Desert profile. Mark those runs as unavailable if the required assets are absent.
+
+## Game launch
+
+Run the [Save All harness](../tests/save_all.cpp) with the Qt checks above. It exercises a child process, pending drafts, launch cancellation, save failure, restart, stop and the Warnings report. With the installed engine use headless mode and [play_spawn.gd](../tests/play_spawn.gd) for mesh collision, a visible point 0.998 m above a walkable surface, yaw, partition and legacy coordinates. Run [game_launch_environment.gd](../tests/game_launch_environment.gd) at 30 fixed FPS for time, weather and locks. Use [play_viewport.gd](../tests/play_viewport.gd) with the Passo Nord session described below for the terrain detail probe. Verify that the frame counter stops while hidden and resumes without moving the camera.
+
+In the Kit compare F5 and F6, test [Play from Here](../README.md#play-from-the-kit) on terrain and a platform, then restart. Close the game and check camera, selection, tools and panels. An independently launched game must remain open after Stop. Verify that a missing bake or collision error appears in **View → Warnings** and **Copy Report**.
 
 ## Rendered probes and timing
 

@@ -193,16 +193,22 @@ int main(int argc, char **argv) {
     auto *up = editor.findChild<QPushButton *>("regionTextureUp");
     auto *density = editor.findChild<QDoubleSpinBox *>("regionTextureDensity");
     auto *slope = editor.findChild<QDoubleSpinBox *>("regionTextureSlopeMin");
+    auto *slopeFalloff = editor.findChild<QDoubleSpinBox *>("regionTextureSlopeFalloff");
+    auto *heightFalloff = editor.findChild<QDoubleSpinBox *>("regionTextureHeightFalloff");
+    REQUIRE(slopeFalloff && heightFalloff && !slopeFalloff->toolTip().isEmpty() && !heightFalloff->toolTip().isEmpty());
     REQUIRE(terrain && tree && seed && material && parent && child && up && density && slope);
     terrain->setChecked(true);
     REQUIRE(parent->isEnabled() && !child->isEnabled() && tree->topLevelItemCount() == 0);
     seed->setValue(123);
     parent->click();
     material->setCurrentIndex(material->findData(sand));
+    heightFalloff->setValue(8.25);
     child->click();
+    REQUIRE(heightFalloff->value() == 0 && slopeFalloff->value() == 0);
     material->setCurrentIndex(material->findData(shale));
     density->setValue(35);
     slope->setValue(21.5);
+    slopeFalloff->setValue(4);
     REQUIRE(tree->topLevelItemCount() == 1 && tree->topLevelItem(0)->childCount() == 1);
     parent->click();
     material->setCurrentIndex(material->findData(salt));
@@ -212,6 +218,7 @@ int main(int argc, char **argv) {
     REQUIRE(rules.size() == 3 && rules.at(0)["material"] == salt && rules.at(1)["material"] == sand);
     REQUIRE(rules.at(1)["parent"] == -1 && rules.at(2)["parent"] == 1 && rules.at(2)["material"] == shale);
     REQUIRE(rules.at(2)["density"] == 35 && rules.at(2)["slope_min"] == 21.5);
+    REQUIRE(rules.at(1)["height_falloff"] == 8.25 && rules.at(2)["slope_falloff"] == 4);
     REQUIRE(region()["seed"] == 123 && region()["terrain_enabled"].toBool());
 
     // Both channels keep the same record, boundaries and rules even when toggled off.
@@ -234,6 +241,7 @@ int main(int argc, char **argv) {
     REQUIRE(tree->topLevelItemCount() == 2 && tree->topLevelItem(1)->childCount() == 1);
     tree->setCurrentItem(tree->topLevelItem(1)->child(0));
     REQUIRE(material->currentData() == shale && density->value() == 35 && slope->value() == 21.5);
+    REQUIRE(slopeFalloff->value() == 4 && heightFalloff->value() == 0);
     REQUIRE(editor.regions_ == fixture["unified_regions"].toArray());
     qInfo() << "Unified region palette, two polygons, undo/redo, texture hierarchy, climate and reload passed";
     const auto headerClick = [](QTreeWidget *table, int column) {

@@ -220,6 +220,58 @@ int main(int argc, char **argv) {
     REQUIRE(row().value("distribution").toObject().value("scale") == 36);
     mode->setCurrentIndex(mode->findData(""));
     REQUIRE(!patch->isVisible() && !row().contains("distribution") && row().contains("influences"));
+    auto *slopeMode = editor.findChild<QComboBox *>("regionTextureSlopeFalloffMode");
+    auto *heightMode = editor.findChild<QComboBox *>("regionTextureHeightFalloffMode");
+    auto *softness = editor.findChild<QDoubleSpinBox *>("regionTextureEdgeSoftness");
+    auto *slopeWidth = editor.findChild<QDoubleSpinBox *>("regionTextureSlopeFalloff");
+    REQUIRE(slopeMode && heightMode && softness && slopeWidth);
+    REQUIRE(slopeMode->currentData() == "centered" && heightMode->currentData() == "centered" && softness->value() == 0);
+    slopeMode->setCurrentIndex(slopeMode->findData("outside"));
+    heightMode->setCurrentIndex(heightMode->findData("inside"));
+    softness->setValue(0.75);
+    slopeWidth->setValue(4);
+    REQUIRE(row()["slope_falloff_mode"] == "outside" && row()["height_falloff_mode"] == "inside");
+    REQUIRE(row()["edge_softness"] == 0.75 && row()["slope_falloff"] == 4);
+    const int falloffEdits = edits;
+    editor.selectRule(1);
+    REQUIRE(heightMode->currentData() == "centered" && softness->value() == 0);
+    editor.selectRule(0);
+    editor.setRegion(region);
+    REQUIRE(edits == falloffEdits && slopeMode->currentData() == "outside" && heightMode->currentData() == "inside");
+    REQUIRE(softness->value() == 0.75 && slopeWidth->value() == 4);
+
+    auto *addCondition = editor.findChild<QToolButton *>("regionAddCondition");
+    REQUIRE(addCondition && addCondition->isEnabled());
+    for (const bool commit : {false, true}) {
+        QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+        addCondition->click();
+        auto *condition = editor.findChild<QDialog *>("regionConditionItem");
+        REQUIRE(condition);
+        auto *search = condition->findChild<QLineEdit *>("conditionFunctionSearch");
+        REQUIRE(search);
+        search->setText("height");
+        search->returnPressed();
+        auto *comparison = condition->findChild<QComboBox *>("conditionComparison");
+        auto *falloff = condition->findChild<QDoubleSpinBox *>("conditionFalloff");
+        auto *falloffMode = condition->findChild<QComboBox *>("conditionFalloffMode");
+        REQUIRE(comparison && falloff && falloffMode && falloffMode->currentData() == "centered");
+        falloff->setValue(0.5);
+        falloffMode->setCurrentIndex(falloffMode->findData("inside"));
+        comparison->setCurrentIndex(comparison->findData("=="));
+        REQUIRE(!falloff->isVisible() && !falloffMode->isVisible());
+        comparison->setCurrentIndex(comparison->findData("<="));
+        REQUIRE(falloff->isVisible() && falloff->value() == 0.5 && falloffMode->currentData() == "inside");
+        REQUIRE(edits == falloffEdits && !row().contains("conditions"));
+        if (commit) {
+            REQUIRE(editor.acceptConditionEdit() && edits == falloffEdits + 1);
+            const auto term = row().value("conditions").toArray().at(0).toObject();
+            REQUIRE(term["function"] == "GetTerrainHeight" && term["value"] == 0.0 && term["op"] == "<=");
+            REQUIRE(term["falloff"] == 0.5 && term["falloff_mode"] == "inside");
+        } else {
+            condition->reject();
+            REQUIRE(edits == falloffEdits && !row().contains("conditions"));
+        }
+    }
     qInfo() << "Region texture actions passed. Minimum size" << editor.minimumSizeHint();
     return 0;
 }

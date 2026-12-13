@@ -1,6 +1,10 @@
 // Standalone Qt Widgets + Qt Test check. Link the Kit objects except main.cpp
 // with -fno-access-control. No game project, engine or native display required.
 #include "MainWindow.h"
+#include "PreviewViewport.h"
+#include "WarningsWindow.h"
+#include <QTableWidget>
+#include <QClipboard>
 #include "RegionDialog.h"
 #include "WorldObjectPanel.h"
 
@@ -16,7 +20,7 @@
 #include <QTemporaryDir>
 #include <QtTest/QTest>
 
-#define CHECK(c) do { if (!(c)) { qCritical() << "FAIL" << __LINE__ << #c; return 1; } } while (false)
+#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %d %s\n", __LINE__, #c); return 1; } } while (false)
 
 class TestEditor final : public QWidget, public KitSaveParticipant {
 public:
@@ -43,6 +47,20 @@ public:
 };
 
 int main(int argc, char **argv) {
+    // A real child process records only the launch arguments and its own environment.
+    if (argc >= 3 && QByteArray(argv[1]) == "--path") {
+        QCoreApplication child(argc, argv);
+        QFile report("launch.json");
+        if (!report.open(QIODevice::WriteOnly)) return 3;
+        report.write(QJsonDocument(QJsonObject{
+            {"scene", child.arguments().value(3)},
+            {"environment", QString::fromUtf8(qgetenv("CRIMSON_PLAY_ENVIRONMENT"))},
+            {"spawn", QString::fromUtf8(qgetenv("CRIMSON_PLAY_FROM_CELL"))}
+        }).toJson());
+        report.close();
+        QTimer::singleShot(15000, &child, &QCoreApplication::quit);
+        return child.exec();
+    }
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
@@ -59,11 +77,22 @@ int main(int argc, char **argv) {
     int warnings = 0, questions = 0;
     bool hasAllChoices = false;
     auto answer = QMessageBox::Cancel;
+    QString playChoice;
     QTimer respond;
     QObject::connect(&respond, &QTimer::timeout, &app, [&] {
         auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
         if (!box) return;
         if (box->icon() == QMessageBox::Question) {
+            if (!playChoice.isEmpty()) {
+                for (auto *button : box->buttons()) {
+                    if (button->text() == playChoice) {
+                        button->click();
+                        return;
+                    }
+                }
+                box->reject();
+                return;
+            }
             ++questions;
             hasAllChoices = box->button(QMessageBox::Save) && box->button(QMessageBox::Discard) && box->button(QMessageBox::Cancel);
             if (auto *button = box->button(answer)) {
@@ -113,6 +142,43 @@ int main(int argc, char **argv) {
     QTest::qWait(20);
     CHECK(kit.isVisible() && !kit.savingAll_ && warnings == 2 && draft.discards == 0 && draft.hasUnsavedChanges());
 
+    QFile config(preferences.filePath("project.godot"));
+    CHECK(config.open(QIODevice::WriteOnly));
+    config.write("[application]\nrun/main_scene=\"res://level.tscn\"\n");
+    config.close();
+    QFile level(preferences.filePath("level.tscn"));
+    CHECK(level.open(QIODevice::WriteOnly));
+    level.close();
+    kit.paths_.godot = app.applicationFilePath();
+    playChoice = "Cancel";
+    kit.requestPlay(false);
+    CHECK(!kit.game_.active() && !kit.playAfterSave_ && draft.hasUnsavedChanges());
+    playChoice = "Save && Play";
+    kit.requestPlay(false);
+    CHECK(draft.waiting && kit.playAfterSave_);
+    draft.finish(false);
+    QTest::qWait(35);
+    CHECK(!kit.game_.active() && !kit.playAfterSave_ && draft.hasUnsavedChanges() && warnings == 3);
+    playChoice = "Play Saved";
+    kit.requestPlay(false);
+    QFile launch(preferences.filePath("launch.json"));
+    CHECK(QTest::qWaitFor([&] { return launch.size() > 0; }, 2500));
+    CHECK(PreviewViewport::gameRunning && draft.hasUnsavedChanges() && launch.open(QIODevice::ReadOnly));
+    const auto first = launch.readAll();
+    const auto info = QJsonDocument::fromJson(first).object();
+    CHECK(info["scene"].toString().isEmpty() && info["spawn"].toString().isEmpty());
+    CHECK(QJsonDocument::fromJson(info["environment"].toString().toUtf8()).object().contains("time"));
+    launch.close();
+    CHECK(launch.remove());
+    QSettings().setValue("play/time", false);
+    kit.requestPlay(false, {}, true);
+    CHECK(QTest::qWaitFor([&] { return launch.size() > 0; }, 5500));
+    CHECK(launch.open(QIODevice::ReadOnly) && launch.readAll() == first);
+    launch.close();
+    kit.game_.stop();
+    CHECK(QTest::qWaitFor([&] { return !kit.game_.active() && !PreviewViewport::gameRunning; }, 5000));
+    playChoice.clear();
+
     // Feed the real scene controller a bake reply, then a transform and finally
     // the object publication. A hidden Regions editor must wait for these.
     auto *scene = new RegionDialog(paths, &kit, RegionDialog::Mode::Scene);
@@ -122,6 +188,22 @@ int main(int argc, char **argv) {
         editor->loading_ = false;
         editor->loadedLevel_ = "res://example.tscn";
     }
+    // A worker can exit before ready.json. Keep the original error and its
+    // location even when the status bar has room for only a short summary.
+    kit.warnings_->resetForProject();
+    scene->diagnostics_ = "SCRIPT ERROR: Parse Error: Cannot infer the type of key.\n"
+                          "at: GDScript::reload (res://CreationKit/bridge/region_preview.gd:841)";
+    scene->failPreview("Godot preview exited (code 1).");
+    auto *log = kit.warnings_->table_;
+    CHECK(log->rowCount() == 1 && log->item(0, 0)->text() == "Error");
+    CHECK(log->item(0, 1)->text() == "3D Render Window" && log->item(0, 2)->text() == scene->loadedLevel_);
+    CHECK(log->item(0, 3)->text().contains("region_preview.gd:841"));
+    kit.warnings_->copyReport();
+    CHECK(QApplication::clipboard()->text().contains("Cannot infer the type"));
+    kit.warnings_->run(paths, "all");
+    CHECK(log->rowCount() >= 1);
+    kit.warnings_->resetForProject();
+    CHECK(log->rowCount() == 0);
     kit.worldPreview_ = scene;
     kit.regionsWindow_ = regions;
     scene->previewSession_ = std::make_unique<QTemporaryDir>();
@@ -162,6 +244,14 @@ int main(int argc, char **argv) {
     props["prop_sequence"] = 2;
     props["objects_dirty"] = true;
     CHECK(reply(props) && request()["command"] == "save" && !regions->saveCompletion_);
+    const QString locked = "Could not publish world objects. File still in use. world_objects.tscn";
+    CHECK(reply({{"ok", false}, {"error", locked}}));
+    CHECK(QTest::qWaitFor([&] { return !kit.savingAll_ && warnings == 4; }, 1000));
+    CHECK(scene->hasUnsavedChanges() && !regions->saveCompletion_);
+    CHECK(log->rowCount() == 1 && log->item(0, 3)->text() == locked);
+    CHECK(log->item(0, 1)->text().contains("props") && log->item(0, 2)->text() == scene->loadedLevel_);
+    kit.saveAll();
+    CHECK(request()["action"] == "props" && request()["command"] == "save");
     props["prop_sequence"] = 3;
     props["objects_dirty"] = false;
     CHECK(reply(props));
@@ -169,7 +259,7 @@ int main(int argc, char **argv) {
     CHECK(regions->saveCompletion_ && !scene->hasUnsavedChanges());
     regions->receiveLevel({{"ok", false}, {"error", "Region conflict"}}, true);
     QTest::qWait(20);
-    CHECK(!kit.savingAll_ && regions->dirty_ && regions->isVisible() && warnings == 3);
+    CHECK(!kit.savingAll_ && regions->dirty_ && regions->isVisible() && warnings == 5);
     // A successful explicit retry closes only after the final confirmation.
     regions->saving_ = true;
     CHECK(!kit.close() && kit.isVisible() && questions == 3 && regions->saveCompletion_);

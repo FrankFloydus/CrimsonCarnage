@@ -129,7 +129,7 @@ func _draft(textured: bool) -> Dictionary:
 	var pebble := rock.merged({"asset": _pebble, "parent": 0, "radius": 1.0, "ground": ""}, true)
 	var palm := rock.merged({"asset": _palm, "radius": 2.0, "ground": ""}, true)
 	rock.rule_id = "rock"
-	rock.conditions = [{"group":"any","not":true,"items":[{"function":"GetSlope","op":">","value":89.0},{"function":"GetTerrainHeight","op":">","value":200.0}]}]
+	rock.conditions = [{"group":"any","not":true,"items":[{"function":"GetSlope","op":">","value":89.0},{"function":"GetTerrainHeight","op":">","value":200.0,"falloff":0.5,"falloff_mode":"inside"}]}]
 	rock.conditions.append({"function":"GetDistanceToRegionCorner","args":{"corner":[-56.0,-24.0]},"op":"<=","value":140.0})
 	palm.influences = [{"function":"GetDistanceToRegionCorner","args":{"corner":[56.0,24.0]},"low":0.0,"high":100.0,"descending":true,"strength":0.05}]
 	pebble.conditions = [{"function":"GetDistanceToParent","op":"<=","value":6.0}]
@@ -137,7 +137,7 @@ func _draft(textured: bool) -> Dictionary:
 	palm.distribution = {"mode":"patches","scale":18.0,"strength":0.45,"irregularity":0.5}
 	if textured:
 		rock.conditions.append({"function":"GetLandscapeTextureWeight","args":{"texture":_snow},"op":">","value":0.0})
-		record.textures[0].conditions = [{"function":"GetSlope","op":"<=","value":90.0}]
+		record.textures[0].conditions = [{"function":"GetSlope","op":"<=","value":90.0,"falloff":4.0,"falloff_mode":"outside"}]
 	record.objects = [rock, pebble, palm]
 	if not textured:
 		record.seed += 1

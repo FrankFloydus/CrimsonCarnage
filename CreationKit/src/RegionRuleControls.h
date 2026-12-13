@@ -16,6 +16,7 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class ConditionItemDialog;
 
+QComboBox *makeRegionFalloffMode(QWidget *parent, const QString &name, const QString &value = {});
 QToolButton *makeRegionRulePreviewButton(QWidget *parent, const QString &name, const QString &tip);
 
 class RegionRuleControls final : public QWidget {
