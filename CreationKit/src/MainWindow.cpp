@@ -1574,8 +1574,8 @@ void MainWindow::showCellView(const QString &preferred) {
         restoreWindowPlacement(*cellView_, cellLayoutKey);
         watchWindow(*cellView_, cellLayoutKey);
         connect(cellView_, &QObject::destroyed, this, [this] { cellView_ = nullptr; });
-        cellView_->locateCell = [this](const QString &level, int x, int z, double size, const QString &name) {
-            showTerrainCell(level, x, z, size, name);
+        cellView_->locateCell = [this](const QString &level, int x, int z, double size, const QString &name, const QRectF &frame) {
+            showTerrainCell(level, x, z, size, name, frame);
         };
         cellView_->openMaterial = [this](const QJsonObject &context) { openTerrainMaterial(context); };
         cellView_->locateRegion = [this](const QString &level, const QString &id) {
@@ -1591,7 +1591,7 @@ void MainWindow::showCellView(const QString &preferred) {
     presentToolWindow(*cellView_);
 }
 
-bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name) {
+bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name, const QRectF &frame) {
     if (!worldPreview_) {
         worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
         if (regionsWindow_) {
@@ -1641,7 +1641,7 @@ bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size
             watchWindow(*tool, key);
         }
     }
-    if (!worldPreview_->showCellInRenderWindow(level, x, z, size)) {
+    if (!worldPreview_->showCellInRenderWindow(level, x, z, size, frame)) {
         return false;
     }
     clearTerrainPreview();

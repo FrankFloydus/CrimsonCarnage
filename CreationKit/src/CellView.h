@@ -4,6 +4,18 @@
 #include "ContentBridge.h"
 
 #include <QDialog>
+#include <optional>
+
+struct CellStreaming {
+    enum class Command { Load, Unload, Isolate, Automatic };
+    QSet<QPoint> pinned;
+    QSet<QPoint> excluded;
+    // A present but empty group deliberately requests no cells.
+    std::optional<QSet<QPoint>> isolated;
+
+    bool apply(Command command, const QSet<QPoint> &cells);
+    QSet<QPoint> requested(QSet<QPoint> automatic) const;
+};
 
 class QComboBox;
 class QLabel;
@@ -19,7 +31,9 @@ public:
     std::function<void()> createWorld;
     void reloadWorlds(const QString &preferred = {});
     void refreshTerrain();
-    std::function<void(const QString &, int, int, double, const QString &)> locateCell;
+    std::function<void(const QString &, int, int, double, const QString &, const QRectF &)> locateCell;
+    // Set only when the preview can honor residency changes.
+    std::function<bool(const QString &, const CellStreaming &)> applyStreaming;
     std::function<void(const QJsonObject &)> openMaterial;
     std::function<void(const QString &, const QString &)> locateRegion;
 
@@ -39,7 +53,12 @@ private:
     void readLayers();
     QJsonObject selectedLayer() const;
     void openLayer();
-    void focusCell(int row);
+    void focusCell(int row, const QRectF &frame = {});
+    void focusSelection();
+    void selectWorld(bool invert);
+    CellSelection expandedSelection() const;
+    void stream(CellStreaming::Command command);
+    QHash<QString, CellStreaming> streaming_;
     void goToCell();
     void renameCell(int row);
 

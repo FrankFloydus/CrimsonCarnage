@@ -32,6 +32,7 @@ namespace {
 
 enum CellColumn { Cell, Name, CentreX, CentreZ, Regions };
 constexpr int cellIndexRole = Qt::UserRole;
+constexpr int cellRectRole = Qt::UserRole + 2;
 constexpr int cellSizeRole = Qt::UserRole + 1;
 constexpr int hasRegionsRole = Qt::UserRole + 1;
 
@@ -181,7 +182,7 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     cells_->viewport()->installEventFilter(this);
     cells_->setContextMenuPolicy(Qt::CustomContextMenu);
     cells_->setToolTip(tr("Shift-click toggles a cell. Shift-drag adds and Alt-drag removes rows. "
-                         "Ctrl+A selects all, Ctrl+I inverts and Esc clears. Double-click to open a cell in 3D."));
+                         "Ctrl+A selects all, Ctrl+I inverts and Esc clears. Press F to frame the selection or double-click to open one cell in 3D."));
     auto *layerPanel = new QWidget(details);
     auto *layerLayout = new QVBoxLayout(layerPanel);
     layerLayout->setContentsMargins(0, 4, 0, 0);
@@ -245,7 +246,7 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     });
     connect(layers_, &QTableWidget::cellActivated, this, &CellView::openLayer);
     connect(openMaterial_, &QPushButton::clicked, this, &CellView::openLayer);
-    connect(cells_, &QTableWidget::cellDoubleClicked, this, &CellView::focusCell);
+    connect(cells_, &QTableWidget::cellDoubleClicked, this, [this](int row) { focusCell(row); });
     connect(go_, &QPushButton::clicked, this, &CellView::goToCell);
     connect(cellX_, &QLineEdit::returnPressed, go_, &QPushButton::click);
     connect(cellZ_, &QLineEdit::returnPressed, go_, &QPushButton::click);
@@ -276,12 +277,127 @@ void CellView::hideEvent(QHideEvent *event) {
     QDialog::hideEvent(event);
 }
 
+bool CellStreaming::apply(Command command, const QSet<QPoint> &cells) {
+    if (command == Command::Automatic) {
+        if (!isolated && pinned.isEmpty() && excluded.isEmpty()) {
+            return false;
+        }
+        *this = {};
+    } else if (command == Command::Isolate && isolated) {
+        isolated.reset();
+    } else if (cells.isEmpty()) {
+        return false;
+    } else if (command == Command::Isolate) {
+        isolated = cells;
+    } else if (isolated) {
+        const auto count = isolated->size();
+        if (command == Command::Load) {
+            isolated->unite(cells);
+        } else {
+            isolated->subtract(cells);
+        }
+        return count != isolated->size();
+    } else {
+        const bool load = command == Command::Load;
+        auto &target = load ? pinned : excluded;
+        const auto count = target.size();
+        (load ? excluded : pinned).subtract(cells);
+        target.unite(cells);
+        return count != target.size();
+    }
+    return true;
+}
+
+QSet<QPoint> CellStreaming::requested(QSet<QPoint> automatic) const {
+    if (isolated) {
+        return *isolated;
+    }
+    return automatic.subtract(excluded).unite(pinned);
+}
+
+void CellView::stream(CellStreaming::Command command) {
+    const auto level = loadedLevel_;
+    auto next = streaming_.value(level);
+    if (applyStreaming && next.apply(command, map_->selection().cells) && applyStreaming(level, next)) {
+        streaming_.insert(level, next);
+    }
+}
+
+void CellView::focusSelection() {
+    const auto &selection = map_->selection();
+    if (selection.cells.isEmpty()) {
+        return;
+    }
+    QRectF frame;
+    if (selection.cells.size() > 1) {
+        for (const auto &point : selection.cells) {
+            frame |= mapItems_.at(map_->itemIndex(point))->data(cellRectRole).toRectF();
+        }
+    }
+    focusCell(mapItems_.at(map_->itemIndex(selection.current))->row(), frame);
+}
+
+void CellView::selectWorld(bool invert) {
+    const auto &previous = map_->selection();
+    CellSelection next;
+    next.current = previous.current;
+    next.cells.reserve(mapItems_.size());
+    for (const auto *cell : mapItems_) {
+        const auto point = cell->data(cellIndexRole).toPoint();
+        if (!invert || !previous.cells.contains(point)) {
+            next.cells.insert(point);
+        }
+    }
+    applySelection(std::move(next));
+}
+
+CellSelection CellView::expandedSelection() const {
+    auto next = map_->selection();
+    for (const auto &point : map_->selection().cells) {
+        for (int z = -1; z <= 1; ++z) {
+            for (int x = -1; x <= 1; ++x) {
+                const auto neighbor = point + QPoint(x, z);
+                if (map_->itemIndex(neighbor) >= 0) {
+                    next.cells.insert(neighbor);
+                }
+            }
+        }
+    }
+    return next;
+}
+
 void CellView::showCellMenu(int row, const QPoint &global) {
     selectRow(row, true);
     QMenu menu(this);
-    menu.addAction(tr("Open in 3D Render Window"), this, [this, row] { focusCell(row); });
-    if (level_->currentData(hasRegionsRole).toBool()) {
-        menu.addAction(tr("Rename Cell..."), this, [this, row] { renameCell(row); });
+    menu.setToolTipsVisible(true);
+    menu.addAction(tr("Open in 3D Render Window"), this, [this, row] { focusCell(row); })
+        ->setToolTip(tr("Open the clicked cell in the 3D view."));
+    menu.addAction(tr("Focus Selection\tF"), this, [this] { focusSelection(); })
+        ->setToolTip(tr("Frame all selected cells in the 3D view."));
+    menu.addSeparator();
+    using Command = CellStreaming::Command;
+    const auto policy = streaming_.value(loadedLevel_);
+    const auto addCommand = [&](QString label, Command command, QString tip) {
+        auto *action = menu.addAction(label, this, [this, command] { stream(command); });
+        auto next = policy;
+        action->setEnabled(applyStreaming && next.apply(command, map_->selection().cells));
+        action->setToolTip(applyStreaming ? tip : tr("This preview does not support manual cell streaming."));
+    };
+    addCommand(tr("Load Selected Cells"), Command::Load, tr("Keep these cells loaded when moving away."));
+    addCommand(tr("Unload Selected Cells"), Command::Unload, tr("Exclude these cells even near the camera."));
+    addCommand(policy.isolated ? tr("Exit Isolation\tI") : tr("Isolate Selected Cells\tI"), Command::Isolate,
+               policy.isolated ? tr("Restore the previous streaming mode and exceptions.") : tr("Load only the selected cells."));
+    const auto expanded = expandedSelection();
+    auto *expand = menu.addAction(tr("Expand Selection"), this, [this, expanded] { applySelection(expanded); });
+    expand->setEnabled(expanded.cells.size() > map_->selection().cells.size());
+    expand->setToolTip(tr("Add one ring of neighboring cells, including diagonals."));
+    menu.addAction(tr("Invert Selection\tCtrl+I"), this, [this] { selectWorld(true); })
+        ->setToolTip(tr("Select all unselected cells in this world and clear the others."));
+    addCommand(tr("Restore Automatic Streaming"), Command::Automatic, tr("Clear all exceptions and follow the camera or orbit target."));
+    if (map_->selection().cells.size() == 1 && level_->currentData(hasRegionsRole).toBool()) {
+        menu.addSeparator();
+        menu.addAction(tr("Rename Cell..."), this, [this, row] { renameCell(row); })
+            ->setToolTip(tr("Change the name of this cell."));
     }
     menu.exec(global);
 }
@@ -488,6 +604,7 @@ void CellView::populate(const QJsonObject &response) {
         auto *cellItem = cells_->item(row, Cell);
         mapItems_.append(cellItem);
         cellItem->setData(cellSizeRole, size);
+        cellItem->setData(cellRectRole, rect);
         cellItem->setData(cellIndexRole, QPoint(x, z));
         cells_->item(row, Name)->setData(Qt::UserRole, name);
         rows.insert(QPoint(x, z), row);
@@ -610,23 +727,23 @@ void CellView::syncFromTable() {
 bool CellView::eventFilter(QObject *watched, QEvent *event) {
     if ((watched == map_ || watched == cells_) && event->type() == QEvent::KeyPress) {
         const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->modifiers() == Qt::NoModifier && (key->key() == Qt::Key_F || key->key() == Qt::Key_I)) {
+            if (!key->isAutoRepeat()) {
+                if (key->key() == Qt::Key_F) {
+                    focusSelection();
+                } else {
+                    stream(CellStreaming::Command::Isolate);
+                }
+            }
+            return true;
+        }
         if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
             tableAnchor_ = -1;
             applySelection({});
             return true;
         }
         if (key->modifiers() == Qt::ControlModifier && (key->key() == Qt::Key_A || key->key() == Qt::Key_I)) {
-            const auto &previous = map_->selection();
-            CellSelection next;
-            next.current = previous.current;
-            next.cells.reserve(mapItems_.size());
-            for (const auto *cell : std::as_const(mapItems_)) {
-                const auto point = cell->data(cellIndexRole).toPoint();
-                if (key->key() == Qt::Key_A || !previous.cells.contains(point)) {
-                    next.cells.insert(point);
-                }
-            }
-            applySelection(std::move(next));
+            selectWorld(key->key() == Qt::Key_I);
             return true;
         }
     }
@@ -743,7 +860,7 @@ void CellView::openLayer() {
     }
 }
 
-void CellView::focusCell(int row) {
+void CellView::focusCell(int row, const QRectF &frame) {
     const QTableWidgetItem *cell = cells_->item(row, Cell);
     if (cell && locateCell) {
         promoteSelectedRow(row);
@@ -753,7 +870,7 @@ void CellView::focusCell(int row) {
         status_->setText(tr("Selected cell %1, %2 in %3.").arg(index.x()).arg(index.y()).arg(level_->currentText()));
         locateCell(level_->currentData().toString(), cells_->item(row, CentreX)->text().toInt(),
                    cells_->item(row, CentreZ)->text().toInt(), cell->data(cellSizeRole).toDouble(),
-                   cells_->item(row, Name)->data(Qt::UserRole).toString());
+                   cells_->item(row, Name)->data(Qt::UserRole).toString(), frame);
     }
 }
 

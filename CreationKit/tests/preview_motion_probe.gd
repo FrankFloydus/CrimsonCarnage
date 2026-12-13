@@ -61,6 +61,14 @@ func _check_streaming() -> void:
 	_navigation.attach(_camera, root)
 	_navigation.set_landscape(Rect2(-125, -125, 500, 250), func(_point: Vector3, _fallback: float) -> float: return 0.0)
 
+	_cell_world = _preview_sources[0].get_parent() as StreamingWorld
+	_frame_scene_cell([125.0, 0.0, 250.0, 250.0])
+	_check(_navigation.pivot().is_equal_approx(Vector3(125, 1, 0)), "Selection focus missed the partition seam.")
+	for x in [0, 250]:
+		for z in [-125, 125]:
+			_check(_camera.is_position_in_frustum(Vector3(x, 0, z)), "Selection corner outside the camera.")
+	_check(not _focus_cell({"frame": [0, 0, -1, 50]}).ok, "Invalid frame accepted.")
+
 	var target := Vector3(62.5, 0.0, -62.5)
 	_place_scene_camera(target, 168.75, Vector3(0, 0.8, 0.6))
 	_navigation._rotate(Vector2(50, 0), false)

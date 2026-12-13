@@ -52,7 +52,9 @@ bool checkSelection() {
     auto *table = view.cells_;
     int opened = 0;
     QPoint location;
-    view.locateCell = [&](const QString &, int x, int z, double, const QString &) {
+    QRectF frame;
+    view.locateCell = [&](const QString &, int x, int z, double, const QString &, const QRectF &bounds) {
+        frame = bounds;
         ++opened;
         location = {x, z};
     };
@@ -113,6 +115,80 @@ bool checkSelection() {
     }
     QTest::keyClick(map, Qt::Key_Home);
     REQUIRE(map->zoom_ == 1.0 && map->pan_.isNull());
+    const auto menuCommand = [&](QString label, bool enabled = true) {
+        bool found = false;
+        QTimer::singleShot(0, &view, [&] {
+            if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget())) {
+                for (auto *action : menu->actions()) {
+                    if (action->text().section('\t', 0, 0) == label && action->isEnabled() == enabled) {
+                        found = true;
+                        if (enabled) {
+                            action->trigger();
+                        }
+                        break;
+                    }
+                }
+                menu->close();
+            }
+        });
+        view.showCellMenu(table->currentRow(), table->mapToGlobal(QPoint()));
+        return found;
+    };
+    REQUIRE(menuCommand("Load Selected Cells", false));
+    REQUIRE(menuCommand("Unload Selected Cells", false));
+    REQUIRE(menuCommand("Isolate Selected Cells", false));
+    REQUIRE(menuCommand("Restore Automatic Streaming", false));
+    REQUIRE(menuCommand("Expand Selection"));
+    REQUIRE(map->selection().cells.size() == 16 && map->selection().cells.contains({28, 31}));
+    REQUIRE(matches(map->selection().cells));
+    view.applySelection({square, {29, 29}});
+    view.applyStreaming = [](const QString &, const CellStreaming &) { return false; };
+    QTest::keyClick(map, Qt::Key_I);
+    REQUIRE(!view.streaming_.value(view.loadedLevel_).isolated);
+    CellStreaming policy;
+    int changes = 0;
+    view.applyStreaming = [&](const QString &, const CellStreaming &next) {
+        ++changes;
+        policy = next;
+        return true;
+    };
+    const QSet<QPoint> farAway{{0, 0}, {0, 1}};
+    QTest::keyClick(map, Qt::Key_I);
+    REQUIRE(policy.isolated && policy.requested(farAway) == square);
+    QTest::keyClick(table, Qt::Key_Escape);
+    QTest::keyClick(table, Qt::Key_I);
+    REQUIRE(matches({}) && !policy.isolated && policy.requested(farAway) == farAway);
+    view.applySelection({square, {29, 29}});
+    REQUIRE(menuCommand("Load Selected Cells"));
+    REQUIRE(menuCommand("Load Selected Cells", false));
+    REQUIRE(policy.requested(farAway) == (square | farAway));
+    REQUIRE(menuCommand("Invert Selection"));
+    REQUIRE(map->selection().cells.size() == 3596 && menuCommand("Unload Selected Cells"));
+    REQUIRE(policy.requested(farAway) == square && policy.requested(square) == square);
+    view.applySelection({farAway, {0, 0}});
+    REQUIRE(menuCommand("Isolate Selected Cells"));
+    REQUIRE(policy.requested(square) == farAway);
+    REQUIRE(menuCommand("Unload Selected Cells"));
+    REQUIRE(policy.isolated && policy.requested(square).isEmpty());
+    REQUIRE(menuCommand("Load Selected Cells"));
+    REQUIRE(policy.requested(square) == farAway);
+    QTest::keyClick(map, Qt::Key_Escape);
+    QTest::keyClick(map, Qt::Key_I);
+    REQUIRE(!policy.isolated && policy.requested(farAway) == square && matches({}));
+    view.applySelection({square, {29, 29}});
+    REQUIRE(menuCommand("Unload Selected Cells") && policy.requested(square).isEmpty());
+    REQUIRE(menuCommand("Load Selected Cells") && policy.requested(farAway) == square);
+    REQUIRE(menuCommand("Restore Automatic Streaming"));
+    REQUIRE(policy.requested(farAway) == farAway && policy.requested(square) == square);
+    QTest::keyClick(map, Qt::Key_I);
+    REQUIRE(policy.isolated);
+    REQUIRE(menuCommand("Restore Automatic Streaming") && !policy.isolated);
+    const int before = changes;
+    QTest::keyClick(view.cellX_, Qt::Key_I);
+    REQUIRE(changes == before && opened == 0);
+    view.applyStreaming = {};
+    QTest::keyClick(map, Qt::Key_I);
+    REQUIRE(!view.streaming_.value(view.loadedLevel_).isolated);
     bool menuShown = false;
     QTimer::singleShot(0, &view, [&] {
         if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget())) {
@@ -177,6 +253,9 @@ bool checkSelection() {
     view.populate(grid(2, 3));
     QTest::keyClick(map, Qt::Key_A, Qt::ControlModifier);
     REQUIRE(matches({{0, 0}, {1, 0}, {0, 1}}));
+    view.applySelection({{{0, 0}}, {0, 0}});
+    REQUIRE(menuCommand("Expand Selection") && matches({{0, 0}, {1, 0}, {0, 1}}));
+    REQUIRE(menuCommand("Expand Selection", false));
     view.populate(grid(2, 2));
     REQUIRE(matches({{0, 0}, {1, 0}}));
     view.level_->setCurrentIndex(0);
@@ -202,6 +281,12 @@ bool checkSelection() {
     REQUIRE(opened == 3 && location == QPoint(105, 235));
     REQUIRE(matches({{10, 23}, {14, 27}}) && inspecting({10, 23}));
     REQUIRE(view.selectionRevision_ == beforeOpen + 1);
+    QTest::keyClick(table, Qt::Key_F);
+    REQUIRE(opened == 4 && frame == QRectF(100, 230, 50, 50));
+    REQUIRE(matches({{10, 23}, {14, 27}}) && inspecting({10, 23}));
+    QTest::keyClick(map, Qt::Key_Escape);
+    QTest::keyClick(map, Qt::Key_F);
+    REQUIRE(opened == 4 && matches({}));
     return true;
 }
 
@@ -218,6 +303,6 @@ int main(int argc, char **argv) {
     if (!preferences.isValid() || !QSettings().fileName().startsWith(preferences.path()) || !checkSelection()) {
         return 1;
     }
-    qInfo() << "Cell View passed: 4 / 3596 / 4, zoom, sort, refresh, sparse grids and separate worlds";
+    qInfo() << "Cell View passed: 4 / 3596 / 4, zoom, sort, refresh, sparse grids, focus, manual streaming and isolation";
     return 0;
 }

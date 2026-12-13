@@ -656,10 +656,18 @@ func _requested_cell_point(request: Dictionary) -> Vector2:
 
 
 func _focus_cell(request: Dictionary) -> Dictionary:
-	return _focus_scene_cell(_requested_cell_point(request))
+	var frame: Variant = request.get("frame", [])
+	if not frame is Array or (not frame.is_empty() and frame.size() != 4):
+		return _failure("Invalid selection bounds.")
+	for value in frame:
+		if not (value is float or value is int) or not is_finite(value) or absf(value) > SAVE_LIMIT * 2.0:
+			return _failure("Invalid selection bounds.")
+	if not frame.is_empty() and (frame[2] <= 0 or frame[3] <= 0):
+		return _failure("Invalid selection size.")
+	return _focus_scene_cell(_requested_cell_point(request), frame)
 
 
-func _focus_scene_cell(point: Vector2) -> Dictionary:
+func _focus_scene_cell(point: Vector2, frame: Array = []) -> Dictionary:
 	if not point.is_finite():
 		return _failure("Choose an authored cell from Cell View.")
 	for world in _grid_worlds:
@@ -696,12 +704,18 @@ func _focus_scene_cell(point: Vector2) -> Dictionary:
 		if world.has_meta(&"cell_offset"):
 			limits = Rect2(Vector2(_bounds.position.x, _bounds.position.z), Vector2(_bounds.size.x, _bounds.size.z))
 		_navigation.set_landscape(limits, _ground_height)
-		_frame_scene_cell()
+		_frame_scene_cell(frame)
 		return _cell_status()
 	return _failure("This level has no authored terrain cell at the requested coordinates.")
 
 
-func _frame_scene_cell() -> void:
+func _frame_scene_cell(frame: Array = []) -> void:
+	if not frame.is_empty():
+		# The midpoint can lie in a gap. Keep the edit session on the chosen cell.
+		var center := Vector3(frame[0], _cell_world.global_position.y, frame[1]) - _cell_world.global_basis * _cell_world.get_origin_offset()
+		center.y = _ground_height(center, center.y) + 1.0
+		_focus_prop(center, Vector2(frame[2], frame[3]).length() * 0.5)
+		return
 	var local := Vector3(_cell_local_centre.x, 0.0, _cell_local_centre.y) - _cell_world.get_origin_offset()
 	var target := _cell_world.to_global(local)
 	target.y = _ground_height(target, target.y) + 1.0

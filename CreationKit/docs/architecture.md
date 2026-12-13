@@ -233,6 +233,10 @@ Run [region_generation.gd](../tests/region_generation.gd) headlessly to exercise
 
 ## Terrain sessions
 
+**Focus Selection** sends the current authored cell and, for multiple cells, an optional `frame` array with the world center X/Z and width/depth in metres. Both the opening request and `focus_cell` use the same bounds. The camera frames the rectangle even when its center is outside the authored cells. The inspector and edit session keep the current cell.
+
+[Cell View](../src/CellView.h) keeps per-world streaming rules separate from selection. Manual requests add pinned cells and subtract exclusions from the camera or orbit set. Isolation overrides that result with a group that may be empty. Leaving isolation restores the previous rules. Only a preview accepting the rules through `applyStreaming` enables these commands. The current scene worker supports automatic streaming only.
+
 Cell View requests `cell_catalog`, `cell_read` and `cell_layers` from the region store. The catalogue checks common cell size and origin, downsamples heights one partition at a time and sends the shaded map as `map_png`. A `generated_<index>` target is read-only and appears in a cell only where its generated mask contributes. A manual palette target can exist with no painted weight in that cell. Cell coordinates refer to the full grid. The bridge subtracts `cell_offset` to query a partition. Material `use_info.terrain_owners` rows identify the level, world and terrain node paths, grid indices, target key and scene/heightfield revision. Editable external base and paint materials use `MaterialStore.preview_draft`. Closing the draft restores the saved assignment. Saving reloads the committed shared material.
 
 `sculpt_resolution` and `paint_resolution` count intervals along a cell edge. Divide cell size by the relevant count for the spacing in metres. A zero paint resolution follows the height grid for legacy data. Named layer weights use sparse blocks. The terrain source owns the paint pitch and weights. Baked mask textures include shared edge data and padding. Texture set image resolution is independent.

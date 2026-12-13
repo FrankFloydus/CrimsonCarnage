@@ -111,7 +111,7 @@ private:
     QJsonArray regionObjectAssets() const;
     void showWorldspaces(bool onlyIfEmpty = false);
     void showCellView(const QString &preferred = {});
-    bool showTerrainCell(const QString &level, int x, int z, double size, const QString &name);
+    bool showTerrainCell(const QString &level, int x, int z, double size, const QString &name, const QRectF &frame = {});
     void openTerrainMaterial(const QJsonObject &context);
     void clearTerrainPreview();
     void showWarnings();

@@ -3732,7 +3732,7 @@ void RegionDialog::cancelDrawing() {
     }
 }
 
-bool RegionDialog::showCellInRenderWindow(const QString &level, int worldX, int worldZ, double size) {
+bool RegionDialog::showCellInRenderWindow(const QString &level, int worldX, int worldZ, double size, const QRectF &frame) {
     if (mode_ != Mode::Scene || level.isEmpty() || !qIsFinite(size) || size <= 0.0 || saving_) {
         return false;
     }
@@ -3746,6 +3746,9 @@ bool RegionDialog::showCellInRenderWindow(const QString &level, int worldX, int 
     }
     requestedLevel_ = level;
     openedCell_ = {{QStringLiteral("world_x"), worldX}, {QStringLiteral("world_z"), worldZ}, {QStringLiteral("cell_size"), size}};
+    if (frame.isValid()) {
+        openedCell_.insert(QStringLiteral("frame"), QJsonArray{frame.center().x(), frame.center().y(), frame.width(), frame.height()});
+    }
     pendingFocus_ = openedCell_;
     pendingFocus_.insert(QStringLiteral("action"), QStringLiteral("focus_cell"));
     pendingFocus_.insert(QStringLiteral("level"), level);

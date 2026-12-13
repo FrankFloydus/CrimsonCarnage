@@ -70,7 +70,7 @@ bool cellMap() {
     REQUIRE(cells->item(0, 4)->text() == "Coast" && cells->item(1, 4)->text().isEmpty());
     REQUIRE(cells->item(2, 4)->text() == "Coast");
     int opened = -1;
-    view.locateCell = [&](const QString &, int x, int, double, const QString &) { opened = x; };
+    view.locateCell = [&](const QString &, int x, int, double, const QString &, const QRectF &) { opened = x; };
     view.map_->choose(0, true);
     REQUIRE(opened == 105 && cells->currentRow() == 2);
     clickColumn(header, 2);

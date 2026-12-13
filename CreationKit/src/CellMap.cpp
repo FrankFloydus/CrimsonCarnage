@@ -16,7 +16,7 @@ CellMap::CellMap(QWidget *parent) : QWidget(parent) {
     setAccessibleName(tr("Terrain cell map"));
     setToolTip(tr("Click or drag a rectangle to select cells. Shift-click toggles a cell. "
                   "Shift-drag adds and Alt-drag removes. Ctrl+A selects all, Ctrl+I inverts and Esc clears.\n"
-                  "Double-click or press Enter to open the current cell. "
+                  "Press F to frame the selection. Double-click or press Enter to open the current cell. "
                   "Wheel to zoom, drag with the middle button to pan or press Home to fit. X increases right and Z down."));
 }
 

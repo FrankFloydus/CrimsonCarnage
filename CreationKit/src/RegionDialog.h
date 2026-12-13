@@ -62,7 +62,7 @@ public:
     void clearTerrainMaterial();
     std::function<void(const QString &)> regionOverlayRequested;
     void toggleRegionOverlay(const QString &level);
-    bool showCellInRenderWindow(const QString &level, int worldX, int worldZ, double size);
+    bool showCellInRenderWindow(const QString &level, int worldX, int worldZ, double size, const QRectF &frame = {});
     void focusRegion(const QString &id);
     void focusLevel(const QString &path, bool landscapeTextures = false);
 
