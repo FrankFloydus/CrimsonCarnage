@@ -1,8 +1,8 @@
 [gd_resource type="WeatherMaterial3D" format=3 uid="uid://c5epus1j73cpt"]
 
-[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/frost_shale_A.png" id="1_8pojg"]
+[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/frost_shale_A.png" id="1_xdnqt"]
 
 [resource]
 resource_name = "Scisto Gelato"
-albedo_texture = ExtResource("1_8pojg")
-uv1_scale = Vector3(0.35, 0.35, 0.35)
+albedo_texture = ExtResource("1_xdnqt")
+uv1_scale = Vector3(0.15, 0.15, 0.15)
