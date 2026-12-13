@@ -5,6 +5,9 @@
 #include <QLineEdit>
 #include <QLabel>
 #include "RegionMap.h"
+#include "RegionObjectEditor.h"
+#include "RegionTextureEditor.h"
+#include <QDir>
 #include "RenderWindow.h"
 #include "TerrainLayerPanel.h"
 
@@ -95,6 +98,24 @@ int main(int argc, char **argv) {
     QTest::qWait(35);
     REQUIRE(editor.list_->count() == 0 && !editor.dirty_);
     REQUIRE(editor.regionTabs_->count() == 4 && !editor.paintRegions3D_->isEnabled());
+
+    auto oversized = fixture;
+    auto outside = QJsonArray{QJsonArray{0,0},QJsonArray{132,0},QJsonArray{135,135},QJsonArray{0,138}};
+    const auto input = qgetenv("KIT_OUTLINE_FIXTURE");
+    if (!input.isEmpty()) outside = QJsonDocument::fromJson(input).array();
+    oversized["unified_regions"] = QJsonArray{QJsonObject{{"name","Edge"},{"id","edge"},{"points",outside},{"areas",QJsonArray{}}}};
+    editor.receiveLevel(oversized,false);
+    auto *fitMenu = editor.draw_->menu();
+    REQUIRE(fitMenu && QMetaObject::invokeMethod(fitMenu,"aboutToShow"));
+    fitMenu->actions().first()->trigger();
+    const auto trimmed = editor.regions_.at(0)["points"].toArray();
+    REQUIRE(editor.dirty_ && trimmed.contains(QJsonArray({125,125})));
+    for (const auto &vertex : trimmed)
+        REQUIRE(qAbs(vertex[0].toDouble()) <= 125 && qAbs(vertex[1].toDouble()) <= 125);
+    editor.undoBoundary_->click();
+    REQUIRE(!editor.dirty_ && editor.regions_.at(0)["points"].toArray()==outside);
+    qInfo() << "Fit Area to Terrain + undo PASS" << outside.size() << "->" << trimmed.size();
+    editor.receiveLevel(fixture,false);
 
     auto many = fixture;
     many["max_regions"] = 512;
@@ -332,6 +353,16 @@ int main(int argc, char **argv) {
     REQUIRE(!editor.showRegions3D_->isChecked());
     scene.environmentDelay_.stop();
     scene.environmentDirty_ = false;
+    // A blocked request path must never tear down a working renderer.
+    REQUIRE(QDir().mkdir(path("request")));
+    REQUIRE(scene.requestPreview("release_input") && scene.previewReady_ && !scene.unsentPreview_.isEmpty());
+    const auto retryId = scene.requestId_;
+    scene.pollPreview();
+    REQUIRE(scene.previewReady_ && !scene.unsentPreview_.isEmpty() && scene.requestId_ == retryId);
+    REQUIRE(QDir().rmdir(path("request")));
+    scene.pollPreview();
+    REQUIRE(scene.unsentPreview_.isEmpty() && request()["id"] == retryId && ack());
+    REQUIRE(scene.previewReady_ && scene.previewAction_.isEmpty());
     const auto originalSeed = seed->value();
     seed->setValue(originalSeed + 1);
     REQUIRE(editor.landscapeDirty_ && scene.regionDraftDelay_.isActive());
@@ -351,9 +382,11 @@ int main(int argc, char **argv) {
     const auto changes = request()["region_changes"].toArray();
     REQUIRE(changes.size() == 1 && changes[0]["index"] == 0 && changes[0]["row"]["seed"] == originalSeed + 3);
     REQUIRE(request()["id"] != firstId && ack());
-    REQUIRE(writeJson(path("region_draft_status"), {{"id", firstId}, {"message", "old"}}));
+    auto *warning = editor.findChild<QLabel *>("regionPreviewWarning");
+    REQUIRE(warning && warning->isHidden());
+    REQUIRE(writeJson(path("region_draft_status"), {{"id", firstId}, {"ok", false}, {"message", "old"}}));
     scene.readRegionDraftStatus();
-    REQUIRE(editor.status_->text() != "old");
+    REQUIRE(editor.status_->text() != "old" && warning->isHidden());
     REQUIRE(writeJson(path("region_draft_status"), {{"id", scene.requestId_}, {"message", "current"}}));
     scene.readRegionDraftStatus();
     REQUIRE(editor.status_->text() == "current");
@@ -363,15 +396,130 @@ int main(int argc, char **argv) {
     REQUIRE(editor.dirty_ && !editor.landscapeDirty_ && !scene.regionDraftDelay_.isActive());
     editor.climateEnabled_->toggle();
     REQUIRE(!editor.dirty_);
+    editor.regionTabs_->setCurrentIndex(1);
+    editor.textureEditor_->setConditionCatalog({QJsonObject{{"id","GetSlope"},{"type","number"},{"unit","°"},
+            {"contexts",QJsonArray{"Terrain Generation"}}}});
+    editor.textureEditor_->selectRuleIndex(0);
+    const auto originalRows = editor.regions_;
+    for (const bool influence : {false,true}) {
+        auto *addItem = editor.textureEditor_->findChild<QToolButton *>(influence ? "regionAddInfluence" : "regionAddCondition");
+        REQUIRE(addItem && addItem->isEnabled());
+        addItem->click();
+        auto *item = editor.textureEditor_->findChild<QDialog *>("regionConditionItem");
+        REQUIRE(item);
+        auto *mode = item->findChild<QComboBox *>("conditionPreviewMode");
+        auto *function = item->findChild<QComboBox *>("conditionFunctions");
+        REQUIRE(mode && function && mode->currentData() == "selected");
+        function->setCurrentIndex(0);
+        function->activated(0);
+        auto *number = item->findChild<QDoubleSpinBox *>(influence ? "conditionHigh" : "conditionValue");
+        REQUIRE(number);
+        number->setValue(35);
+        QTest::qWait(100);
+        REQUIRE(!editor.dirty_ && editor.regions_ == originalRows && editor.ruleView_->currentIndex() == 1);
+        const auto live = request();
+        REQUIRE(live["action"] == "region_draft" && live["inspect"]["view"] == "selected" && live["inspect"]["term"] == 0);
+        const auto term = live["unified_regions"][0]["textures"][0][influence ? "influences" : "conditions"][0];
+        REQUIRE(term["function"] == "GetSlope" && term[influence ? "high" : "value"] == 35 && ack());
+        const auto capture = qEnvironmentVariable("KIT_ITEM_CAPTURE");
+        if (!capture.isEmpty()) REQUIRE(item->grab().save(capture + (influence ? "-influence.png" : "-condition.png")));
+        mode->setCurrentIndex(2);
+        mode->activated(2);
+        QTest::qWait(100);
+        REQUIRE(request()["inspect"].toObject()["view"] == "combined" && ack());
+        auto *toggle = item->findChild<QCheckBox *>("conditionPreview");
+        REQUIRE(toggle && toggle->isChecked());
+        toggle->click();
+        REQUIRE(!mode->isEnabled() && editor.ruleView_->currentIndex() == 0);
+        REQUIRE(!request()["active"].toBool() && ack());
+        number->setValue(36);
+        QTest::qWait(100);
+        REQUIRE(scene.previewAction_.isEmpty());
+        toggle->click();
+        REQUIRE(mode->isEnabled() && editor.ruleView_->currentIndex() == 2);
+        QTest::qWait(100);
+        REQUIRE(request()["active"].toBool() && ack());
+        toggle->click();
+        item->reject();
+        QApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+        REQUIRE(!editor.dirty_ && editor.regions_ == originalRows && editor.pendingField_.isEmpty());
+        REQUIRE(!request()["active"].toBool() && ack());
+    }
+    editor.textureEditor_->setConditionCatalog({QJsonObject{{"id","GetDistanceToRegionCorner"},{"type","number"},{"unit","m"},
+            {"contexts",QJsonArray{"Terrain Generation"}},{"parameters",QJsonArray{QJsonObject{{"id","region"},{"type","region"},{"label","Region"}}}}}});
+    editor.textureEditor_->findChild<QToolButton *>("regionAddInfluence")->click();
+    auto *cornerItem = editor.textureEditor_->findChild<QDialog *>("regionConditionItem");
+    REQUIRE(cornerItem);
+    auto *fn = cornerItem->findChild<QComboBox *>("conditionFunctions");
+    fn->setCurrentIndex(0);
+    fn->activated(0);
+    auto *corners = cornerItem->findChild<QComboBox *>("conditionCorner");
+    REQUIRE(corners && corners->currentData() == "first");
+    QTest::qWait(100);
+    REQUIRE(ack());
+    const float points[] = {1,1,1,1,3,4,3,4};
+    const auto encoded = QByteArray(reinterpret_cast<const char *>(points),sizeof(points)).toBase64();
+    const QJsonObject geometry{{"function","GetDistanceToRegionCorner"},{"refs",QString::fromLatin1(encoded)}};
+    const QJsonObject part{{"bounds",QJsonArray{0,0,10,10}},{"w",1},{"h",1},{"values","AA=="},{"guide",geometry}};
+    editor.showRegionPreviewResult({{"diagnostics",QJsonArray{part}},{"ok",true},{"exact",true}});
+    REQUIRE(corners->count()==4 && corners->currentIndex()==2);
+    REQUIRE(writeJson(path("region_corner"), {{"id",scene.sentDraftId_-1},{"sequence",1},{"x",3},{"z",4}}));
+    scene.readRegionDraftStatus();
+    REQUIRE(corners->currentIndex()==2);
+    REQUIRE(writeJson(path("region_corner"), {{"id",scene.sentDraftId_},{"sequence",2},{"x",3},{"z",4}}));
+    scene.readRegionDraftStatus();
+    REQUIRE(corners->currentIndex()==3);
+    const QJsonArray picked{3,4};
+    REQUIRE(editor.pendingValue_.toArray().at(0)["args"]["corner"].toArray()==picked);
+    cornerItem->findChild<QDoubleSpinBox *>("conditionHigh")->setValue(40);
+    REQUIRE(editor.pendingValue_.toArray().at(0)["args"]["corner"].toArray()==picked);
+    const auto capturePath = qEnvironmentVariable("KIT_ITEM_CAPTURE");
+    if (!capturePath.isEmpty()) REQUIRE(cornerItem->grab().save(capturePath + "-corner.png"));
+    cornerItem->reject();
+    REQUIRE(editor.ruleView_->currentIndex()==0);
+    QApplication::sendPostedEvents(nullptr,QEvent::DeferredDelete);
+    REQUIRE(ack() && editor.regions_ == originalRows && !editor.dirty_);
+    qInfo() << "Fixed corner, live condition and influence before OK, cancel and blocked transport recovery passed";
     // A first drop enables scattering in the same undo step. Restore the
     // pristine draft and ensure a late response cannot resurrect its objects.
-    const QJsonArray objectRules{QJsonObject{{"asset", "res://models/rock.tscn"}, {"parent", -1}}};
+    const QJsonArray objectRules{QJsonObject{{"asset", "res://models/rock.tscn"}, {"parent", -1}, {"ground", shale}}};
     editor.editObjectRules("object_rules", QJsonObject{{"objects", objectRules}, {"objects_enabled", true}});
+    editor.objectEditor_->setRegion(region());
     REQUIRE(editor.landscapeDirty_ && region()["objects"].toArray() == objectRules && region()["objects_enabled"].toBool());
     QTest::qWait(100);
     REQUIRE(request()["action"] == "region_draft" && request()["unified_regions"].toArray().at(0)["objects"].toArray() == objectRules && ack());
+    // The limit applies to the ground texture, not placement. Verify the
+    // real slider dispatch and each distinct result against the request ID.
+    auto *paintRadius = editor.findChild<QSlider *>("regionObjectGroundRadius_slider");
+    REQUIRE(paintRadius && paintRadius->isEnabled());
+    paintRadius->setValue(paintRadius->maximum());
+    QTest::qWait(100);
+    REQUIRE(request()["region_changes"].toArray().at(0)["row"]["objects"].toArray().at(0)["ground_radius"] == 64 && ack());
+    REQUIRE(writeJson(path("region_draft_status"), {{"id", scene.requestId_}, {"ok", false}, {"objects_updated", true},
+                                                    {"message", "Reduce paint radius."}}));
+    scene.readRegionDraftStatus();
+    REQUIRE(!warning->isHidden() && warning->text().contains("Ground Texture") && warning->toolTip().contains("Reduce paint radius."));
+    REQUIRE(editor.status_->text() == "Reduce paint radius." && editor.dirty_);
     editor.undoBoundary_->click();
-    REQUIRE(!editor.dirty_ && !region()["objects_enabled"].toBool() && !request()["active"].toBool() && ack());
+    QTest::qWait(100);
+    REQUIRE(region()["objects"].toArray() == objectRules && ack());
+    REQUIRE(writeJson(path("region_draft_status"), {{"id", scene.requestId_}, {"ok", false}, {"restored", true},
+                                                    {"message", "Could not apply the preview."}}));
+    scene.readRegionDraftStatus();
+    REQUIRE(!warning->isHidden() && warning->text().contains("Saved terrain restored"));
+    editor.redoBoundary_->click();
+    QTest::qWait(100);
+    REQUIRE(ack() && writeJson(path("region_draft_status"), {{"id", scene.requestId_}, {"ok", true}, {"message", "Updated."}}));
+    scene.readRegionDraftStatus();
+    REQUIRE(warning->isHidden() && editor.status_->text() == "Updated.");
+    editor.undoBoundary_->click();
+    QTest::qWait(100);
+    REQUIRE(scene.previewAction_ == "region_draft" && writeJson(path("response"), {{"id", scene.requestId_},
+            {"ok", false}, {"error", "Could not start preview."}}));
+    scene.pollPreview();
+    REQUIRE(!warning->isHidden() && warning->text().contains("out of date"));
+    editor.undoBoundary_->click();
+    REQUIRE(!editor.dirty_ && warning->isHidden() && !region()["objects_enabled"].toBool() && !request()["active"].toBool() && ack());
     editor.redoBoundary_->click();
     REQUIRE(editor.landscapeDirty_ && region()["objects"].toArray() == objectRules);
     auto *seedDrag = editor.findChild<QSlider *>("regionObjectSeed_slider");
@@ -410,7 +558,12 @@ int main(int argc, char **argv) {
     REQUIRE(editor.selectedAreaId() == id + "/1" && scene.regionPainting() && !editor.isVisible());
     REQUIRE(request()["paint"].toBool() && ack());
     REQUIRE(!scene.landscapeAction_->isEnabled());
-    REQUIRE(scene.saveAction_->shortcut().isEmpty() && scene.saveRegionsAction_->shortcut() == QKeySequence(QKeySequence::Save));
+    REQUIRE(scene.saveAction_->shortcut().isEmpty() && scene.saveRegionsAction_->shortcut().isEmpty());
+    int saveAllCalls = 0;
+    scene.saveAllRequested = [&] { ++saveAllCalls; };
+    REQUIRE(stroke(event("save")));
+    QApplication::processEvents();
+    REQUIRE(saveAllCalls == 1);
     const QJsonArray fresh{QJsonArray{18, 30}, QJsonArray{32, -75}, QJsonArray{91, 48}};
     auto split = event({});
     const QJsonArray island{QJsonArray{91, 70}, QJsonArray{108, 75}, QJsonArray{96, 93}};
@@ -432,7 +585,7 @@ int main(int argc, char **argv) {
     auto undoSplit = event("undo");
     undoSplit["id"] = id + "/2";
     REQUIRE(stroke(undoSplit) && editor.selectedAreaId() == id + "/1" && region()["areas"].toArray() == extra && ack());
-    REQUIRE(!region().contains("area_groups") && !editor.draw_->menu());
+    REQUIRE(!region().contains("area_groups") && editor.draw_->menu());
     REQUIRE(stroke(event({}, fresh)));
     REQUIRE(region()["areas"].toArray().at(0).toArray() == fresh && region()["points"].toArray() == first);
     REQUIRE(editor.dirty_ && !editor.unsaved_->isHidden() && scene.mapStatus_->property("regionsUnsaved").toBool() && scene.saveRegionsAction_->isEnabled());
@@ -451,9 +604,19 @@ int main(int argc, char **argv) {
     stale["revision"] = 0;
     REQUIRE(stroke(stale) && region()["areas"].toArray().at(0).toArray() == fresh);
     REQUIRE(stroke(event("stop")) && !scene.regionPainting() && scene.landscapeAction_->isEnabled() && ack());
-    REQUIRE(scene.saveRegionsAction_->shortcut().isEmpty() && scene.saveAction_->shortcut() == QKeySequence(QKeySequence::Save));
+    REQUIRE(scene.saveRegionsAction_->shortcut().isEmpty() && scene.saveAction_->shortcut().isEmpty());
+    REQUIRE(writeJson(path("save_shortcut"), {{"sequence", 1}}));
+    scene.readSculptState();
+    scene.readSculptState();
+    QApplication::processEvents();
+    REQUIRE(saveAllCalls == 2);
+    // Servicing the queued shortcut can also dispatch the last coalesced draft.
+    // Acknowledge it before checking the separate overlay visibility command.
+    if (scene.previewAction_ == "region_draft") {
+        REQUIRE(request()["action"] == "region_draft" && ack());
+    }
     scene.regionOverlayAction_->trigger();
-    REQUIRE(!request()["visible"].toBool() && !editor.isVisible() && ack());
+    REQUIRE(request()["action"] == "region_overlay" && !request()["visible"].toBool(true) && !editor.isVisible() && ack());
 
     bool prompted = false;
     QTimer::singleShot(30, &editor, [&] {
@@ -486,8 +649,9 @@ int main(int argc, char **argv) {
     REQUIRE(editor.area_->count() == 2 && editor.area_->currentIndex() == 1 && editor.selectedAreaId() == id + "/2");
     auto *contours = editor.draw_->menu();
     REQUIRE(contours && QMetaObject::invokeMethod(contours, "aboutToShow"));
-    REQUIRE(contours->actions().size() == 2 && contours->actions().last()->isChecked());
-    contours->actions().first()->trigger();
+    REQUIRE(contours->actions().size() == 4 && contours->actions().last()->isChecked());
+    REQUIRE(contours->actions().first()->objectName() == "regionFitTerrain");
+    contours->actions().at(2)->trigger();
     REQUIRE(map->isDrawing() && map->draftId_ == id + "/1" && !map->draftModified());
     REQUIRE(!editor.mergeAreas_->isEnabled());
     editor.cancelDrawing();

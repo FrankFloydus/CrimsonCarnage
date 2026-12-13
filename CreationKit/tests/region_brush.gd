@@ -107,9 +107,9 @@ func _view() -> void:
 	save.ctrl_pressed = true
 	save.keycode = KEY_S
 	save.pressed = true
-	_check(view.handle_input(save, false) and packets.size() == 6 and packets[5].command == "save", "Save Regions shortcut")
+	_check(not view.handle_input(save, false) and packets.size() == 5, "Leave Ctrl+S to the global Save All handler")
 	save.echo = true
-	_check(view.handle_input(save, false) and packets.size() == 6, "Repeated shortcut must not publish twice")
+	_check(not view.handle_input(save, false) and packets.size() == 5, "Repeated shortcut must not publish twice")
 	view.shutdown()
 	camera.free()
 
@@ -269,6 +269,11 @@ func _mixed_strokes() -> void:
 
 
 func _run() -> void:
+	var edge := MapBrush.stroke({"polygons":[[]],"index":0,"stroke":[[9,9]],"radius":4.0,"erase":false,"bounds":[-10,-10,20,20]})
+	_check(edge.ok and edge.polygons[0].has([10.0,10.0]),"Brush must integrate the terrain corner")
+	if edge.ok:
+		for pair: Array in edge.polygons[0]:
+			_check(pair[0] <= 10 and pair[1] <= 10,"Brush exceeded terrain bounds")
 	var brush := Brush.new()
 	_check(brush.begin([], Vector2.ZERO, 3.0, false), "Empty region")
 	var first := brush.outline()

@@ -48,7 +48,7 @@ TextureLabDialog::TextureLabDialog(const QString &projectRoot, QWidget *parent) 
     tabs_->setCornerWidget(add, Qt::TopRightCorner);
 
     // Keep shortcuts scoped to the current page, even when the tab bar has focus.
-    auto *save = new QShortcut(QKeySequence::Save, this);
+    auto *save = new QShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+S")), this);
     connect(save, &QShortcut::activated, this, [this] {
         if (auto *pane = currentPane()) {
             pane->saveTexture();

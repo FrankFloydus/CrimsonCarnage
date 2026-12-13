@@ -12,7 +12,10 @@ class QComboBox;
 class QGroupBox;
 class QLabel;
 class QPushButton;
+class QShortcut;
 class QSlider;
+class QTimer;
+class QVBoxLayout;
 
 class WorldObjectPanel final : public QWidget {
 public:
@@ -23,10 +26,18 @@ public:
     void activateGizmo(int index);
     QJsonObject placementOptions() const;
     bool hasPendingFields() const { return !changes_.isEmpty(); }
+    QJsonObject pendingTransform() const {
+        return {{QStringLiteral("command"), QStringLiteral("transform")}, {QStringLiteral("prop_id"), selected_},
+                {QStringLiteral("fields"), changes_}};
+    }
     bool dirty() const { return dirty_ || !changes_.isEmpty(); }
 
 private:
     void submit(const QString &command, QJsonObject request = {});
+    QString selectedAsset() const;
+    void buildBrushControls(QVBoxLayout *layout);
+    void sendBrush(const QString &mode);
+    void syncRegionalEdits(const QJsonObject &state);
     void resetFields();
     void refresh();
 
@@ -35,6 +46,15 @@ private:
     QPushButton *place_;
     QCheckBox *repeat_;
     QCheckBox *align_;
+    QPushButton *brushButtons_[3]{};
+    QWidget *brushSettings_;
+    AuthoringNumberBox *brushRadius_;
+    AuthoringNumberBox *brushDensity_;
+    QShortcut *stopBrush_;
+    QTimer *brushDelay_;
+    QWidget *editRow_;
+    QComboBox *edits_;
+    QPushButton *revert_;
     QPushButton *duplicate_;
     QPushButton *snap_;
     QGroupBox *transform_;
@@ -47,6 +67,8 @@ private:
     QPushButton *discard_;
     QLabel *status_;
     QJsonArray catalog_;
+    QString brushMode_;
+    QString generatedSelection_;
     QString selected_;
     QJsonArray selection_;
     QString notice_;

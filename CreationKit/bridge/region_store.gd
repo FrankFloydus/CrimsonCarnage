@@ -114,6 +114,8 @@ func _dispatch(request: Variant) -> Dictionary:
 		if request.action in ["read", "save", "region_generate", "region_publish"]:
 			response["profiles"] = AutoMaterialStore.catalog()
 			response["texture_sets"] = Unified.texture_sets()
+			if ClassDB.class_has_method("StreamingWorld","region_condition_catalog"):
+				response["condition_catalog"] = ClassDB.class_call_static("StreamingWorld","region_condition_catalog")
 		if request.action == "read" and request.get("object_catalogue", true):
 			response["object_assets"] = Unified.PublishedModels.collect()
 		response["grid"] = TerrainCatalog.grid(level)
@@ -469,7 +471,7 @@ func _save_map(level: String, path: String, revision: String, records: Array, ce
 		if not generated.ok:
 			map.free()
 			_rollback_generated(level, path, generated.created)
-			return _failure(generated.error)
+			return _failure(generated.error).merged({"failure":generated.get("failure",{})})
 		map.set_meta(Unified.GENERATED, generated.paint)
 		if generated.objects.is_empty():
 			if map.has_meta(Unified.GENERATED_OBJECTS):

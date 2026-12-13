@@ -7,6 +7,7 @@
 #include "AuthoringTree.h"
 #include "ImagePreview.h"
 #include "MaterialThumbnails.h"
+#include "RegionRuleControls.h"
 #include "TextureSetListModel.h"
 
 #include <QCheckBox>
@@ -37,6 +38,7 @@
 #include <QTreeWidget>
 #include <QTreeWidgetItemIterator>
 #include <QVBoxLayout>
+#include <QUuid>
 #include <QWidgetAction>
 
 #include <limits>
@@ -321,6 +323,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     body->setContentsMargins(8, 6, 8, 8);
     body->setSpacing(5);
     auto *details = new QFormLayout;
+    detailFields_ = details;
     details->setVerticalSpacing(4);
     details->setHorizontalSpacing(8);
     details->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
@@ -347,6 +350,12 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     open_->setToolTip(tr("Open this shared Texture Set in the material editor."));
     open_->setFixedWidth(open_->fontMetrics().horizontalAdvance(open_->text()) + 20);
     resource->addWidget(open_);
+    auto *previewRule = makeRegionRulePreviewButton(details_, "regionTexturePreviewRule",
+            tr("Show the selected landscape texture rule on the terrain."));
+    resource->addWidget(previewRule);
+    connect(previewRule, &QToolButton::clicked, this, [this] {
+        if (previewRuleRequested) previewRuleRequested(selectedRuleIndex());
+    });
     auto *materialLabel = new QLabel(tr("Texture Set"), details_);
     materialLabel->setToolTip(material_->toolTip());
     materialLabel->setBuddy(material_);
@@ -410,6 +419,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
             tr("Share of eligible ground in percent. Zero skips the rule. The first parent fills eligible gaps. A child replaces only its parent."), " %", 0, 100);
     auto *clustering = number(details_, tr("Clustering"), "clustering", "Clustering",
             tr("Higher percentages group the texture into distinct patches. Zero spreads it evenly."), " %", 0, 100);
+    legacyClustering_ = clustering;
     details->addRow(tr("Density"), density);
     details->addRow(tr("Clustering"), clustering);
     details->labelForField(density)->setToolTip(density->toolTip());
@@ -438,6 +448,17 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     ranges->addWidget(number(limits_, tr("Max Height"), "height_max", "HeightMax",
             tr("Highest eligible elevation in world metres. The initial maximum includes all terrain."), " m", -1000000, 1000000), 2, 2);
 
+    ruleControls_ = new RegionRuleControls(details_, false);
+    body->addWidget(ruleControls_);
+    ruleControls_->changed = [this](const QString &field, const QJsonValue &value) { editRule(field, value); };
+    ruleControls_->previewOpened = [this](QComboBox *modes, QLabel *status) {
+        if (previewOpened) previewOpened(modes, status);
+    };
+    ruleControls_->previewChanged = [this](const QString &field, const QJsonValue &value, int term) {
+        if (conditionPreviewChanged) conditionPreviewChanged(selectedRuleIndex(), field, value, term);
+    };
+    ruleControls_->saveAllRequested = [this] { if (saveAllRequested) saveAllRequested(); };
+
     connect(enabled_, &QCheckBox::toggled, this, [this](bool on) {
         rules_->setEnabled(on);
         if (!populating_ && changed) {
@@ -464,6 +485,7 @@ void RegionTextureEditor::setProjectPath(const QString &project) {
 }
 
 void RegionTextureEditor::setTextureSets(const QJsonArray &materials) {
+    ruleControls_->setTextureSets(materials);
     tree_->refresh();
     if (material_->count() && materials == materials_) {
         return;
@@ -485,6 +507,22 @@ void RegionTextureEditor::setTextureSets(const QJsonArray &materials) {
     }
     AuthoringTree::applySort(tree_);
     updateControls();
+}
+
+void RegionTextureEditor::setConditionCatalog(const QJsonArray &catalog) {
+    ruleControls_->setCatalog(catalog);
+}
+
+void RegionTextureEditor::setConditionRegions(const QJsonArray &regions) {
+    ruleControls_->setRegions(regions);
+}
+
+void RegionTextureEditor::setProbeValue(double raw) {
+    ruleControls_->setProbeValue(raw);
+}
+
+bool RegionTextureEditor::acceptConditionEdit() {
+    return ruleControls_->acceptEdit();
 }
 
 void RegionTextureEditor::setRegion(const QJsonObject &region) {
@@ -535,6 +573,11 @@ void RegionTextureEditor::selectRule(int index) {
     }
 }
 
+int RegionTextureEditor::selectedRuleIndex() const {
+    const auto *item = tree_->currentItem();
+    return item ? item->data(0, indexRole).toInt() : -1;
+}
+
 void RegionTextureEditor::updateLabel(QTreeWidgetItem *item, int column) {
     const auto row = ruleOf(item);
     if (column <= 0) {
@@ -582,6 +625,9 @@ void RegionTextureEditor::updateControls() {
     for (auto *number : std::as_const(values_)) {
         number->setValue(row.value(number->property("key").toString()).toDouble());
     }
+    detailFields_->setRowVisible(legacyClustering_, row.value("distribution").toObject().value("mode").toString().isEmpty());
+    ruleControls_->setRule(row, rows_, selectedRuleIndex(), regionId_);
+    if (!tree_->signalsBlocked() && ruleSelected) ruleSelected(selectedRuleIndex());
 }
 
 void RegionTextureEditor::updateReference() {
@@ -700,6 +746,7 @@ void RegionTextureEditor::addRule(bool child) {
     auto *item = new AuthoringTree::Item(parent);
     item->setData(0, Qt::UserRole, QJsonObject{
         {"material", QString{}}, {"density", child ? 25 : 100}, {"clustering", 0},
+        {"rule_id", QUuid::createUuid().toString(QUuid::WithoutBraces)},
         {"slope_min", 0}, {"slope_max", 90}, {"height_min", -1000000}, {"height_max", 1000000}
     });
     updateLabel(item);
@@ -766,8 +813,16 @@ void RegionTextureEditor::editRule(const QString &key, const QJsonValue &value) 
                 AuthoringTree::applySort(tree_);
             }
         }
+        if (key == "distribution") {
+            detailFields_->setRowVisible(legacyClustering_, value.toObject().value("mode").toString().isEmpty());
+        }
+        const int index = selectedRuleIndex();
+        ruleControls_->setRule(row, rows_, index, regionId_);
         if (changed) {
             changed("textures", rows_);
+        }
+        if (conditionPreviewChanged && (key.startsWith("slope_") || key.startsWith("height_"))) {
+            conditionPreviewChanged(index, {}, {}, key.startsWith("slope_") ? -1 : -3);
         }
     }
 }

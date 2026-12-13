@@ -64,6 +64,12 @@ static func stroke(request: Dictionary, brush := Brush.new()) -> Dictionary:
 			or not path is Array or path.is_empty() or not Store._metres(request.get("radius")) \
 			or not request.get("erase") is bool:
 		return {"ok": false, "error": "Invalid map brush settings."}
+	brush.terrain_bounds = Rect2()
+	if request.has("bounds"):
+		var box: Variant = request.bounds
+		if not box is Array or box.size() != 4 or not box.all(func(n: Variant) -> bool: return Store._metres(n)) or box[2] <= 0 or box[3] <= 0:
+			return {"ok":false,"error":"Invalid terrain limits."}
+		brush.terrain_bounds = Rect2(box[0],box[1],box[2],box[3])
 	for i in path.size():
 		var pair: Variant = path[i]
 		if not pair is Array or pair.size() != 2 or not Store._metres(pair[0]) or not Store._metres(pair[1]):

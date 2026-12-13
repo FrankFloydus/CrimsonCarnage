@@ -201,6 +201,9 @@ func _reset_camera() -> void:
 
 
 func _preview_input(event: InputEvent) -> void:
+	if PREVIEW_CAMERA.forward_project_save(event, _write):
+		root.set_input_as_handled()
+		return
 	if not _busy and is_instance_valid(_navigation):
 		if _navigation.handle_input(event):
 			root.set_input_as_handled()

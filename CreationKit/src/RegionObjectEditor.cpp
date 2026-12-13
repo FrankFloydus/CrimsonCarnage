@@ -6,6 +6,7 @@
 #include "AuthoringSection.h"
 #include "AuthoringSlider.h"
 #include "AuthoringTree.h"
+#include "RegionRuleControls.h"
 #include "TextureSetListModel.h"
 
 #include <QCheckBox>
@@ -26,7 +27,9 @@
 #include <QSortFilterProxyModel>
 #include <QSpinBox>
 #include <QWidgetAction>
+#include <QUuid>
 
+#include <cmath>
 #include <limits>
 #include <utility>
 
@@ -36,6 +39,8 @@ constexpr int orderRole = AuthoringTree::orderRole;
 
 QJsonObject defaults() {
     return {{"asset", ""}, {"parent", -1}, {"surface", ""}, {"ground", ""}, {"ground_radius", 1.0},
+            {"ground_radius_variance", 0.0}, {"ground_opacity", 100.0}, {"ground_falloff", 100.0},
+            {"ground_edge_noise", 0.0}, {"ground_noise_scale", 1.0}, {"ground_offset_variance", 0.0},
             {"radius", 4.0}, {"parent_radius", 6.0}, {"density", 30.0}, {"clustering", 0.0},
             {"slope_min", 0.0}, {"slope_max", 90.0}, {"height_min", -1000000.0}, {"height_max", 1000000.0},
             {"align", false}, {"yaw", 180.0}, {"scale_variance", 15.0}, {"sink", 0.0}, {"sink_variance", 0.0},
@@ -146,6 +151,7 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
     layout->addLayout(header);
     connect(enabled_, &QCheckBox::toggled, this, [this](bool on) {
         if (!loading_ && changed) changed("objects_enabled", on);
+        if (!loading_) updatePlacementGuide(rows_.at(selectedRuleIndex()).toObject());
     });
     connect(seed_, &QSpinBox::valueChanged, this, [this](int value) {
         if (!loading_ && changed) changed("seed", value);
@@ -201,6 +207,7 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
             if (enabled != rule.value("enabled").toBool(true)) {
                 rule.insert("enabled", enabled);
                 rows_.replace(index, rule);
+                updatePlacementGuide(rows_.at(selectedRuleIndex()).toObject());
                 if (changed) changed("objects", rows_);
             }
         }
@@ -223,6 +230,12 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
     replace_->setToolTip(tr("Choose another published model. All settings and child rules stay in place."));
     replace_->setAutoDefault(false);
     assetRow->addWidget(replace_);
+    auto *previewRule = makeRegionRulePreviewButton(details_, "regionObjectPreviewRule",
+            tr("Show the selected object rule on the terrain."));
+    assetRow->addWidget(previewRule);
+    connect(previewRule, &QToolButton::clicked, this, [this] {
+        if (previewRuleRequested) previewRuleRequested(selectedRuleIndex());
+    });
     body->addLayout(assetRow);
     connect(replace_, &QPushButton::clicked, this, [this] { pickObject(Pick::Replace); });
     AssetReferenceDrop::install(asset_, [this](const auto &ref) {
@@ -260,7 +273,7 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
         AuthoringSliderRange range{lo, hi, 0.1, 84};
         if (key.startsWith("height_")) {
             range = {-500, 3000, 1, 106};
-        } else if (key.endsWith("radius")) {
+        } else if (key.endsWith("radius") || key == "ground_noise_scale") {
             range.scale = AuthoringSliderRange::Scale::Logarithmic;
             range.step = 0.01;
         }
@@ -272,9 +285,15 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
     number(mainFields_, tr("Density"), "density", "Density",
            tr("Percentage of placement attempts to keep before terrain and spacing checks. Default 30%. Zero places none."), " %", 0, 100);
     number(mainFields_, tr("Radius"), "radius", "Radius",
-           tr("Space reserved around each object in metres. Larger radii leave more space between objects. Default 4 m."), " m", 0.1, 128);
+           tr("Space reserved around each object in metres. This sets the spacing and affects the number of placement attempts. Default 4 m."), " m", 0.1, 128);
     nearParent_ = number(mainFields_, tr("Parent radius"), "parent_radius", "ParentRadius",
-           tr("Distance in metres within which a child can grow around its parent. Default 6 m."), " m", 0.1, 256);
+           tr("Maximum placement distance from the immediate parent in metres. Larger values increase attempts per accepted parent. Default 6 m."), " m", 0.1, 256);
+    placementEstimate_ = new QLabel(details_);
+    placementEstimate_->setObjectName("regionObjectPlacementEstimate");
+    placementEstimate_->setWordWrap(true);
+    placementEstimate_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    placementEstimate_->setToolTip(tr("Estimates before terrain and spacing checks. Size changes the reserved space of accepted instances."));
+    mainFields_->addRow(placementEstimate_);
 
     const auto section = [this, body, form](const QString &name, const QString &title, const QString &tip) {
         auto *panel = new QWidget(details_);
@@ -313,16 +332,35 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
     surface_ = texture(mainFields_, tr("On surface"), "surface", "Surface",
             tr("Choose or drop the generated landscape Texture Set required for placement. This region’s textures come first. "
                "Overlapping regions can supply others. Any surface removes the filter."));
-    auto *limits = section("Limits", tr("Slope, Height and Clustering"),
-            tr("Limit placements to suitable terrain and control how objects group together."));
-    number(limits, tr("Min slope"), "slope_min", "SlopeMin", tr("Minimum slope in degrees. Zero includes level ground."), "°", 0, 90);
-    number(limits, tr("Max slope"), "slope_max", "SlopeMax", tr("Maximum slope in degrees. Default 90° includes cliffs."), "°", 0, 90);
-    number(limits, tr("Min height"), "height_min", "HeightMin",
+    number(mainFields_, tr("Min slope"), "slope_min", "SlopeMin", tr("Minimum slope in degrees. Zero includes level ground."), "°", 0, 90);
+    number(mainFields_, tr("Max slope"), "slope_max", "SlopeMax", tr("Maximum slope in degrees. Default 90° includes cliffs."), "°", 0, 90);
+    limits_ = section("Limits", tr("Height and Clustering"),
+            tr("Limit placements by height and control legacy clustering."));
+    number(limits_, tr("Min height"), "height_min", "HeightMin",
            tr("Minimum ground elevation in metres. Enter −1000000 to include the lowest terrain."), " m", -1000000, 1000000);
-    number(limits, tr("Max height"), "height_max", "HeightMax",
+    number(limits_, tr("Max height"), "height_max", "HeightMax",
            tr("Maximum ground elevation in metres. Enter 1000000 to include the highest terrain."), " m", -1000000, 1000000);
-    number(limits, tr("Clustering"), "clustering", "Clustering",
-           tr("Percentage of grouping into patches. Zero adds no clustering."), " %", 0, 100);
+    legacyClustering_ = number(limits_, tr("Clustering"), "clustering", "Clustering",
+           tr("Group plants into patches with open ground between them. Strong clustering can reduce the total count at high density. Children group near their parent."), " %", 0, 100);
+    ruleControls_ = new RegionRuleControls(details_, true);
+    body->addWidget(ruleControls_);
+    ruleControls_->changed = [this](const QString &field, const QJsonValue &value) {
+        if (field == "objects") {
+            rows_ = value.toArray();
+            const int index = selectedRuleIndex();
+            ruleControls_->setRule(rows_.at(index).toObject(), rows_, index, regionId_);
+            if (changed) changed("objects", rows_);
+        } else {
+            edit(field, value);
+        }
+    };
+    ruleControls_->previewOpened = [this](QComboBox *modes, QLabel *status) {
+        if (previewOpened) previewOpened(modes, status);
+    };
+    ruleControls_->previewChanged = [this](const QString &field, const QJsonValue &value, int term) {
+        if (conditionPreviewChanged) conditionPreviewChanged(selectedRuleIndex(), field, value, term);
+    };
+    ruleControls_->saveAllRequested = [this] { if (saveAllRequested) saveAllRequested(); };
     auto *variation = section("Variation", tr("Rotation, Size and Sink"),
             tr("Vary orientation, size and ground contact for each instance."));
     align_ = new QCheckBox(tr("Conform to slope"), details_);
@@ -333,17 +371,35 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
     number(variation, tr("Yaw ±"), "yaw", "Yaw",
            tr("Random rotation in either direction in degrees. Zero keeps the original angle. Default ±180°."), "°", 0, 180);
     number(variation, tr("Size ±"), "scale_variance", "ScaleVariance",
-           tr("Random change to uniform scale as a percentage of the original. Default ±15%. Zero preserves size."), " %", 0, 90);
+           tr("Random change to model scale and reserved radius as a percentage of the original. Default ±15%. Zero preserves size."), " %", 0, 90);
     number(variation, tr("Sink"), "sink", "Sink",
            tr("Lower the model into the terrain in metres. Negative values lift it. Zero keeps the original pivot at ground level."), " m", -50, 50);
     number(variation, tr("Sink ±"), "sink_variance", "SinkVariance",
            tr("Random variation above and below Sink in metres. Zero keeps the same offset for every instance."), " m", 0, 50);
-    auto *footprint = section("Footprint", tr("Ground Texture"),
+    footprint_ = section("Footprint", tr("Ground Texture"),
             tr("Paint a Texture Set beneath generated objects."));
-    ground_ = texture(footprint, tr("Texture Set"), "ground", "Ground",
+    ground_ = texture(footprint_, tr("Texture Set"), "ground", "Ground",
             tr("Choose or drop a Texture Set to paint around each placed object. None leaves the terrain unchanged."));
-    groundRadius_ = number(footprint, tr("Paint radius"), "ground_radius", "GroundRadius",
-            tr("Radius of the painted patch under each object in metres. Default 1 m."), " m", 0.1, 64);
+    footprintFields_.append(number(footprint_, tr("Paint radius"), "ground_radius", "GroundRadius",
+            tr("Distance from the centre to the edge of each patch in metres. Default 1 m."), " m", 0.1, 64));
+    footprintFields_.append(number(footprint_, tr("Radius Variation"), "ground_radius_variance", "GroundRadiusVariance",
+            tr("Vary the radius per object by up to this percentage in either direction. Default 0% keeps one size."), " %", 0, 100));
+    diameter_ = new QLabel(details_);
+    diameter_->setObjectName("regionObjectGroundDiameter");
+    diameter_->setToolTip(tr("Diameter in metres before Edge Noise and clipping. Patches can overlap and hide individual outlines. "
+                             "Reduce Paint radius or increase object spacing to separate them."));
+    addField(footprint_, tr("Patch diameter"), diameter_);
+    footprintFields_.append(number(footprint_, tr("Opacity"), "ground_opacity", "GroundOpacity",
+            tr("Ground Texture coverage at the centre of each patch. Default 100% covers the surface. At 0% only the object remains."), " %", 0, 100));
+    footprintFields_.append(number(footprint_, tr("Falloff"), "ground_falloff", "GroundFalloff",
+            tr("Percentage of the radius that fades to the edge. Default 100% fades from the centre. Zero gives a hard edge."), " %", 0, 100));
+    footprintFields_.append(number(footprint_, tr("Edge Noise"), "ground_edge_noise", "GroundEdgeNoise",
+            tr("Break up the outline. Default 0% gives a circle. At 100% the edge can move by half the radius."), " %", 0, 100));
+    noiseScale_ = number(footprint_, tr("Noise Scale"), "ground_noise_scale", "GroundNoiseScale",
+            tr("Set Edge Noise above 0% to use this control. Size of edge details in metres (0.1–64 m, default 1 m). "
+               "Increase it for broader shapes or decrease it for finer details."), " m", 0.1, 64);
+    footprintFields_.append(number(footprint_, tr("Offset Variation"), "ground_offset_variance", "GroundOffsetVariance",
+            tr("Move each patch by up to this percentage of its radius. Default 0% keeps it centred under the object."), " %", 0, 100));
     layout->addStretch();
     updateMaterials(true);
     updateDetails();
@@ -363,6 +419,7 @@ void RegionObjectEditor::setAssets(const QJsonArray &assets) {
 }
 
 void RegionObjectEditor::setTextureSets(const QJsonArray &materials) {
+    ruleControls_->setTextureSets(materials);
     if (materials_ == materials) return;
     materials_ = materials;
     materialRows_.clear();
@@ -370,6 +427,22 @@ void RegionObjectEditor::setTextureSets(const QJsonArray &materials) {
         materialRows_.insert(materials_.at(i).toObject().value("path").toString(), i);
     updateMaterials(true);
     updateDetails();
+}
+
+void RegionObjectEditor::setConditionCatalog(const QJsonArray &catalog) {
+    ruleControls_->setCatalog(catalog);
+}
+
+void RegionObjectEditor::setConditionRegions(const QJsonArray &regions) {
+    ruleControls_->setRegions(regions);
+}
+
+void RegionObjectEditor::setProbeValue(double raw) {
+    ruleControls_->setProbeValue(raw);
+}
+
+bool RegionObjectEditor::acceptConditionEdit() {
+    return ruleControls_->acceptEdit();
 }
 
 void RegionObjectEditor::updateMaterials(bool catalogueChanged) {
@@ -411,6 +484,7 @@ void RegionObjectEditor::setRegion(const QJsonObject &region) {
     const auto id = region.value("id").toString();
     if (rows == rows_ && id == regionId_) {
         if (refreshMaterials) updateDetails();
+        else updatePlacementGuide(rows_.at(selectedRuleIndex()).toObject());
         return;
     }
     const QSignalBlocker block(tree_);
@@ -448,6 +522,11 @@ void RegionObjectEditor::selectRule(int index) {
     }
 }
 
+int RegionObjectEditor::selectedRuleIndex() const {
+    const auto *item = tree_->currentItem();
+    return item ? item->data(0, orderRole).toInt() : -1;
+}
+
 void RegionObjectEditor::updateLabel(QTreeWidgetItem *item) {
     const auto row = rows_.at(item->data(0, orderRole).toInt()).toObject();
     const auto path = row.value("asset").toString();
@@ -474,7 +553,12 @@ void RegionObjectEditor::updateDetails() {
     replace_->setEnabled(item && !assetRows_.isEmpty());
     up_->setEnabled(false);
     down_->setEnabled(false);
-    if (!item) return;
+    if (!item) {
+        ruleControls_->setRule({}, rows_, -1, regionId_);
+        updatePlacementGuide({});
+        if (!tree_->signalsBlocked() && ruleSelected) ruleSelected(-1);
+        return;
+    }
     const int index = item->data(0, orderRole).toInt();
     const auto row = rows_.at(index).toObject();
     const auto path = row.value("asset").toString();
@@ -511,7 +595,60 @@ void RegionObjectEditor::updateDetails() {
     };
     showTexture(surface_, row.value("surface").toString());
     showTexture(ground_, row.value("ground").toString());
-    groundRadius_->setEnabled(ground_->currentIndex() > 0);
+    updateFootprint(row);
+    limits_->setRowVisible(legacyClustering_, row.value("distribution").toObject().value("mode").toString().isEmpty());
+    ruleControls_->setRule(row, rows_, index, regionId_);
+    updatePlacementGuide(row);
+    if (!tree_->signalsBlocked() && ruleSelected) ruleSelected(index);
+}
+
+void RegionObjectEditor::updatePlacementGuide(const QJsonObject &row) {
+    const int index = selectedRuleIndex();
+    const double radius = row.value("radius").toDouble(4.0);
+    const double pitch = 2.0 * radius;
+    const bool child = row.value("parent").toInt(-1) >= 0;
+    const double reach = child ? row.value("parent_radius").toDouble(6.0) : 0.0;
+    const double size = row.value("scale_variance").toDouble(15.0) * 0.01;
+    const double density = row.value("density").toDouble(30.0) * 0.01;
+    bool enabled = enabled_->isChecked() && row.value("enabled").toBool(true);
+    for (int from = row.value("parent").toInt(-1), remaining = rows_.size();
+            enabled && from >= 0 && from < rows_.size() && remaining-- > 0;) {
+        const auto ancestor = rows_.at(from).toObject();
+        enabled = ancestor.value("enabled").toBool(true) && ancestor.value("density").toDouble(30.0) > 0.0;
+        from = ancestor.value("parent").toInt(-1);
+    }
+    const auto number = [](double value) { return QString::number(value, 'g', 4); };
+    if (child) {
+        constexpr double pi = 3.14159265358979323846;
+        const auto attempts = enabled && density > 0.0 ? qMax<qint64>(1, qRound64(pi * reach * reach / (pitch * pitch))) : 0;
+        placementEstimate_->setText(tr("%L1 attempts per accepted parent · ~%2 after Density")
+                                            .arg(attempts).arg(number(attempts * density)));
+    } else {
+        const double proposals = enabled ? 100.0 * density / (pitch * pitch) : 0.0;
+        placementEstimate_->setText(tr("~%1 proposals per 100 m² before filters").arg(number(proposals)));
+    }
+    if (placementGuideChanged) {
+        placementGuideChanged(index, radius, reach, radius * (1.0 - size), radius * (1.0 + size));
+    }
+}
+
+void RegionObjectEditor::updateFootprint(const QJsonObject &row) {
+    const bool active = ground_->currentIndex() > 0;
+    const auto enableField = [this](QWidget *field, bool enabled) {
+        field->setEnabled(enabled);
+        footprint_->labelForField(field)->setEnabled(enabled);
+    };
+    for (auto *field : std::as_const(footprintFields_)) enableField(field, active);
+    enableField(noiseScale_, active && row.value("ground_edge_noise").toDouble() > 0);
+    footprint_->setRowVisible(diameter_, active);
+    if (active) {
+        const double diameter = 2.0 * row.value("ground_radius").toDouble(1.0);
+        const double variation = row.value("ground_radius_variance").toDouble() * 0.01;
+        const auto metres = [](double value) { return QString::number(value, 'g', 4); };
+        diameter_->setText(variation > 0.0 ?
+                tr("%1–%2 m").arg(metres(diameter * (1.0 - variation)), metres(diameter * (1.0 + variation))) :
+                tr("%1 m").arg(metres(diameter)));
+    }
 }
 
 void RegionObjectEditor::edit(const QString &key, const QJsonValue &value) {
@@ -528,8 +665,20 @@ void RegionObjectEditor::edit(const QString &key, const QJsonValue &value) {
         if (tree_->header()->sortIndicatorSection() == (key == "asset" ? 0 : 1)) AuthoringTree::applySort(tree_);
         if (key == "asset") updateDetails();
     }
-    if (key == "ground") groundRadius_->setEnabled(!value.toString().isEmpty());
+    if (key == "ground" || key == "ground_edge_noise" || key == "ground_radius" || key == "ground_radius_variance") {
+        updateFootprint(row);
+    }
+    if (key == "density" || key == "radius" || key == "parent_radius" || key == "scale_variance") {
+        updatePlacementGuide(row);
+    }
+    if (key == "distribution") {
+        limits_->setRowVisible(legacyClustering_, value.toObject().value("mode").toString().isEmpty());
+    }
+    ruleControls_->setRule(row, rows_, index, regionId_);
     if (changed) changed("objects", rows_);
+    if (conditionPreviewChanged && (key.startsWith("slope_") || key.startsWith("height_"))) {
+        conditionPreviewChanged(index, {}, {}, key.startsWith("slope_") ? -1 : -3);
+    }
 }
 
 // Each structural change returns to generation order first. Walk the new
@@ -557,6 +706,7 @@ void RegionObjectEditor::addObject(const QString &path, QTreeWidgetItem *parent)
     auto *item = new AuthoringTree::Item(parent ? parent : tree_->invisibleRootItem());
     auto rule = defaults();
     rule.insert("asset", path);
+    rule.insert("rule_id", QUuid::createUuid().toString(QUuid::WithoutBraces));
     item->setData(0, orderRole, int(rows_.size()));
     rows_.append(rule);
     updateLabel(item);

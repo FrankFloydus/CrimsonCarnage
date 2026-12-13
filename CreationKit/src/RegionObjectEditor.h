@@ -12,10 +12,12 @@ class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
 class QGroupBox;
+class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTreeWidgetItem;
+class RegionRuleControls;
 
 class RegionObjectEditor final : public QWidget {
 public:
@@ -23,8 +25,20 @@ public:
     void setAssets(const QJsonArray &assets);
     void setTextureSets(const QJsonArray &materials);
     void setRegion(const QJsonObject &region);
+    void setConditionCatalog(const QJsonArray &catalog);
+    void setConditionRegions(const QJsonArray &regions);
+    void setProbeValue(double raw);
+    bool acceptConditionEdit();
     void selectRule(int index);
+    int selectedRuleIndex() const;
+    void selectRuleIndex(int index) { selectRule(index); }
     std::function<void(const QString &, const QJsonValue &)> changed;
+    std::function<void(int)> ruleSelected;
+    std::function<void(int)> previewRuleRequested;
+    std::function<void(int, double, double, double, double)> placementGuideChanged;
+    std::function<void(int, const QString &, const QJsonValue &, int)> conditionPreviewChanged;
+    std::function<void(QComboBox *, QLabel *)> previewOpened;
+    std::function<void()> saveAllRequested;
 
 private:
     class ObjectTree;
@@ -40,6 +54,8 @@ private:
     void updateLabel(QTreeWidgetItem *item);
     void updateDetails();
     void updateMaterials(bool catalogueChanged);
+    void updateFootprint(const QJsonObject &row);
+    void updatePlacementGuide(const QJsonObject &row);
 
     QCheckBox *enabled_;
     QSpinBox *seed_;
@@ -58,7 +74,14 @@ private:
     QCheckBox *align_;
     QFormLayout *mainFields_;
     QWidget *nearParent_;
-    QWidget *groundRadius_;
+    QLabel *placementEstimate_;
+    QWidget *legacyClustering_;
+    QFormLayout *limits_;
+    RegionRuleControls *ruleControls_;
+    QFormLayout *footprint_;
+    QLabel *diameter_;
+    QList<QWidget *> footprintFields_;
+    QWidget *noiseScale_;
     QList<QDoubleSpinBox *> numbers_;
     QString regionId_;
     QJsonArray rows_, assets_, materials_;

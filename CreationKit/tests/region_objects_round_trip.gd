@@ -5,6 +5,7 @@ extends "region_generation.gd"
 # Paint leaves a manual brush stroke and a manually placed copy of the same rock.
 # Generate publishes both channels, then objects alone. Preview boots the real
 # level, regenerates and clears it. Verify boots it again after removal.
+const Draft := preload("../bridge/region_draft_preview.gd")
 const Models := preload("../bridge/published_models.gd")
 const Placements := preload("../bridge/world_object_store.gd")
 const MANUAL := Transform3D(Basis.IDENTITY, Vector3(-5, 0, 3))
@@ -127,6 +128,16 @@ func _draft(textured: bool) -> Dictionary:
 	}
 	var pebble := rock.merged({"asset": _pebble, "parent": 0, "radius": 1.0, "ground": ""}, true)
 	var palm := rock.merged({"asset": _palm, "radius": 2.0, "ground": ""}, true)
+	rock.rule_id = "rock"
+	rock.conditions = [{"group":"any","not":true,"items":[{"function":"GetSlope","op":">","value":89.0},{"function":"GetTerrainHeight","op":">","value":200.0}]}]
+	rock.conditions.append({"function":"GetDistanceToRegionCorner","args":{"corner":[-56.0,-24.0]},"op":"<=","value":140.0})
+	palm.influences = [{"function":"GetDistanceToRegionCorner","args":{"corner":[56.0,24.0]},"low":0.0,"high":100.0,"descending":true,"strength":0.05}]
+	pebble.conditions = [{"function":"GetDistanceToParent","op":"<=","value":6.0}]
+	pebble.influences = [{"function":"GetDistanceToObject","args":{"source":"rock","radius":12.0},"low":2.0,"high":10.0,"descending":true,"strength":0.5}]
+	palm.distribution = {"mode":"patches","scale":18.0,"strength":0.45,"irregularity":0.5}
+	if textured:
+		rock.conditions.append({"function":"GetLandscapeTextureWeight","args":{"texture":_snow},"op":">","value":0.0})
+		record.textures[0].conditions = [{"function":"GetSlope","op":"<=","value":90.0}]
 	record.objects = [rock, pebble, palm]
 	if not textured:
 		record.seed += 1
@@ -165,12 +176,16 @@ func _batches(paths: Dictionary) -> Dictionary:
 		if not palm or not palm.source is PackedScene or not palm.source.is_built_in():
 			printerr("The foliage batch lost its embedded scene.")
 			return {}
+		result[storage] = batches
+	var parents := []
+	for batches: Dictionary in result.values():
+		parents.append_array(batches[_rock])
+	for batches: Dictionary in result.values():
 		for child: Transform3D in batches[_pebble]:
-			if not batches[_rock].any(func(parent: Transform3D) -> bool:
-					return parent.origin.distance_to(child.origin) <= 6.0001):
+			if not parents.any(func(parent: Transform3D) -> bool:
+					return Vector2(parent.origin.x,parent.origin.z).distance_to(Vector2(child.origin.x,child.origin.z)) <= 6.0001):
 				printerr("A generated pebble lies outside every parent's radius.")
 				return {}
-		result[storage] = batches
 	return result
 
 
@@ -204,6 +219,38 @@ func _mixed_coverage(mixed: Dictionary) -> bool:
 	return true
 
 
+func _compare_draft(rows: Array, published: Dictionary) -> bool:
+	var scene := (load(_level_path) as PackedScene).instantiate()
+	var worlds := TerrainCatalog._partitions(scene)
+	worlds.reverse()
+	var session := Draft.new(_level_path,worlds)
+	session.map_only = true
+	var proposed := Draft._project(rows)
+	var group := []
+	if proposed.ok:
+		for part in session._parts:
+			group.append({"token":session._token,"joint":true,"rows":Draft._rows_for(proposed.inputs,part.bounds),
+				"part":part,"field":{},"previous":null,"source_masks":{},"paint":null,"exact":true})
+	var job := {"group":group}
+	Draft._generate(job,session._parts)
+	var ok := not job.has("error") and group.size() == 2
+	if ok:
+		for member: Dictionary in group:
+			var key: String = member.part.key
+			var masks := ResourceLoader.load(published.generated_paths[key],"Resource",ResourceLoader.CACHE_MODE_IGNORE)
+			var objects := ResourceLoader.load(published.generated_object_paths[key],"Resource",ResourceLoader.CACHE_MODE_IGNORE)
+			if not RegionGeneration.same_paint(masks,member.result) or objects.get_meta("object_batches") != member.placed.batches:
+				ok = false
+				break
+	session.shutdown()
+	scene.free()
+	if ok:
+		print("Full Quality PASS: identical R8, underpaint and transforms with reversed partition order")
+	else:
+		printerr(job.get("error","Full Quality draft differs from publication"))
+	return ok
+
+
 func _generate_and_replace() -> bool:
 	_model_root()
 	var initial := _request("read")
@@ -218,6 +265,8 @@ func _generate_and_replace() -> bool:
 	var mixed := _write_regions(saved.revision, [draft])
 	if not mixed.ok or not _mixed_coverage(mixed):
 		printerr(mixed.get("error", "Expected both generated paint and objects in both partitions."))
+		return false
+	if not _compare_draft(saved.unified_regions,mixed):
 		return false
 	print("Both partitions contain objects on snow with a ground texture beneath each rock.")
 	var folder := _map_path.get_base_dir().path_join("generated")

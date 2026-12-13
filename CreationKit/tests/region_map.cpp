@@ -70,6 +70,11 @@ bool exercise() {
     };
     map.resize(720, 540);
     CHECK(map.setGrid(grid(), true));
+    const QJsonArray overflow{QJsonArray{0,0},QJsonArray{150,0},QJsonArray{150,80},QJsonArray{0,80}};
+    const auto fit = map.fitToTerrain(QJsonArray{overflow});
+    const QJsonArray terrainCorner{125,55};
+    CHECK(fit.size()==1 && fit.first().toArray().contains(terrainCorner));
+    CHECK(map.fitToTerrain(fit)==fit);
     map.show();
     const auto frame = [&] {
         QApplication::processEvents();
@@ -88,6 +93,30 @@ bool exercise() {
     CHECK(screen(a).x() < screen(b).x() && screen(b).y() < screen(c).y());
     CHECK(QLineF(map.screenToWorld(map.worldToScreen(a)), a).length() < 0.001);
 
+    const float vertices[] = {-45,15,-45,15,85,15,85,15,85,-105,85,-105,-45,-105,-45,-105};
+    const auto refs = QByteArray(reinterpret_cast<const char *>(vertices),sizeof(vertices)).toBase64();
+    const float perimeter[] = {-45,15,85,15,85,15,85,-105,85,-105,-45,-105,-45,-105,-45,15};
+    const auto outline = QByteArray(reinterpret_cast<const char *>(perimeter),sizeof(perimeter)).toBase64();
+    const QJsonObject guideData{{"outline",QString::fromLatin1(outline)},{"function","GetDistanceToRegionCorner"},{"reference","Test · Fixed"},
+        {"low",20},{"high",105},{"op","influence"},{"origin",QJsonArray{-45,15}},
+        {"caption","Start 20m (100%) → End 105m (0%)"},{"refs",QString::fromLatin1(refs)}};
+    QByteArray pixels(200*200,0);
+    for (int z=0;z<200;++z) for (int x=0;x<200;++x) {
+        const double distance = QLineF(d,QPointF(x-75,z-145)).length();
+        pixels[z*200+x] = char(qBound(0,qRound(255*(105-distance)/85),255));
+    }
+    const QJsonObject field{{"bounds",QJsonArray{-75,-145,200,200}},{"w",200},{"h",200},
+            {"values",QString::fromLatin1(pixels.toBase64())},{"guide",guideData}};
+    map.setDiagnostics({field},"selected",1.0);
+    CHECK(map.cornerPoints().size() == 4 && map.cornerPoints().first() == a);
+    QPointF chosen;
+    map.cornerPicked = [&](QPointF source) { chosen = source; };
+    QTest::mouseClick(&map,Qt::LeftButton,Qt::ShiftModifier,screen(c));
+    CHECK(chosen == c && commits == 0);
+    QTest::mouseMove(&map,screen(QPointF(5,-30)));
+    const auto path = qEnvironmentVariable("KIT_GUIDE_CAPTURE");
+    if (!path.isEmpty()) CHECK(frame().save(path));
+    map.setDiagnostics({}, {}, 0);
     map.beginDraft("ridge", {});
     click(a);
     // Hover shows a straight guide from the last vertex, without adding one.
@@ -239,6 +268,12 @@ bool exercise() {
     QTest::mouseRelease(&map, Qt::LeftButton, Qt::AltModifier, nearCorner);
     map.finishDraft();
     CHECK(point(committed, 0) != corner && point(committed, 0) == map.screenToWorld(nearCorner));
+
+    map.beginDraft("mist", rectangle);
+    QTest::mousePress(&map, Qt::LeftButton, Qt::AltModifier, screen(a));
+    QTest::mouseRelease(&map, Qt::LeftButton, Qt::AltModifier, screen(corner)-QPoint(15,15));
+    map.finishDraft();
+    CHECK(point(committed,0) == corner);
 
     // Insert and move on an edge, remove only that vertex, then recover the
     // complete shape after clearing. A new edit replaces the redo branch.

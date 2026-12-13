@@ -119,9 +119,9 @@ I valori del pennello guidano il gesto. La durata e il numero delle passate camb
 1. Dalla vista 3D scegli **View → Regions…** oppure dal menu principale **World → Regions**. In **World** verifica **Passo Nord**. Affianca le finestre. Se il pulsante **3D** sopra la mappa è disabilitato, fai doppio clic su una cella dello stesso mondo in **Cell View**.
 2. Premi **Fit Map** o **Home** sulla mappa. Ingrandisci con la rotella e trascina col centrale per spostarti. Trascina il divisore verticale per dare più spazio ai parametri o alla mappa.
 3. Premi **New Region**. Nella scheda **General** scrivi `Desert` in **Region Name**. Lascia **Enable this region** attivo. Scegli un arancione in **Map Color**, imposta **Priority** a **0** e premi **Hard 0**.
-4. Nella barra a icone in alto scegli **Draw Boundary**. Se hai dubbi su un'icona, fermaci sopra il puntatore. Fai quattro clic in senso orario agli angoli del mondo, includendo la futura zona di neve. Vicino al perimetro del mondo il punto si aggancia al bordo. Tieni premuto **Alt** per posizionarlo liberamente.
+4. Nella barra a icone in alto scegli **Draw Boundary**. Se hai dubbi su un'icona, fermaci sopra il puntatore. Fai quattro clic in senso orario agli angoli del mondo, includendo la futura zona di neve. Vicino al perimetro del mondo il punto si aggancia al bordo. Tieni premuto **Alt** per disattivare l’aggancio entro i limiti del terreno. Anche **Paint Map** e **Paint in 3D** ritagliano la pennellata sul bordo del mondo.
 5. Premi **Invio** o **Finish** per chiudere il poligono. Funzionano anche il doppio clic e il clic destro. Mentre disegni, **Backspace** annulla l'ultima modifica ai vertici e **Clear** ti fa ripartire da zero. Ogni contorno richiede da 3 a 512 vertici e deve chiudersi senza incroci. Lascia almeno 1 cm fra vertici consecutivi.
-6. Sull'area già disegnata la stessa icona ora si chiama **Edit Boundary**. Trascina un vertice verso l'interno. Fai clic su un lato per aggiungere un vertice e premi **Canc** per rimuovere quello selezionato. Durante il disegno **Ctrl+Z** e **Ctrl+Y** annullano e ripristinano le modifiche ai vertici. Per questa prova premi **Esc** e poi **Discard** nella finestra **Unsaved Boundary**. Verifica che Desert copra di nuovo il mondo intero. Quando vuoi mantenere la correzione, premi **Finish**.
+6. Sull'area già disegnata la stessa icona ora si chiama **Edit Boundary**. Trascina un vertice verso l'interno. Fai clic su un lato per aggiungere un vertice e premi **Canc** per rimuovere quello selezionato. Durante il disegno **Ctrl+Z** e **Ctrl+Y** annullano e ripristinano le modifiche ai vertici. Per questa prova premi **Esc** e poi **Discard** nella finestra **Unsaved Boundary**. Verifica che Desert copra di nuovo il mondo intero. Quando vuoi mantenere la correzione, premi **Finish**. Per ritagliare un’area esistente apri la freccia di **Edit Boundary** e scegli **Fit Area to Terrain**. Controlla gli angoli fissi che potrebbero essere stati rimossi. **Ctrl+Z** annulla il ritaglio.
 
 **Finish applica il contorno alla bozza.** Il badge **Unsaved changes** e l'asterisco nel titolo di **Regions** indicano che hai modifiche da salvare. Puoi passare da Desert a Frozen e continuare a lavorare sulla stessa mappa. Se avvii un'operazione che scarterebbe le modifiche, come ricaricare la mappa, cambiare mondo o chiudere la finestra, il Kit ti avvisa. Scegli **Cancel** per tornare alla bozza e salvarla, oppure **Discard** per abbandonarla.
 
@@ -249,9 +249,41 @@ Prima di passare alla vista 3D, premi **Save Regions** per tenere i nevai oppure
 
 **Perché il filtro è importante qui.** Desert copre l'intero mondo. Con **Any surface** la regola può raggiungere anche la zona Frozen. Con **On surface → Sabbia** la probabilità dipende da quanta sabbia generata resta in quel punto. Se stai usando una regione priva di regole di superficie, lascia **Any surface** e salta il passaggio 6. La pittura a mano resta sopra il risultato. Una strada dipinta a mano non impedisce la crescita degli alberi.
 
-**Per variare la distribuzione**, aumenta **Clustering** per addensare i gruppi. In **Rotation, Size and Sink**, **Yaw ±** varia la rotazione, **Size ±** varia la scala e **Sink** positivo abbassa il modello. **Sink ±** varia quell'affondamento. Puoi trascinare un modello dall'Object Window nello spazio vuoto di **Generated Objects** per creare una radice o su una riga per creare un figlio. **Up** e **Down** cambiano l'ordine di generazione tra fratelli. **Replace…** cambia il modello conservando regola e discendenti.
+**Per variare la distribuzione**, confronta **Clustering** a 0 e 100% lasciando invariati raggio, densità e seed. Ai valori alti compaiono radure anche a densità piena. Possono esserci meno piante perché resta valida la distanza minima fra i tronchi. Per vedere il vento nella vista 3D attiva **Weather Effects** e scegli un meteo ventoso. In **Rotation, Size and Sink**, **Yaw ±** varia la rotazione, **Size ±** varia la scala e **Sink** positivo abbassa il modello. **Sink ±** varia quell'affondamento. Puoi trascinare un modello dall'Object Window nello spazio vuoto di **Generated Objects** per creare una radice o su una riga per creare un figlio. **Up** e **Down** cambiano l'ordine di generazione tra fratelli. **Replace…** cambia il modello conservando regola e discendenti.
 
-**Limiti della prova.** Puoi avere 32 regole per regione e fino a 32.768 istanze per partizione. Riduci la densità, aumenta **Radius** o restringi **Parent radius** se superi il limite di tentativi. I figli rimangono nella partizione del genitore e le impronte sfumano al bordo. Il conteggio della bozza riguarda tutto il mondo. La camera può inquadrare solo una parte delle piante. Per spostare liberamente una singola palma, [posala come prop](../README.md#props-and-history) e usa **Save Objects**. Per dipingere vegetazione con il pennello usa ancora [l'editor Godot](../../docs/landscape.md#painting-foliage).
+**Limiti della prova.** Puoi avere 32 regole per regione e fino a 32.768 istanze per partizione. Riduci la densità, aumenta **Radius** o restringi **Parent radius** se superi il limite di tentativi. I figli rimangono nella partizione del genitore e le impronte sfumano al bordo. Il conteggio della bozza riguarda tutto il mondo. La camera può inquadrare solo una parte delle piante.
+
+<a id="prova-condizioni"></a>
+### Confronta una regola e il risultato
+
+1. Usa un mondo di prova con un pendio e lascia fisso il seed. Seleziona il figlio della palma e attiva **Selected** sopra la mappa. **Radius** regola lo spazio fra oggetti, **Parent radius** il raggio di ricerca intorno alla palma. Aumenta il secondo e osserva i tentativi per parent. **Density** interviene sui tentativi e **Size** sulla scala del modello.
+2. In **Additional Conditions** premi **+**. In **Condition Item** apri il menu a tendina **Function** oppure scrivi `incline` direttamente nel campo. Seleziona `GetSlope` con **Invio** e scegli `<=`. Nella finestra della condizione o dell’influenza trovi la casella **Preview**, attiva inizialmente su **Selected**. Togli la spunta per sospendere l’anteprima della modifica in entrambe le viste. Chiudendo la finestra torni alla modalità precedente. Muovi lo slider prima di premere **OK**. Osserva la mappa di Regions e, con una cella dello stesso livello aperta, il terreno 3D. Il viola indica 0% e l’oro 100%. Lascia il limite rapido abbastanza alto per non tagliare il test. Confronta 15°, 35° e di nuovo 15°. **Esc** annulla la modifica in corso. Conferma con **OK** per conservarla nella bozza.
+3. In **Influences** cerca `GetDistanceToRegionCorner`. Scegli una curva decrescente fra 0 e 20 m. Passa da **Uniform** a **Patches** e aumenta **Patch Size**. Confronta **Selected**, **Combined** e **Result** senza muovere la camera. Ripeti su una regola di **Landscape Textures**.
+4. Attiva **Inspect** e fai clic in un vuoto sulla mappa. Soffermati sul riepilogo per leggere il dettaglio. Se manca un candidato, punta anche il più vicino. Con la vista 3D collegata controlla quanto copre la pittura manuale. Tieni premuto **Compare** per vedere il pubblicato.
+5. Se superi il budget, leggi il ramo indicato, riduci **Parent radius** o aumenta **Radius** del figlio. Verifica il recupero e prova **Ctrl+Z** e **Ctrl+Y**. Attendi **Full Quality** sulle quote salvate, usa **Save Regions** e riapri la stessa zona in Godot e in gioco. Controlla impronte, collisioni e ritocchi al confine.
+
+### Scegli un solo angolo e leggi le distanze
+
+1. Aggiungi **GetDistanceToRegionCorner** in **Influences**. In **Region** scegli il poligono di riferimento. Seleziona **Selected** e porta l’opacità al 100% per isolare la tinta sul terreno.
+2. La linea arancione segue il contorno della regione disegnata, comprese le rientranze. I punti bianchi indicano svolte di almeno 30°. In **Region outline corner** scegli le coordinate X/Z oppure usa **Maiusc + clic** su un punto bianco della mappa o del terreno 3D. In 3D il tratteggio e i punti arancioni indicano il tratto esterno al terreno. Anche questi angoli sono selezionabili. Mantengono le coordinate X/Z originali e usano la quota del bordo più vicino solo per la visualizzazione. Il centro attivo ha il bordo ciano. Le regole precedenti usano **Nearest**, che può produrre più massimi. Se elimini il vertice scelto, selezionane un altro.
+3. Prova **Start 12 m**, **End 50 m**, **Linear**, **Decreasing**, **Intensity 100%**. Entro il cerchio ciano il peso è pieno. A 31 m vale il 50%. Dal cerchio bianco in poi è zero. Muovendo End cambia il raggio, mentre l’origine rimane ferma. La distanza è orizzontale.
+4. Muovi il cursore sulla mappa o sul terreno e osserva la linea verso il riferimento. **Inspect** fissa il punto sulla mappa. Per le letture contrassegnate da ≈ usa il dettaglio del punto fissato. Le altre funzioni hanno [guide specifiche](../README.md#read-a-live-guide). **IsInsideRegion** ammette solo vero o falso.
+
+### Varia le impronte sotto le palme
+
+Per giudicare il bordo, isola prima una palma. Un raggio di 64 m produce un diametro di 128 m e copre una parte importante del mondo di prova. Tieni il raggio a 2 m, prova **Edge Noise 80%** e confronta **Noise Scale** a 0,5 e 3 m. Se il rumore è a zero, la scala rimane disattivata.
+
+In **Ground Texture** prova **Radius Variation 25%** e **Offset Variation 15%**. Le chiazze cambiano dimensione e si decentrano leggermente. I tronchi restano fermi. Con **Opacity 80%** si intravede la sabbia. Porta **Falloff** a **40%** per sfumare solo la parte esterna del disco. Prova **Edge Noise 60%** e passa da **Noise Scale 0,5 m** a **2 m** per allargare le irregolarità del bordo. Salva la regola con **Save Regions**.
+
+### Sposta una palma e correggi la ghiaia
+
+1. Se le impronte risalgono a una versione precedente, premi **Save Regions** una volta anche a regole invariate. Il Kit memorizza la superficie che c'era prima della ghiaia.
+2. Esci dalla pittura regionale e disattiva **Landscape Editing**. Clicca su una palma generata, premi **2** e spostala di qualche metro. La ghiaia resta nel punto originale. Usa **Save Objects** per salvare lo spostamento. In **View → Props → Region edits** puoi ritrovare la palma per nome o posizione e usare **Revert** per riportarla allo stato generato.
+3. Lascia spento l'overlay **R**. Premi **H** e passa a **Paint** con **Tab**. Fai **Ctrl + clic destro** sul centro della vecchia impronta. Controlla che il materiale campionato sia **Ghiaia**. Il campionamento attiva Paint anche partendo da Sculpt.
+4. Con **Shift + sinistro** togli la ghiaia. Sotto deve riapparire il terreno precedente. Con il **sinistro** stendila attorno al nuovo tronco. Puoi campionare anche un materiale generato assente dalla palette. Il primo tratto che lo aggiunge crea il bersaglio.
+5. Nella lista **Texture** scegli **Sabbia · base** e copri un pezzo di neve. Poi passa **Restore · original surface** nello stesso punto per togliere sia la pittura manuale sia le sottrazioni locali e far riapparire il risultato delle regole. Salva i ritocchi con **Save Terrain**.
+
+Per diradare più piante, disattiva **Landscape Editing** e apri **View → Props**. Con **Thin / Exclude** al **100%** togli tutti gli oggetti regionali modificabili nel raggio, anche di specie diverse. Prova **30%** per diradarli. **Restore** li ripristina conservando gli spostamenti precedenti. **Shift** inverte queste due operazioni. **Add** dipinge copie manuali del **Base Object** scelto. Regola il raggio tra i tratti con **Ctrl + rotella**, esci con **Esc** e usa **Save Objects**. Le modifiche seguono il modello e la posizione di origine nella partizione. Se cambi Seed, una palma può sparire e il ritocco perdere il suo riferimento.
 
 ## 9. Rifinisci la linea della neve direttamente in 3D
 
@@ -267,7 +299,7 @@ Con le regioni salvate, puoi chiudere la finestra **Regions**. Porta il cursore 
 | Hard · 0 m | Soft · 10 m | Wide · 30 m | Broad · 100 m |
 
 5. **Esc** annulla un tratto in corso oppure esce dalla pittura regionale. Premi **R** per spegnere l'overlay e valutare le texture in anteprima. La bozza resta visibile.
-6. Nella vista 3D scegli **File → Save Regions**. Puoi pubblicare il contorno e le texture senza riaprire **Regions**. A tratto concluso, **Ctrl+S** nella vista 3D salva le regioni se il pennello delle regioni è attivo. Uscendo da quella modalità, **Ctrl+S** torna a **Save Terrain**.
+6. Premi **Ctrl+S** per salvare tutte le modifiche, anche con la finestra Regions nascosta. **File → Save Regions** resta disponibile se vuoi pubblicare soltanto le regioni.
 
 ### Regola la visibilità dell'overlay
 
@@ -312,9 +344,9 @@ Questa parte verifica perché conviene tenere separati il fondo generato e il la
 | **Shift + rotella** | Cambia il raggio. |
 | **Ctrl + Shift + sinistro** trascinato a destra o sinistra | Ingrandisce o riduce il pennello. |
 | **Ctrl + rotella** | Regola Strength. Quando dipingi i confini regola invece Transition. |
-| **Ctrl + clic destro** con overlay regionale spento | Campiona il terreno. Con i colori regionali attivi seleziona un'area. |
+| **Ctrl + clic destro** con overlay regionale spento | Campiona il materiale dominante, anche generato, e attiva Paint. Con i colori regionali attivi seleziona un'area. |
 | **Destro** trascinato | Ruota la vista. |
-| **Shift + sinistro** in Paint | Cancella il contributo dipinto del materiale attivo. |
+| **Shift + sinistro** in Paint | Riduce localmente la copertura del materiale attivo, anche se generato. |
 | **Esc** durante un tratto | Annulla il tratto in corso. |
 
 ## 11. Capisci pesi e sottrazione con due prove reversibili
@@ -397,8 +429,8 @@ Scegli un meteo fisso in **Preview Weather** per confrontare Sabbia e Ghiaccio s
 | --- | --- | --- |
 | PNG assegnato, scala UV o rugosità | **Save** nel Texture Set | Aggiorna il materiale condiviso. La distribuzione resta valida. |
 | Altezza della montagna | **Save Terrain**, poi **Save Regions** | Aspetta il bake prima di ricalcolare le superfici e le posizioni degli oggetti. Funziona anche con regole invariate. |
-| Pittura manuale, strada o Edit Layers senza cambiare le quote | **Save Terrain** | La sola pittura manuale non richiede una nuova generazione. |
-| Posizione, rotazione o scala di un prop manuale | **Save Objects** | Salva il piazzamento manuale nel mondo. |
+| Pittura, ritocchi alle superfici generate o Edit Layers senza cambiare le quote | **Save Terrain** | Conserva le correzioni locali senza rigenerare le regioni. |
+| Oggetti manuali, spostamenti ed esclusioni di singoli oggetti generati | **Save Objects** | Salva le modifiche agli oggetti. Le impronte sul terreno si correggono a parte. |
 | Regole di superficie o di oggetti, assegnazione di un Texture Set, confine, priorità, transizione, Seed, colore o meteo | **Save Regions** in **Regions** oppure **File → Save Regions** in 3D | Pubblica insieme tutte le regioni, le maschere e gli oggetti generati. |
 
-**Se hai cambiato sia rilievo sia regole**, salva prima il terreno, attendi il bake e poi premi **Ctrl+S nella finestra Regions**. La generazione conserva pittura a mano, prop manuali e vegetazione dipinta.
+**Se hai cambiato sia rilievo sia regole**, premi una volta **Ctrl+S**. Il Kit aspetta il bake prima di generare le regioni. La generazione conserva pittura a mano, prop manuali e vegetazione dipinta.

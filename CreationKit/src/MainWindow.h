@@ -2,6 +2,7 @@
 
 #include "AssetImport.h"
 #include "ContentBridge.h"
+#include "KitSaveParticipant.h"
 #include "RecordTableModel.h"
 
 #include <QHash>
@@ -70,6 +71,7 @@ private:
         QJsonObject savedDraft;
         std::function<void(const QString &, const QString &)> markSaved;
         std::function<void(const QJsonObject &)> applyDefaults;
+        std::function<QJsonObject()> draft;
     };
 
     void buildUi();
@@ -121,6 +123,11 @@ private:
     void showRenderWindow();
     void editRecord(const QString &type, const QJsonObject &data, const QString &path, const QString &revision);
     void saveRecord(QJsonObject draft, const QString &fileName);
+    bool recordDirty() const;
+    QList<QPointer<QWidget>> modifiedEditors();
+    void saveAll(bool closeAfter = false);
+    void saveNextEditor();
+    void finishSaveAll(bool ok, const QString &reason);
     void resetRecord();
     void restoreRecord(bool undo);
     void setBusy(bool busy, const QString &message = {});
@@ -135,6 +142,13 @@ private:
     QVariantMap editedForms_;
     bool restoringLayout_ = true;
     bool closingLayout_ = false;
+    bool savingAll_ = false;
+    bool saveAgain_ = false;
+    bool closeAfterSave_ = false;
+    bool recordSaving_ = false;
+    KitSaveParticipant::SaveResult recordCompletion_;
+    QList<QPointer<QWidget>> saveQueue_;
+    QMetaObject::Connection savingEditorDestroyed_;
     QVector<Record> records_;
     QVector<RecordChange> history_;
     qsizetype historyPosition_ = 0;

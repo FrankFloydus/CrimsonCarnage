@@ -127,9 +127,17 @@ func sample(origin: Vector3, direction: Vector3, radius: float, strength: float,
 			_sessions.append(region)
 		# Material keys are local to a partition. Never paint a different
 		# material across the seam just because both targets use the same key.
-		if region != _selected and not target.is_empty() and region.get_paint_target_material(target) != _selected.get_paint_target_material(target):
-			_fault = "Match the material on both terrain partitions before painting across this edge."
-			break
+		var local_target := target
+		if region != _selected and target not in ["", "base", "@base"] and not target.begins_with("@generated:"):
+			var material := _selected.get_paint_target_material(target)
+			if region.get_paint_target_material(target) != material:
+				var path := material.resource_path if material else ""
+				if tool == "paint" and not path.is_empty() and (
+						_selected.call("kit_generated_targets").has(path) or region.call("kit_generated_targets").has(path)):
+					local_target = "@generated:" + path
+				else:
+					_fault = "Match the material on both terrain partitions before painting across this edge."
+					break
 		var start := region not in _active
 		var accepted: bool
 		if target.is_empty():
@@ -137,7 +145,7 @@ func sample(origin: Vector3, direction: Vector3, radius: float, strength: float,
 					delta, start, falloff, StringName(tool), options)
 		else:
 			accepted = region.call("paint_sample", origin, direction, radius, strength, inverse,
-					delta, start, StringName(target), falloff, opacity, StringName(tool), options)
+					delta, start, StringName(local_target), falloff, opacity, StringName(tool), options)
 		if accepted:
 			touched = true
 			if start:

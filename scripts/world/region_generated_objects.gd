@@ -4,6 +4,31 @@ extends Node3D
 # Generated objects are ephemeral children of the native streaming tiles.
 # A tile owns its batches, so unloading and origin shifts also apply to them.
 const TREE_WIND := &"_crimson_catalogue_tree_wind"
+const EDITS := &"regional_object_edits"
+const PICK_SOURCE := &"_regional_pick_source"
+const PICK_PART := &"_regional_pick_part"
+
+signal partition_changed(key: String)
+
+
+# Use the generator's original world XZ, never the transformed position, tile
+# order, height or batch index. Heights and orientations can change on a bake.
+static func source_key(point: Vector3) -> Vector2i:
+	return Vector2i(roundi(point.x * 1000.0), roundi(point.z * 1000.0))
+
+
+static func edit_id(partition: String, asset: String, source: Vector2i) -> String:
+	var key := "%s\n%s\n%d,%d" % [partition, asset, source.x, source.y]
+	return "regional:" + key.sha256_text()
+
+
+static func valid_edit(id: String, edit: Dictionary) -> bool:
+	if not edit.get("partition") is String or not edit.get("asset") is String \
+			or not edit.get("source") is Vector2i or not edit.get("pose") is Transform3D \
+			or not edit.get("removed") is bool:
+		return false
+	var pose: Transform3D = edit.pose
+	return pose.is_finite() and pose.basis.determinant() > 0.0 and id == edit_id(edit.partition, edit.asset, edit.source)
 
 
 class Partition:
@@ -14,6 +39,19 @@ class Partition:
 	var data: Resource
 	var cells: Dictionary
 	var indexed := false
+	var key := ""
+	var sources := {}
+	var edits := {}
+	var incoming := {}
+
+	func cell_at(point: Vector3) -> Vector2i:
+		var local := tiles.to_local(point)
+		return Vector2i(floori(local.x / world.get_cell_size()), floori(local.z / world.get_cell_size()))
+
+	func contains(point: Vector3) -> bool:
+		var local := tiles.to_local(point)
+		var size := world.get_world_size()
+		return local.x >= 0.0 and local.z >= 0.0 and local.x < size.x and local.z < size.y
 
 	func accepts(node: Node) -> bool:
 		# Editor terrain also owns water, foliage and coarse overview patches.
@@ -47,9 +85,11 @@ class Model:
 	var contact := Vector3.ZERO
 	var height := Vector2.ZERO
 	var species: FoliageType
+	var foliage := false
 
 	func _init(asset: Resource) -> void:
 		species = asset as FoliageType
+		foliage = species != null
 		var source := species.source if species else asset
 		if source is PackedScene:
 			# Inspect a detached copy once. Never run one scene per placement.
@@ -88,6 +128,14 @@ class Model:
 					if mesh == node.mesh:
 						mesh = mesh.duplicate()
 					mesh.surface_set_material(i, material)
+			# A region can reference a tree scene or mesh directly, without a type.
+			if not foliage:
+				foliage = node.has_meta(TREE_WIND)
+				for surface in mesh.get_surface_count():
+					var material := node.get_active_material(surface) as WeatherMaterial3D
+					if material and material.foliage_wind.y != 0.0 and material.foliage_wind.z > 0.0:
+						foliage = true
+						break
 			parts.append({"mesh": mesh, "pose": pose, "material": node.material_override,
 					"overlay": node.material_overlay, "shadow": node.cast_shadow, "layers": node.layers,
 					"wind": node.get_meta(TREE_WIND, 0), "margin": node.extra_cull_margin,
@@ -102,11 +150,16 @@ class Model:
 		for child in node.get_children():
 			_collect(child, pose)
 
+	func ground_offset(pose: Transform3D, seed_value: float) -> Vector3:
+		return pose.basis.y.normalized() * lerpf(height.x, height.y, seed_value) - pose.basis * contact
+
 
 var _partitions: Dictionary[String, Partition] = {}
 var _models: Dictionary[Resource, Model] = {}
 var _pending: Dictionary[String, Resource] = {}
 var _waiting_for: Node
+var _edits := {}
+var _attaching := false
 
 
 func _ready() -> void:
@@ -134,6 +187,10 @@ func _attach() -> void:
 	var level := _waiting_for
 	_waiting_for = null
 	var saved: Dictionary = get_parent().get_meta(&"terrain_generated_objects", {})
+	var objects := level.get_node_or_null(^"WorldObjects")
+	if objects:
+		_edits = objects.get_meta(EDITS, {}).duplicate()
+	_attaching = true
 	for world: StreamingWorld in level.find_children("*", "StreamingWorld", true, false):
 		var terrain := world.get_node_or_null(^"Terrain") as Terrain
 		if not terrain or terrain.storage_path.is_empty() or _partitions.has(terrain.storage_path):
@@ -143,11 +200,14 @@ func _attach() -> void:
 			continue
 		var key := terrain.storage_path
 		var partition := Partition.new()
+		partition.key = key
 		partition.world = world
 		partition.tiles = tiles
 		_partitions[key] = partition
 		tiles.child_entered_tree.connect(_show_cell.bind(partition))
 		set_partition(key, _pending.get(key, saved.get(key)))
+	_attaching = false
+	_refresh_edits(true)
 	_pending.clear()
 
 
@@ -162,12 +222,13 @@ func _exit_tree() -> void:
 		var callback := _show_cell.bind(partition)
 		if partition.tiles.child_entered_tree.is_connected(callback):
 			partition.tiles.child_entered_tree.disconnect(callback)
-		if partition.data:
+		if partition.data or not partition.incoming.is_empty():
 			for tile in partition.tiles.get_children(true):
 				if partition.accepts(tile):
 					_clear_cell(tile)
 	_partitions.clear()
 	_models.clear()
+	_edits.clear()
 	request_ready()
 
 
@@ -196,29 +257,122 @@ func set_partition(key: String, data: Resource) -> void:
 				_models.erase(old_assets[path])
 	partition.data = data
 	partition.cells.clear()
+	partition.sources.clear()
 	partition.indexed = false
-	if not is_instance_valid(partition.tiles):
+	if _attaching:
 		return
-	for tile in partition.tiles.get_children(true):
-		if partition.accepts(tile):
+	_refresh_edits(false, key)
+	partition_changed.emit(key)
+
+
+func source_for(edit: Dictionary) -> Dictionary:
+	var part: Partition = _partitions.get(edit.partition)
+	if part == null or not part.data:
+		return {}
+	var path: String = edit.asset
+	var assets: Dictionary = part.data.get_meta(&"object_assets", {})
+	if not assets.has(path):
+		return {}
+	if not part.sources.has(path):
+		# Only assets with sparse edits need this reverse lookup.
+		var poses := {}
+		var batches: Dictionary = part.data.get_meta(&"object_batches", {})
+		for pose: Transform3D in batches.get(path, []):
+			poses[source_key(pose.origin)] = pose
+		part.sources[path] = poses
+	if not part.sources[path].has(edit.source):
+		return {}
+	return {"pose": part.sources[path][edit.source], "asset": assets[path]}
+
+
+func model_for(asset: Resource) -> Model:
+	if not _models.has(asset):
+		_models[asset] = Model.new(asset)
+	return _models[asset]
+
+
+func set_object_edits(edits: Dictionary) -> void:
+	if _edits == edits:
+		return
+	_edits = edits.duplicate()
+	_refresh_edits()
+
+
+func _refresh_edits(all := false, replaced := "") -> void:
+	# Record both previous and new destinations. A move across a partition
+	# must evict the old resident copy as well as rebuild the target cell.
+	var previous := {}
+	for part: Partition in _partitions.values():
+		previous[part.key] = {"edits": part.edits, "incoming": part.incoming}
+		part.edits = {}
+		part.incoming = {}
+	for id: String in _edits:
+		var edit: Dictionary = _edits[id]
+		if not valid_edit(id, edit):
+			continue
+		var original := source_for(edit)
+		if original.is_empty():
+			continue # A removed or relocated rule must not resurrect stale edits.
+		var part := _partitions[String(edit.partition)]
+		var cell := part.cell_at(original.pose.origin)
+		var filtered: Dictionary = part.edits.get_or_add(cell, {})
+		var suppressed: Dictionary = filtered.get_or_add(edit.asset, {})
+		suppressed[edit.source] = true
+		if edit.removed:
+			continue
+		var target := part
+		if not part.contains(edit.pose.origin):
+			for candidate: Partition in _partitions.values():
+				if candidate.contains(edit.pose.origin):
+					target = candidate
+					break
+		var dest := target.cell_at(edit.pose.origin) if target.contains(edit.pose.origin) else cell
+		var transfers: Dictionary = target.incoming.get_or_add(dest, {})
+		var batch: Dictionary = transfers.get_or_add(edit.asset, {"asset": original.asset, "poses": [], "ids": []})
+		batch.poses.append(edit.pose)
+		batch.ids.append(id)
+	for part: Partition in _partitions.values():
+		if not is_instance_valid(part.tiles):
+			continue
+		var whole: bool = all or replaced == part.key
+		var old: Dictionary = previous[part.key]
+		if not whole and part.edits == old.edits and part.incoming == old.incoming:
+			continue
+		for tile in part.tiles.get_children(true):
+			if not part.accepts(tile):
+				continue
+			var coord := _tile_cell(tile, part)
+			if not whole and part.edits.get(coord) == old.edits.get(coord) \
+					and part.incoming.get(coord) == old.incoming.get(coord):
+				continue
 			_clear_cell(tile)
-			_show_cell(tile, partition)
+			_show_cell(tile, part)
+
+
+func _tile_cell(tile: Node3D, partition: Partition) -> Vector2i:
+	var corner := tile.position
+	if not partition.tiles is Terrain:
+		corner += partition.world.get_origin_offset()
+	return Vector2i((Vector2(corner.x, corner.z) / partition.world.get_cell_size()).round())
 
 
 func _show_cell(tile: Node, partition: Partition) -> void:
-	if not partition.data or not partition.accepts(tile) or tile.has_node(^"GeneratedObjects"):
+	if not partition.accepts(tile) or tile.has_node(^"GeneratedObjects"):
 		return
-	if not partition.indexed:
+	if partition.data and not partition.indexed:
 		partition.index()
 	var world := partition.world
 	var corner := (tile as Node3D).position
 	if not partition.tiles is Terrain:
 		corner += world.get_origin_offset()
-	var cell := Vector2i((Vector2(corner.x, corner.z) / world.get_cell_size()).round())
-	if not partition.cells.has(cell):
+	var cell := _tile_cell(tile, partition)
+	if not partition.cells.has(cell) and not partition.incoming.has(cell):
 		return
-	var assets: Dictionary = partition.data.get_meta(&"object_assets", {})
-	var batches: Dictionary = partition.cells[cell]
+	var assets: Dictionary = partition.data.get_meta(&"object_assets", {}) if partition.data else {}
+	var batches: Dictionary = partition.cells.get(cell, {})
+	var edits: Dictionary = partition.edits.get(cell, {})
+	var kit := world.has_meta(&"creation_kit_preview")
+	var preview := partition.tiles is Terrain or kit
 	var to_tile := (partition.tiles.global_transform * Transform3D(Basis.IDENTITY, corner)).affine_inverse()
 	var group := Node3D.new()
 	group.name = "GeneratedObjects"
@@ -227,27 +381,41 @@ func _show_cell(tile: Node, partition: Partition) -> void:
 		var asset := assets.get(path) as Resource
 		if not asset:
 			continue
-		if not _models.has(asset):
-			_models[asset] = Model.new(asset)
-		_build(group, _models[asset], batches[path], to_tile, partition.tiles is Terrain or world.has_meta(&"creation_kit_preview"))
+		var poses: Array = batches[path]
+		if edits.has(path):
+			var filtered: Array[Transform3D] = []
+			for pose: Transform3D in poses:
+				if not edits[path].has(source_key(pose.origin)):
+					filtered.append(pose)
+			poses = filtered
+		if not poses.is_empty():
+			var pick := {"partition": partition.key, "asset": path, "poses": poses} if kit else {}
+			_build(group, model_for(asset), poses, to_tile, preview, pick)
+	var transfers: Dictionary = partition.incoming.get(cell, {})
+	for path: String in transfers:
+		var entry: Dictionary = transfers[path]
+		var pick := {"ids": entry.ids, "poses": entry.poses} if kit else {}
+		_build(group, model_for(entry.asset), entry.poses, to_tile, preview, pick)
 	if group.get_child_count():
 		tile.add_child(group, false, Node.INTERNAL_MODE_BACK)
 	else:
 		group.free()
 
 
-func _build(group: Node3D, model: Model, placements: Array, to_tile: Transform3D, preview: bool) -> void:
+func _build(group: Node3D, model: Model, placements: Array, to_tile: Transform3D, preview: bool, pick := {}) -> void:
 	var transforms: Array[Transform3D] = []
 	var seeds := PackedFloat32Array()
 	for placement: Transform3D in placements:
 		var pose := to_tile * placement
-		if model.species:
+		if model.foliage:
 			# World-space seed is identical across parts, previews and rebases.
 			var seed_value := float(hash(placement.origin) & 0x00ffffff) / 16777215.0
 			seeds.append(seed_value)
-			var height := lerpf(model.height.x, model.height.y, seed_value)
-			pose.origin += pose.basis.y.normalized() * height - pose.basis * model.contact
+			if model.species:
+				pose.origin += model.ground_offset(pose, seed_value)
 		transforms.append(pose)
+	if not pick.is_empty():
+		pick["local"] = transforms
 	for part in model.parts:
 		var mesh := MultiMesh.new()
 		mesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -256,6 +424,13 @@ func _build(group: Node3D, model: Model, placements: Array, to_tile: Transform3D
 		mesh.instance_count = transforms.size()
 		mesh.buffer = _buffer(transforms, part.pose, seeds)
 		var batch := MultiMeshInstance3D.new()
+		if model.foliage:
+			# Dynamic Sky only converts marked MultiMeshes to wind-aware render
+			# materials. Register before entering the tree, as native foliage does.
+			batch.set_meta(&"_crimson_foliage_batch", true)
+		if not pick.is_empty():
+			batch.set_meta(PICK_SOURCE, pick)
+			batch.set_meta(PICK_PART, part.pose)
 		batch.multimesh = mesh
 		batch.material_override = part.material
 		batch.material_overlay = part.overlay

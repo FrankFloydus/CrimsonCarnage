@@ -96,6 +96,31 @@ func _distribution() -> void:
 	_check(_generate([row]).batches != sparse.batches, "Clustering had no effect.")
 
 
+func _clusters() -> void:
+	var row := _row()
+	var rule: Dictionary = row.objects[0]
+	rule.radius = 0.49
+	rule.density = 100.0
+	var empty := []
+	for strength in [0.0, 85.2, 100.0]:
+		rule.clustering = strength
+		var generated := _generate([row])
+		var trees: Array = generated.batches[TREE]
+		var occupied := {}
+		for pose: Transform3D in trees:
+			var local := Vector2(pose.origin.x, pose.origin.z) - WORLD.position
+			occupied[Vector2i((local / 4.0).floor())] = true
+		var clearings := 24 * 16 - occupied.size()
+		print("Clustering ", strength, "%, shrubs ", trees.size(), ", empty 4m squares ", clearings, "/384")
+		empty.append(clearings)
+		if strength == 100.0:
+			var west := _generate([row], Rect2(-48, -32, 41, 64))
+			var east := _generate([row], Rect2(-7, -32, 55, 64))
+			_check(_positions(west.batches[TREE] + east.batches[TREE]) == _positions(trees), "Clustering changed at a partition boundary.")
+			_check(trees.size() > 350 and _generate([row]).batches == generated.batches, "Clustering emptied the region or changed on replay.")
+	_check(empty[1] > empty[0] + 30 and empty[2] > empty[0] + 50, "High-density clustering did not create clearings.")
+
+
 func _exclusion() -> void:
 	var row := _row()
 	row.objects[0].scale_variance = 50.0
@@ -195,6 +220,7 @@ func _ground() -> void:
 	row.textures = [{"material": GRASS, "height_max": 7.5}]
 	var clean := _generate([row], WORLD, SIZE, 1.0)
 	_check(clean.batches.has(TREE), "No filtered placements.")
+	_check(not clean.paint.has("underpaint"), "A rule without ground paint retained a second landscape.")
 	for t: Transform3D in clean.batches.get(TREE, []):
 		_check(t.origin.x <= 0.5, "Accepted placement beyond required surface.")
 	row.objects[0].ground = SOIL
@@ -205,6 +231,9 @@ func _ground() -> void:
 	_check(paint.uv == clean.paint.uv and paint.paths.size() == 2, "Native UV or ground material missing.")
 	if paint.paths.size() != 2:
 		return
+	_check(paint.has("underpaint") and paint.underpaint.paths == clean.paint.paths \
+			and paint.underpaint.weights.size() == 1 and paint.underpaint.weights[0].get_data() == clean.paint.weights[0].get_data(),
+			"Stamping changed the source used to restore generated terrain.")
 	var grass: PackedByteArray = paint.weights[0].get_data()
 	var soil: PackedByteArray = paint.weights[1].get_data()
 	var visible := false
@@ -220,6 +249,8 @@ func _ground() -> void:
 	row.terrain_enabled = false
 	var empty := _generate([row])
 	_check(empty.ok and empty.paint.paths.size() == 1 and empty.paint.paths[0] == SOIL, "Missing ground on texture-free terrain.")
+	_check(empty.paint.has("underpaint") and empty.paint.underpaint.paths.is_empty() and empty.paint.underpaint.weights.is_empty(),
+			"Missing empty underpaint for a footprint directly over the base.")
 	row.objects[0].ground_radius = 0.1
 	var subpixel := _generate([row])
 	var texture: Image = subpixel.paint.weights[0]
@@ -229,7 +260,105 @@ func _ground() -> void:
 			_check(texture.get_pixelv(pixel).r8 > 0, "A sub-texel footprint disappeared.")
 	row.objects[0].ground_radius = 64.0
 	var over := _generate([row], WORLD, Vector2i(1025, 1025))
-	_check(not over.ok and over.paint.paths.is_empty(), "Oversize footprints changed input masks.")
+	_check(over.ok and over.paint.paths.has(SOIL) and over.paint.has("underpaint"),
+			"A supported 64 m radius must not reject the entire preview.")
+	if over.ok:
+		_check(over.paint.weights[0].get_pixel(512, 512).r > 0.9, "Large overlapping footprints failed to cover the center.")
+
+
+func _ground_controls() -> void:
+	var row := _row()
+	var rule: Dictionary = row.objects[0]
+	rule.merge({"ground": SOIL, "ground_radius": 2.0})
+	var original := _generate([row])
+	var disk: PackedByteArray = original.paint.weights[0].get_data()
+	for field: String in Objects.GROUND_FIELDS:
+		rule[field] = Objects.GROUND_FIELDS[field][0]
+	var defaults := _generate([row])
+	_check(defaults.paint.weights[0].get_data() == disk, "Explicit defaults changed the legacy disk.")
+	rule.ground_opacity = 0.0
+	var hidden := _generate([row])
+	_check(hidden.ok and hidden.batches == original.batches and hidden.paint.weights.is_empty() \
+			and not hidden.paint.has("underpaint"), "Zero opacity left a footprint or changed placements.")
+	rule.ground_opacity = 25.0
+	rule.ground_falloff = 0.0
+	var hard := _generate([row])
+	var hard_pixels: PackedByteArray = hard.paint.weights[0].get_data()
+	_check(hard_pixels.has(64), "Hard-edged patch did not reach 25% coverage.")
+	for value in hard_pixels:
+		_check(value <= 64, "Opacity exceeded the cap on non-overlapping patches.")
+	rule.ground_opacity = 100.0
+	var solid := _generate([row])
+	var solid_pixels: PackedByteArray = solid.paint.weights[0].get_data()
+	_check(solid_pixels != disk and solid_pixels.has(255), "Zero falloff did not produce a solid core.")
+	rule.ground_falloff = 100.0
+	for field: String in ["ground_radius_variance", "ground_offset_variance", "ground_edge_noise"]:
+		rule[field] = 80.0
+		var changed := _generate([row])
+		_check(changed.ok and changed.batches == original.batches and changed.paint.weights[0].get_data() != disk,
+				"%s must change only the footprint." % field)
+		rule[field] = 0.0
+	rule.merge({"ground_radius_variance": 35.0, "ground_offset_variance": 40.0, "ground_edge_noise": 85.0,
+			"ground_noise_scale": 0.65, "ground_falloff": 45.0}, true)
+	var noisy := _generate([row])
+	var replay := _generate([row])
+	var pixels: PackedByteArray = noisy.paint.weights[0].get_data()
+	_check(noisy.batches == original.batches and replay.batches == noisy.batches and replay.paint.weights[0].get_data() == pixels,
+			"Footprint variation changed placements or was not reproducible.")
+	rule.ground_noise_scale = 3.0
+	_check(_generate([row]).paint.weights[0].get_data() != pixels, "Noise scale had no effect.")
+	rule.ground_noise_scale = 0.0
+	var invalid := _generate([row])
+	_check(not invalid.ok and invalid.paint.weights.is_empty(), "Invalid noise scale changed masks.")
+
+
+func _large_footprints() -> void:
+	var area := Rect2(-125, -125, 250, 250)
+	var size := Vector2i(2049, 2049)
+	var row := _row()
+	row.points = [[-125, -125], [125, -125], [125, 125], [-125, 125]]
+	var rule: Dictionary = row.objects[0]
+	rule.merge({"density": 30.0, "radius": 1.55, "ground": SOIL, "ground_radius": 64.0,
+			"ground_radius_variance": 35.1, "ground_noise_scale": 0.13}, true)
+	var field := _field(area)
+	var source := StreamingWorld.generate_region_textures([row], area, field.heights, field.size, size)
+	for i in 6:
+		var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_R8)
+		if i == 0:
+			image.fill(Color.WHITE)
+		source.paths.append("res://material%d.tres" % i)
+		source.weights.append(image)
+	rule.surface = source.paths[0]
+	var previous := {}
+	for amount in [0.0, 85.0]:
+		rule.ground_edge_noise = amount
+		var copy := source.duplicate()
+		var start := Time.get_ticks_usec()
+		var placement := Objects.generate([row], area, field, copy, size)
+		if not placement.ok:
+			_check(false, "Dense large-radius generation failed: %s" % placement.error)
+			return
+		print("250x250m 2049 samples, 64m radius, 35.1% variation, noise ", amount, "%, ",
+				placement.batches[TREE].size(), " trees: ", (Time.get_ticks_usec() - start) / 1000.0, " ms")
+		_check(previous.is_empty() or previous == placement.batches, "Noise moved a tree.")
+		previous = placement.batches
+		_check(copy.weights.size() == 7 and copy.weights[-1].get_pixel(1024, 1024).r > 0.7,
+				"Large radius still produced isolated patches.")
+		_check(source.weights[0].get_pixel(1024, 1024).r == 1.0, "Stamp wrote to source.")
+	# Isolate one tree to measure metres and the profile independently of overlap.
+	var worker := Objects.Scatter.new()
+	worker.bounds = area
+	var center := Vector2.ZERO
+	worker.stamps.append({"point": center, "radius": 64.0, "path": SOIL, "opacity": 1.0,
+			"falloff": 1.0, "amplitude": 0.0, "noise": null})
+	var single := source.duplicate()
+	_check(worker.paint(single, size).is_empty(), "Isolated footprint rejected.")
+	if single.weights.size() == 7:
+		var disk: Image = single.weights[-1]
+		var halfway := disk.get_pixel(1024 + roundi(32.0 * 2048 / 250.0), 1024).r
+		var outside := disk.get_pixel(1024 + roundi(65.0 * 2048 / 250.0), 1024).r
+		_check(absf(halfway - 0.5) < 0.01 and is_zero_approx(outside), "Wrong metric radius.")
+		print("Single disk at 0, 32, 65m: ", [disk.get_pixel(1024, 1024).r, halfway, outside])
 
 
 func _benchmark() -> void:
@@ -258,13 +387,16 @@ func _benchmark() -> void:
 func _run() -> void:
 	if OS.get_cmdline_user_args().has("--benchmark"):
 		_benchmark()
+		_large_footprints()
 	var started := Time.get_ticks_msec()
 	_distribution()
+	_clusters()
 	_exclusion()
 	_hierarchy()
 	_priority()
 	_terrain()
 	_ground()
+	_ground_controls()
 	if not _failed:
 		print("Region objects: placement, seams, sparse density, priority, hierarchy, ground and limits PASS (%d ms)" % (Time.get_ticks_msec() - started))
 	quit(1 if _failed else 0)

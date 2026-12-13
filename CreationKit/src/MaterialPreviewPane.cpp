@@ -341,6 +341,7 @@ void MaterialPreviewPane::fail(const QString &message) {
 }
 
 void MaterialPreviewPane::poll() {
+    if (!thumbnailOnly_) viewport_->pollProjectSave(*session_);
     if (!ready_) {
         const QJsonObject result = readJson(session_->filePath(QStringLiteral("ready.json")));
         if (result.isEmpty()) {

@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal group_committed(before: Dictionary, after: Dictionary)
+signal brush_committed(before: Dictionary)
 signal status_changed(state: Dictionary)
 signal redraw_requested
 signal transform_committed(id: String, before: Transform3D, after: Transform3D)
@@ -8,6 +9,9 @@ signal focus_requested(center: Vector3, extent: float)
 
 const ObjectStore := preload("world_object_store.gd")
 const Gizmo := preload("prop_gizmo.gd")
+const GeneratedTools := preload("generated_prop_tools.gd")
+const EDIT_HISTORY := "@regional_edits"
+const FLAGS_HISTORY := "@regional_visibility"
 const GIZMO_KEYS := {KEY_2: "move", KEY_3: "rotate", KEY_4: "scale"}
 # Keep the cursor preview readable. Explicitly ghosted placements stay faint.
 const CURSOR_TRANSPARENCY := 0.18
@@ -17,6 +21,7 @@ class Placement:
 	var root: Node3D
 	var meshes: Array[MeshInstance3D] = []
 	var asset := ""
+	var regional := false
 	var removed := false
 	var locked := false
 	var ghost := false
@@ -70,6 +75,7 @@ class Placement:
 
 var _level: Node3D
 var _store: ObjectStore
+var _generated: GeneratedTools
 var _published := {}
 var _pending_asset := ""
 var _move_id := ""
@@ -86,6 +92,17 @@ var _align := false
 var _repeat := false
 var _ghost: Placement
 var _terrain_nodes: Array[Node] = []
+var _brush_mode := ""
+var _brush_radius := 5.0
+var _brush_density := 1.0
+var _brush_asset := ""
+var _brush_active := false
+var _brush_before := {}
+var _brush_point := Vector3.INF
+var _brush_last := Vector3.INF
+var _brush_reverse := false
+var _brush_added: Array[String] = []
+var _brush_samples := {}
 
 
 func _clear_ghost() -> void:
@@ -190,6 +207,7 @@ func restore_group(poses: Dictionary) -> String:
 	if not _store.current():
 		return "World objects changed on disk. Reopen this world before changing history."
 	for id: String in poses:
+		_ensure_generated(id)
 		var prop: Placement = _placements.get(id)
 		if prop == null or prop.removed or prop.asset.is_empty() or not is_instance_valid(prop.root):
 			return "One of the selected placements is no longer available."
@@ -198,6 +216,8 @@ func restore_group(poses: Dictionary) -> String:
 	_selected = _selection.back()
 	for id: String in poses:
 		_placements[id].root.transform = poses[id]
+	_commit_generated_selection()
+	_sync_generated()
 	status_changed.emit(status())
 	return ""
 
@@ -211,6 +231,7 @@ func _init(level: Node3D, camera: Camera3D) -> void:
 	_gizmo = Gizmo.new(camera)
 	_level = level
 	_store = ObjectStore.new(level)
+	_generated = GeneratedTools.new(level, _store.container)
 	if _store.container != null:
 		for node in _store.container.get_children():
 			if not node is Node3D:
@@ -263,9 +284,93 @@ func _index_colliders() -> void:
 func _records() -> Dictionary:
 	var records := {}
 	for prop: Placement in _placements.values():
-		if not prop.asset.is_empty() and not prop.removed:
+		if not prop.regional and not prop.asset.is_empty() and not prop.removed:
 			records[str(prop.root.name)] = {"asset": prop.asset, "transform": prop.root.transform}
 	return records
+
+
+func _ensure_generated(id: String) -> void:
+	if _placements.has(id) or not _generated.known.has(id) or not _store.container:
+		return
+	var wrapper := _generated.proxy(id, _store.container)
+	if not wrapper:
+		return
+	var prop := Placement.new(wrapper)
+	prop.asset = _generated.known[id].asset
+	prop.regional = true
+	_placements[id] = prop
+
+
+func _commit_generated_selection() -> void:
+	for id in _selection:
+		var prop := _placements[id]
+		if prop.regional:
+			_generated.change(id, prop.root.global_transform, false)
+
+
+func _release_generated(id: String) -> void:
+	var prop: Placement = _placements.get(id)
+	if prop and prop.regional:
+		prop.root.free()
+		_placements.erase(id)
+
+
+func _sync_generated() -> void:
+	if not _store.container:
+		return
+	var runtime := _generated.renderer()
+	if not runtime:
+		return
+	if not runtime.partition_changed.is_connected(_regenerated):
+		runtime.partition_changed.connect(_regenerated)
+	var proxies: Array[String] = []
+	for id: String in _placements.keys():
+		var prop := _placements[id]
+		if not prop.regional:
+			continue
+		if prop.removed or (id not in _selection and prop.root.visible and not prop.ghost and not prop.locked):
+			_release_generated(id)
+		else:
+			proxies.append(id)
+	_generated.publish_preview(proxies)
+
+
+func _regional_flags() -> Dictionary:
+	var flags := {}
+	for id in _placements:
+		var prop := _placements[id]
+		if prop.regional and not prop.removed and (prop.locked or not prop.root.visible or prop.ghost):
+			flags[id] = {"hidden": not prop.root.visible, "ghost": prop.ghost, "locked": prop.locked}
+	return flags
+
+
+func _rebind_generated(flags: Dictionary) -> void:
+	# Refresh active proxies against the current source, not a stale transform
+	# captured before a region regeneration or an undo.
+	var wanted := flags.keys()
+	for id: String in _placements.keys():
+		if _placements[id].regional:
+			if id in _selection and not flags.has(id):
+				wanted.append(id)
+			_release_generated(id)
+	for id: String in wanted:
+		if _generated.edits.get(id, {}).get("removed", false):
+			continue
+		_ensure_generated(id)
+		if flags.has(id) and _placements.has(id):
+			_placements[id].set_hidden(flags[id].hidden, flags[id].ghost)
+			_placements[id].locked = flags[id].locked
+	_select_many(_selection.duplicate(), _selected)
+	_sync_generated()
+
+
+func _regenerated(partition: String) -> void:
+	for id in _placements:
+		if _placements[id].regional and _generated.known[id].partition == partition:
+			cancel_transform()
+			_rebind_generated(_regional_flags())
+			status_changed.emit(status())
+			return
 
 
 func _select(id: String) -> void:
@@ -313,7 +418,7 @@ func status() -> Dictionary:
 		if prop.removed:
 			continue
 		items.append({
-			"id": id, "name": String(prop.root.name),
+			"id": id, "name": ("Regional / " + prop.asset.get_file().get_basename().capitalize()) if prop.regional else String(prop.root.name),
 			"hidden": not prop.root.visible, "ghost": prop.ghost, "locked": prop.locked,
 		})
 		if id == _selected and not prop.asset.is_empty():
@@ -323,7 +428,11 @@ func status() -> Dictionary:
 				"rx": rot.x, "ry": rot.y, "rz": rot.z, "scale": prop.root.scale.x}
 	return {"items": items, "selected": _selected, "selection": _selection.duplicate(),
 		"reference": reference, "catalog": _store.catalog,
-		"writable": _store.container != null, "objects_dirty": _records() != _published,
+		"writable": _store.container != null, "objects_dirty": _records() != _published or _generated.edits != _generated.saved,
+		"generated_changes": _generated.describe(), "generated_selected": _generated.known.has(_selected),
+		"generated_selected_id": _selected if _generated.edits.has(_selected) else "",
+		"object_brush": _brush_mode, "brush_radius": _brush_radius, "brush_density": _brush_density,
+		"brush_asset": _brush_asset,
 		"gizmo_mode": _gizmo.mode, "gizmo_available": _editable_selection() != null,
 		"gizmo_dragging": is_dragging(),
 		"placing": not _pending_asset.is_empty() or not _move_id.is_empty(), "notice": _notice}
@@ -331,9 +440,14 @@ func status() -> Dictionary:
 
 func snapshot() -> Dictionary:
 	var state := {}
+	if not _generated.edits.is_empty():
+		state[EDIT_HISTORY] = _generated.edits.duplicate()
+	var flags := _regional_flags()
+	if not flags.is_empty():
+		state[FLAGS_HISTORY] = flags
 	for id in _placements:
 		var prop := _placements[id]
-		if prop.removed:
+		if prop.removed or prop.regional:
 			continue
 		state[id] = {"hidden": not prop.root.visible, "ghost": prop.ghost, "locked": prop.locked}
 		if not prop.asset.is_empty():
@@ -342,22 +456,27 @@ func snapshot() -> Dictionary:
 
 
 func restore_transform(id: String, pose: Transform3D) -> String:
+	if not _store.current():
+		return "World objects changed on disk. Reopen this world before changing history."
+	_ensure_generated(id)
 	var prop: Placement = _placements.get(id)
 	if prop == null or prop.removed or prop.asset.is_empty() or not is_instance_valid(prop.root):
 		return "The original placement is no longer available."
-	if not _store.current():
-		return "World objects changed on disk. Reopen this world before changing history."
 	_cancel()
 	_select(id)
 	prop.root.transform = pose
+	_commit_generated_selection()
+	_sync_generated()
 	status_changed.emit(status())
 	return ""
 
 
 func restore(state: Dictionary) -> String:
+	if state.get(EDIT_HISTORY, {}) != _generated.edits and not _store.current():
+		return "World objects changed on disk. Reopen this world before changing history."
 	for id in _placements:
 		var prop := _placements[id]
-		if prop.asset.is_empty():
+		if prop.asset.is_empty() or prop.regional:
 			continue
 		if prop.removed == state.has(id) or (not prop.removed and prop.root.transform != state[id].transform):
 			if not _store.current():
@@ -367,6 +486,8 @@ func restore(state: Dictionary) -> String:
 	var restored: Array[String] = []
 	for id in _placements:
 		var prop := _placements[id]
+		if prop.regional:
+			continue
 		if state.has(id):
 			if not prop.asset.is_empty():
 				if prop.removed or prop.root.transform != state[id].transform:
@@ -379,6 +500,8 @@ func restore(state: Dictionary) -> String:
 			_remove(id)
 	if not restored.is_empty():
 		_select_many(restored, _selected)
+	_generated.edits = state.get(EDIT_HISTORY, {}).duplicate()
+	_rebind_generated(state.get(FLAGS_HISTORY, {}))
 	status_changed.emit(status())
 	return ""
 
@@ -386,6 +509,8 @@ func restore(state: Dictionary) -> String:
 func _remove(id: String) -> void:
 	# Keep the original node (including child overrides) in the undo history.
 	var prop := _placements[id]
+	if prop.regional:
+		_generated.change(id, prop.root.global_transform, true)
 	prop.removed = true
 	prop.set_hidden(true)
 	_selection.erase(id)
@@ -395,6 +520,9 @@ func _remove(id: String) -> void:
 
 func _cancel() -> void:
 	cancel_transform()
+	_brush_mode = ""
+	_brush_asset = ""
+	_brush_point = Vector3.INF
 	_clear_ghost()
 	_repeat = false
 	_pending_asset = ""
@@ -404,7 +532,7 @@ func _cancel() -> void:
 
 func cancel_placement() -> void:
 	cancel_transform()
-	if not _pending_asset.is_empty() or not _move_id.is_empty():
+	if is_placing():
 		_cancel()
 		status_changed.emit(status())
 
@@ -525,6 +653,7 @@ func _place_at(point: Vector3) -> String:
 		root.global_transform = _surface_pose(root.global_transform, point, _align)
 		_placements[_move_id].set_hidden(false)
 		_apply_group_delta(before)
+		_commit_generated_selection()
 	else:
 		var id := _new_object(_pending_asset, _surface_pose(Transform3D.IDENTITY, point, _align))
 		if id.is_empty():
@@ -572,7 +701,8 @@ func _snap_to_ground(align: bool) -> String:
 		# A centered model pivot would otherwise leave half the object underground.
 		# Foliage has its own authored contact and height offset.
 		var prop := _placements[id]
-		if not prop.root.get_node_or_null("Model") is ObjectStore.PlacedFoliage:
+		if not prop.root.get_node_or_null("Model") is ObjectStore.PlacedFoliage \
+				and not (prop.regional and _generated.source(id).get("asset") is FoliageType):
 			var normal: Vector3 = sample.normal if align else Vector3.UP
 			var support := INF
 			var local := pose.affine_inverse()
@@ -602,7 +732,7 @@ func command(request: Dictionary) -> Dictionary:
 	if prop != null and prop.removed:
 		prop = null
 	_cancel()
-	if action in ["place", "drop", "move", "snap", "duplicate", "transform", "delete", "save", "discard"]:
+	if action in ["place", "drop", "move", "snap", "duplicate", "transform", "delete", "save", "discard", "restore_generated", "brush"]:
 		if _store.container == null:
 			return {"ok": false, "error": "Choose a world with an editable WorldObjects scene."}
 		if action in ["move", "snap", "duplicate", "transform", "delete"]:
@@ -615,6 +745,31 @@ func command(request: Dictionary) -> Dictionary:
 		if action != "discard" and not _store.current():
 			return {"ok": false, "error": "World objects changed on disk. Reopen this world."}
 	match action:
+		"restore_generated":
+			var edit_id := str(request.get("edit_id", ""))
+			if not _generated.edits.has(edit_id):
+				return {"ok": false, "error": "Choose a changed regional object first."}
+			if _placements.has(edit_id) and _placements[edit_id].locked:
+				return {"ok": false, "error": "Unlock this regional object before restoring it."}
+			_generated.edits.erase(edit_id)
+			_rebind_generated(_regional_flags())
+			_notice = "Regional change cleared. Save Objects to publish."
+		"brush":
+			var mode := str(request.get("mode", ""))
+			var asset := str(request.get("asset", ""))
+			if mode not in ["exclude", "restore", "add"]:
+				return {"ok": false, "error": "Choose Add, Exclude or Restore."}
+			if mode == "add" and not _store.available(asset):
+				return {"ok": false, "error": "Choose an available base object before painting."}
+			if mode != "add" and not _generated.renderer():
+				return {"ok": false, "error": "Generate regional objects in this world first."}
+			_brush_mode = mode
+			_brush_radius = clampf(float(request.get("radius", 5.0)), 0.25, 64.0)
+			_brush_density = clampf(float(request.get("density", 1.0)), 0.01, 1.0)
+			_brush_asset = asset if mode == "add" else ""
+			_align = request.get("align", false) == true
+			_select("")
+			_notice = "Drag to place objects. Esc stops." if mode == "add" else "Drag to brush regional objects. Shift reverses. Esc stops."
 		"options":
 			_align = request.get("align", false) == true
 		"gizmo":
@@ -662,16 +817,17 @@ func command(request: Dictionary) -> Dictionary:
 				_remove(candidate)
 		"save":
 			var records := _records()
-			if records != _published:
-				var reason := _store.save(records)
+			if records != _published or _generated.edits != _generated.saved:
+				var reason := _store.save(records, _generated.edits)
 				if not reason.is_empty():
 					return {"ok": false, "error": reason}
 				_published = records
+				_generated.saved = _generated.edits.duplicate()
 			_notice = "World objects saved."
 		"discard":
 			for ref_id in _placements:
 				var ref := _placements[ref_id]
-				if ref.asset.is_empty():
+				if ref.asset.is_empty() or ref.regional:
 					continue
 				var name := str(ref.root.name)
 				if not _published.has(name):
@@ -681,6 +837,8 @@ func command(request: Dictionary) -> Dictionary:
 					if ref.removed:
 						ref.removed = false
 						ref.set_hidden(false)
+			_generated.edits = _generated.saved.duplicate()
+			_rebind_generated(_regional_flags())
 		"show_all", "unlock_all":
 			for candidate: Placement in _placements.values():
 				if candidate.removed:
@@ -731,6 +889,9 @@ func command(request: Dictionary) -> Dictionary:
 					focus_requested.emit(box.get_center(), box.size.length() * 0.5)
 		_:
 			return {"ok": false, "error": "Unknown placed object command."}
+	if action in ["transform", "snap"]:
+		_commit_generated_selection()
+	_sync_generated()
 	var state := status()
 	status_changed.emit(state)
 	return state.merged({"ok": true})
@@ -747,15 +908,17 @@ func _editable_selection() -> Placement:
 
 
 func is_placing() -> bool:
-	return not _pending_asset.is_empty() or not _move_id.is_empty()
+	return not _pending_asset.is_empty() or not _move_id.is_empty() or not _brush_mode.is_empty()
 
 
 func is_dragging() -> bool:
-	return _gizmo.is_dragging()
+	return _brush_active or _gizmo.is_dragging()
 
 
 func cancel_transform() -> void:
-	if is_dragging():
+	if _brush_active:
+		_finish_brush(true)
+	if _gizmo.is_dragging():
 		_gizmo.finish(true)
 		_restore_drag_group()
 		_notice = ""
@@ -802,6 +965,7 @@ func _drag_event(event: InputEvent) -> bool:
 				_restore_drag_group()
 				_notice = "The placement changed while dragging. The transform was cancelled."
 			elif _gizmo.finish(false):
+				_commit_generated_selection()
 				if _group_before.is_empty():
 					transform_committed.emit(_selected, _drag_before, prop.root.transform)
 				else:
@@ -818,7 +982,163 @@ func _drag_event(event: InputEvent) -> bool:
 	return true
 
 
+func _brush_input(event: InputEvent) -> bool:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		cancel_placement()
+		return true
+	if event is InputEventMouseButton:
+		if event.pressed and event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+			if _brush_active:
+				_finish_brush(true)
+			return false
+		if not _brush_active and event.pressed and event.ctrl_pressed \
+				and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var factor := 1.15 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.15
+			_brush_radius = clampf(_brush_radius * factor, 0.25, 64.0)
+			status_changed.emit(status())
+			redraw_requested.emit()
+			return true
+		if event.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if event.pressed:
+			if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or event.ctrl_pressed or event.alt_pressed or event.meta_pressed \
+					or event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+				return false
+			if not _store.current():
+				_notice = "World objects changed on disk. Reopen this world."
+				status_changed.emit(status())
+				return true
+			_brush_active = true
+			_brush_before = snapshot()
+			_brush_last = Vector3.INF
+			_brush_reverse = event.shift_pressed
+			_brush_added.clear()
+			_brush_samples.clear()
+			if _brush_mode == "add":
+				for prop: Placement in _placements.values():
+					if not prop.removed and not prop.regional and prop.asset == _brush_asset:
+						var p := prop.root.global_position
+						_brush_samples[Vector2i((Vector2(p.x, p.z) / _brush_spacing()).floor())] = true
+			_brush_point = _surface(event.position)
+			_paint_brush(_brush_point)
+			status_changed.emit(status())
+			redraw_requested.emit()
+		elif _brush_active:
+			_paint_brush(_surface(event.position))
+			_finish_brush(false)
+		return true
+	if event is InputEventMouseMotion:
+		if _brush_active and not event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_finish_brush(true)
+			return true
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+			return false
+		_brush_point = _surface(event.position)
+		if _brush_active:
+			_paint_brush(_brush_point)
+		else:
+			_brush_reverse = event.shift_pressed
+		redraw_requested.emit()
+		return _brush_active
+	return false
+
+
+func _paint_brush(point: Vector3) -> void:
+	if not point.is_finite():
+		_brush_last = Vector3.INF
+		return
+	var last := _brush_last if _brush_last.is_finite() else point
+	var distance := last.distance_to(point)
+	if _brush_last.is_finite() and distance < _brush_radius * 0.18:
+		return
+	var steps := clampi(ceili(distance / (_brush_radius * 0.45)), 1, 128)
+	var locked := _regional_flags()
+	var changed := false
+	for i in steps:
+		var sample := last.lerp(point, float(i + 1) / steps)
+		if _brush_mode == "add":
+			_paint_manual(sample)
+		elif _generated.brush(sample, _brush_radius, _brush_density, (_brush_mode == "restore") != _brush_reverse, locked):
+			changed = true
+	_brush_last = point
+	if changed:
+		_sync_generated()
+
+
+func _brush_spacing() -> float:
+	return maxf(0.5, _brush_radius * 0.45) / sqrt(_brush_density)
+
+
+func _paint_manual(point: Vector3) -> void:
+	# One jittered candidate per grid slot per stroke, independent of input rate.
+	var center := Vector2(point.x, point.z)
+	var spacing := _brush_spacing()
+	var first := Vector2i(((center - Vector2.ONE * _brush_radius) / spacing).floor())
+	var end := Vector2i(((center + Vector2.ONE * _brush_radius) / spacing).ceil())
+	for z in range(first.y, end.y + 1):
+		for x in range(first.x, end.x + 1):
+			if _brush_added.size() >= 256:
+				_notice = "256 objects placed. Release and start a new stroke to continue."
+				return
+			var key := Vector2i(x, z)
+			if _brush_samples.has(key):
+				continue
+			var offset := Vector2(float(hash(key) & 255), float((hash(key) >> 8) & 255)) / 255.0
+			var p := (Vector2(key) + Vector2.ONE * 0.25 + offset * 0.5) * spacing
+			if center.distance_squared_to(p) > _brush_radius * _brush_radius:
+				continue
+			_brush_samples[key] = true
+			var sample := _ground_at(Vector3(p.x, point.y, p.y))
+			if sample.is_empty():
+				continue
+			var pose := _surface_pose(Transform3D.IDENTITY, sample.position, _align)
+			var id := _new_object(_brush_asset, pose)
+			if id.is_empty():
+				_notice = "This base object has no usable 3D model."
+				return
+			_brush_added.append(id)
+
+
+func _finish_brush(cancel: bool) -> void:
+	_brush_active = false
+	if not cancel and not _store.current():
+		cancel = true
+		_notice = "World objects changed during the stroke. The stroke was cancelled."
+	if cancel:
+		for id in _brush_added:
+			_placements[id].root.free()
+			_placements.erase(id)
+		_generated.edits = _brush_before.get(EDIT_HISTORY, {}).duplicate()
+		_sync_generated()
+	else:
+		if not _brush_added.is_empty():
+			_index_colliders()
+		brush_committed.emit(_brush_before)
+	_brush_before = {}
+	_brush_added.clear()
+	_brush_samples.clear()
+	status_changed.emit(status())
+	redraw_requested.emit()
+
+
+func _draw_brush(canvas: Node2D) -> void:
+	var color := Color("#ee7359") if (_brush_mode == "exclude") != _brush_reverse else Color("#72d6a5")
+	if _brush_mode == "add":
+		color = Color("#82bdff")
+	var ring := PackedVector2Array()
+	for i in 49:
+		var angle := TAU * float(i) / 48.0
+		var p := _brush_point + Vector3(cos(angle), 0, sin(angle)) * _brush_radius
+		if _camera.is_position_behind(p):
+			return
+		ring.append(_camera.unproject_position(p))
+	canvas.draw_polyline(ring, Color("#242626"), 4.0, true)
+	canvas.draw_polyline(ring, color, 2.0, true)
+
+
 func handle_input(event: InputEvent) -> bool:
+	if not _brush_mode.is_empty():
+		return _brush_input(event)
 	if is_dragging():
 		return _drag_event(event)
 	if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or not event is InputEventWithModifiers:
@@ -914,7 +1234,10 @@ func _pick(screen: Vector2) -> String:
 			if not hit.is_empty():
 				end = pose * Vector3(hit.position)
 				nearest = id
-	if nearest.is_empty() or _placements[nearest].locked:
+	var regional := _generated.hit(start, end, _camera.cull_mask) if _store.container else {}
+	if not regional.is_empty():
+		end = regional.position
+	elif nearest.is_empty() or _placements[nearest].locked:
 		return ""
 	if _terrain_hit(start, start.direction_to(end), start.distance_to(end), true).is_finite():
 		return ""
@@ -925,10 +1248,19 @@ func _pick(screen: Vector2) -> String:
 		return ""
 	query.from = end
 	query.to = start
-	return nearest if space.intersect_ray(query).is_empty() else ""
+	if not space.intersect_ray(query).is_empty():
+		return ""
+	if not regional.is_empty():
+		nearest = _generated.remember(regional.record)
+		_ensure_generated(nearest)
+		if not _placements.has(nearest):
+			return ""
+	return nearest
 
 
 func draw(canvas: Node2D, navigating := false) -> void:
+	if not _brush_mode.is_empty() and not navigating and _brush_point.is_finite():
+		_draw_brush(canvas)
 	for id in _selection:
 		var member := _placements[id]
 		if member.root.is_visible_in_tree():

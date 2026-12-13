@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ContentBridge.h"
+#include "KitSaveParticipant.h"
 
 #include <QDialog>
 #include <QJsonArray>
@@ -15,13 +16,17 @@ class QScrollArea;
 class QVBoxLayout;
 class WeatherPreviewPane;
 
-class EnvironmentDialog final : public QDialog {
+class EnvironmentDialog final : public QDialog, public KitSaveParticipant {
 public:
     EnvironmentDialog(const WorkspacePaths &paths, const QString &path, QWidget *parent = nullptr);
     std::function<void(const QString &)> published;
     std::function<bool(const QString &)> canAssign;
     std::function<void(const QString &)> assignmentFinished;
     bool publishing() const { return writing_; }
+    bool hasUnsavedChanges() const override { return modified(); }
+    bool isSaving() const override { return writing_; }
+    void saveChanges(SaveResult done) override;
+    void discardChanges() override;
     QString recordName() const;
     void reject() override;
 
@@ -43,6 +48,7 @@ private:
 
     WorkspacePaths paths_;
     ContentBridge bridge_;
+    QList<SaveResult> saveResults_;
     QJsonArray fields_;
     QJsonObject choices_;
     QJsonObject changes_;

@@ -109,9 +109,61 @@ static func _publish_objects(folder: String, batches: Dictionary, created: Array
 	return ResourceLoader.load(file, "Resource")
 
 
+# The final palette starts with the original landscape. Ground footprints
+# can append channels but never change which surface a source image belongs to.
+static func paint_resource(materials: Array, result: Dictionary) -> Resource:
+	var paths := PackedStringArray(result.paths)
+	var weights: Array = result.weights
+	if weights.is_empty() or weights.size() != paths.size() or paths.size() != materials.size():
+		return null
+	var data := Resource.new()
+	data.set_meta(&"materials", materials)
+	data.set_meta(&"surface_paths", paths)
+	data.set_meta(&"uv", result.uv)
+	data.set_meta(&"weights", weights)
+	if result.has("underpaint"):
+		var original: Dictionary = result.underpaint
+		var masks: Array = original.weights
+		if masks.size() > paths.size() or PackedStringArray(original.paths) != paths.slice(0, masks.size()):
+			return null
+		for i in masks.size():
+			var mask := masks[i] as Image
+			if not mask or mask.get_format() != Image.FORMAT_R8 or mask.get_size() != weights[i].get_size():
+				return null
+		# Empty means a stamp over bare ground. Absent means no stamp.
+		data.set_meta(&"underpaint", masks)
+	return data
+
+
+static func _same_masks(actual: Variant, expected: Array) -> bool:
+	if not actual is Array or actual.size() != expected.size():
+		return false
+	for i in expected.size():
+		if not actual[i] is Image:
+			return false
+		var image: Image = actual[i]
+		if image.get_format() != Image.FORMAT_R8 or image.get_size() != expected[i].get_size() \
+				or image.has_mipmaps() != expected[i].has_mipmaps() \
+				or (image != expected[i] and image.get_data() != expected[i].get_data()):
+			return false
+	return true
+
+
+# Verify both published files and preview cache hits. Matching final masks
+# alone cannot prove that erasing a footprint would reveal the same terrain.
+static func same_paint(data: Resource, result: Dictionary) -> bool:
+	if not data or data.get_meta(&"uv", Vector4.ZERO) != result.uv \
+			or data.has_meta(&"underpaint") != result.has("underpaint"):
+		return false
+	var paths: Variant = data.get_meta(&"surface_paths", PackedStringArray())
+	if not paths is PackedStringArray or paths != PackedStringArray(result.paths):
+		return false
+	if result.has("underpaint") and not _same_masks(data.get_meta(&"underpaint"), result.underpaint.weights):
+		return false
+	return _same_masks(data.get_meta(&"weights", []), result.weights)
+
+
 static func _publish_texture_set(folder: String, result: Dictionary, created: Array[String]) -> Resource:
-	var hash := HashingContext.new()
-	hash.start(HashingContext.HASH_SHA256)
 	var materials: Array[BaseMaterial3D] = []
 	for path: String in result.paths:
 		if not Materials._material_path(path):
@@ -120,31 +172,32 @@ static func _publish_texture_set(folder: String, result: Dictionary, created: Ar
 		if not material or material.resource_path != path:
 			return null
 		materials.append(material)
-		hash.update(var_to_bytes(path))
-	hash.update(var_to_bytes(result.uv))
-	for image: Image in result.weights:
-		hash.update(var_to_bytes(image.get_size()))
-		hash.update(image.get_data())
+	var resource := paint_resource(materials, result)
+	if not resource:
+		return null
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	# Version the immutable file so adding metadata never rewrites an old bake.
+	var original: Array = resource.get_meta(&"underpaint", [])
+	hash.update(var_to_bytes(["paint-v2", resource.get_meta(&"surface_paths"), result.uv,
+			original.size() if resource.has_meta(&"underpaint") else -1]))
+	for masks: Array in [result.weights, original]:
+		for image: Image in masks:
+			hash.update(var_to_bytes(image.get_size()))
+			hash.update(image.get_data())
 	var file := folder.path_join("paint_" + hash.finish().hex_encode() + ".res")
-	var resource := Resource.new()
-	resource.set_meta("materials", materials)
-	resource.set_meta("uv", result.uv)
-	resource.set_meta("weights", result.weights)
 	if not _store(file, resource, created):
 		return null
 	var saved := ResourceLoader.load(file, "Resource", ResourceLoader.CACHE_MODE_IGNORE)
-	if not saved or saved.get_script() or saved.get_class() != "Resource" or saved.get_meta("uv", Vector4.ZERO) != result.uv:
+	if not saved or saved.get_script() or saved.get_class() != "Resource" or not same_paint(saved, result):
 		return null
 	# CACHE_MODE_IGNORE doesn't keep a path. A path is required when the
 	# resource is linked externally from regions.tscn.
-	var weights: Array = saved.get_meta("weights", [])
-	var refs: Array = saved.get_meta("materials", [])
-	if weights.size() != materials.size() or refs.size() != materials.size():
+	var refs: Variant = saved.get_meta(&"materials", [])
+	if not refs is Array or refs.size() != materials.size():
 		return null
 	for i in materials.size():
-		if not refs[i] is BaseMaterial3D or refs[i].resource_path != materials[i].resource_path \
-				or not weights[i] is Image or weights[i].get_format() != Image.FORMAT_R8 \
-				or weights[i].get_size() != result.weights[i].get_size() or weights[i].get_data() != result.weights[i].get_data():
+		if not refs[i] is BaseMaterial3D or refs[i].resource_path != materials[i].resource_path:
 			return null
 	return ResourceLoader.load(file, "Resource")
 
@@ -181,35 +234,46 @@ static func generate(level: String, records: Array) -> Dictionary:
 	var count := 0
 	var instances := 0
 	var touched := 0
+	var joint := ObjectGeneration.joint(records)
 	var footprints: Array[Rect2] = []
 	var object_footprints: Array[Rect2] = []
 	for record: Dictionary in records:
 		var scatter: bool = record.get("objects_enabled", false)
 		if not record.get("enabled", true) or (not record.get("terrain_enabled", false) and not scatter):
 			continue
+		var margin := ObjectGeneration.stamp_reach(record) if joint else 0.0
 		for polygon: Array in [record.points] + record.get("areas", []):
 			var box := Rect2(Vector2(polygon[0][0], polygon[0][1]), Vector2.ZERO)
 			for point: Array in polygon:
 				box = box.expand(Vector2(point[0], point[1]))
-			var area := box.grow(record.falloff)
+			var area := box.grow(record.falloff + margin)
 			footprints.append(area)
 			if scatter:
 				object_footprints.append(area)
+	var jobs := []
 	for part in parts:
-		if not footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
-			continue
-		var field := _padded(part, parts, revisions)
-		if field.is_empty():
-			return _failure("Could not read consistent saved heights at " + part.storage, created)
-		var result: Dictionary = ClassDB.class_call_static("StreamingWorld", "generate_region_textures",
-				records, part.bounds, field.heights, field.size, part.resolution)
-		if not result.get("ok", false):
-			return _failure(result.get("error", "Region generation failed."), created)
+		if footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
+			jobs.append({"part":part,"rows":records,"resolution":part.resolution})
+	if joint:
+		for job: Dictionary in jobs:
+			var issue := _surface(job, parts, revisions)
+			if not issue.is_empty():
+				return _failure(issue,created)
+		var combined := ObjectGeneration.generate_joint(jobs)
+		if not combined.ok:
+			return _failure(combined.error,created).merged({"failure":combined.get("failure",{})})
+	for job: Dictionary in jobs:
+		var part: Dictionary = job.part
+		if not joint:
+			var issue := _surface(job, parts, revisions)
+			if not issue.is_empty():
+				return _failure(issue,created)
+		var result: Dictionary = job.result
 		# Ground stamps are applied to the generated masks before hashing them.
-		if object_footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
-			var placed := ObjectGeneration.generate(records, part.bounds, field, result, part.resolution)
+		if joint or object_footprints.any(func(box: Rect2) -> bool: return box.intersects(part.bounds, true)):
+			var placed: Dictionary = job.placed if joint else ObjectGeneration.generate(records, part.bounds, job.field, result, part.resolution)
 			if not placed.ok:
-				return _failure(placed.error, created)
+				return _failure(placed.error, created).merged({"failure":placed.get("failure",{})})
 			if not placed.batches.is_empty():
 				var resource := _publish_objects(folder, placed.batches, created)
 				if not resource:
@@ -223,6 +287,7 @@ static func generate(level: String, records: Array) -> Dictionary:
 				return _failure("Could not save and verify generated landscape textures at " + part.storage, created)
 			paint[part.storage] = generated
 			count += result.weights.size()
+		job.clear()
 		if paint.has(part.storage) or objects.has(part.storage):
 			touched += 1
 	for path: String in revisions:
@@ -232,3 +297,13 @@ static func generate(level: String, records: Array) -> Dictionary:
 	if not object_footprints.is_empty():
 		stats = "Generated %d texture masks and %d objects across %d partitions." % [count, instances, touched]
 	return {"ok": true, "paint": paint, "objects": objects, "created": created, "stats": stats}
+
+
+static func _surface(job: Dictionary, parts: Array[Dictionary], revisions: Dictionary) -> String:
+	var part: Dictionary = job.part
+	var field := _padded(part,parts,revisions)
+	if field.is_empty():
+		return "Could not read consistent saved heights at " + part.storage
+	job.field = field
+	job.result = StreamingWorld.generate_region_textures(job.rows, part.bounds, field.heights, field.size, part.resolution)
+	return "" if job.result.get("ok",false) else job.result.get("error","Region generation failed.")

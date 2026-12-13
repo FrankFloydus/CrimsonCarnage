@@ -61,6 +61,9 @@ For a record change, check catalogue discovery and the initial read, update one 
 | [cell_selection](../tests/cell_selection.cpp) | On a 60 × 60 world check 4 → 3,596 → 4, map and table gestures, zoom, sorting, refresh, sparse grids and separate worlds. Check focus bounds, expansion and disabled commands. With a simulated preview compare isolation with Load, Invert and Unload, clear the last cell and exit isolation with an empty selection. Selection alone must never open the 3D view. |
 | [terrain_windows](../tests/terrain_windows.cpp) | Cell View, brush controls, props, layer and palette ordering. |
 | [unified_regions](../tests/unified_regions.cpp) | Search across 300 records, linked Texture Set, stable sorting, draft coalescing, differential requests, stale responses, restore, picker, object and seed undo/redo, close guard and published mask and object paths. |
+| [save_all](../tests/save_all.cpp) | Global Ctrl+S with pending fields, asynchronous completion, error and close handling. |
+| [project_record_saves](../tests/project_record_saves.cpp) | Unsaved assets, conflicts and record editor completion. |
+| [prop_brush](../tests/prop_brush.cpp) | Generated selection and exceptions, brush modes, density and radius, command routing, disabled controls and compact layout. |
 | [region_object_editor](../tests/region_object_editor.cpp) | Filter and drop published models, build nested rules, change parents, replace an asset under sorting, test fractional density, surface and footprint choices, compact controls and the 32-rule limit. |
 | [region_texture_actions](../tests/region_texture_actions.cpp) | Open and replace a reference under sorting, duplicate names, keyboard navigation, cancellation, stale selection and compact layouts. |
 | [appearance](../tests/appearance.cpp) | Native title bars and icons, Fusion Dark and Windows Light, preview, cancel and persist in isolated settings. |
@@ -98,7 +101,7 @@ try {
     $suite = @('worldspace_layout','region_map','terrain_windows','cell_selection','unified_regions',
         'world_weather_toolbar','texture_lab','environment_dialog','object_import',
         'asset_import','texture_lab_storage','kit_icons','prop_drop','preview_viewport',
-        'appearance','region_texture_actions','region_object_editor','image_preview',
+        'appearance','region_texture_actions','region_object_editor','prop_brush','save_all','project_record_saves','image_preview',
         'region_map_paint','object_thumbnails')
     $testSet = "res://materials/arenaria.tres"
     $testAlbedo = "res://textures/landscape/tutorial/red_sandstone_A.png"
@@ -230,6 +233,20 @@ Invoke-DreadKitFixture -ScriptName region_overlay_style
 Invoke-DreadKitFixture -ScriptName region_generation
 ```
 
+### Rule diagnostics
+
+From the workspace root use the installed engine. Keep captures outside the project. The render probe creates a disposable level, compares the standalone map with the linked view, captures three modes and checks camera stability and overlay removal after rapid changes.
+
+```powershell
+$env:DREAD_PROBE_OUTPUT = (New-Item -ItemType Directory -Path ".codex/logs/rules-$([guid]::NewGuid().ToString('N'))").FullName
+foreach ($case in 'region_condition_guides','region_spacing','region_objects_preview','region_paint_retouch','region_rule_probe') {
+    & .\DreadEngine.exe --headless --path DreadOrigin --script "res://CreationKit/tests/$case.gd"
+    if ($LASTEXITCODE) { throw "$case failed" }
+}
+```
+
+Set `$env:DREAD_PROBE_MATRIX = "1"` for nine conditions and eight numeric influences. Set `$env:DREAD_PROBE_CORNER = "1"` for a fixed origin with two rings. Set `$env:DREAD_PROBE_DENSE = "1"` to repeat the render probe with dense grass. Use a fresh output folder for each run. Record the seed, spacing counters, shared border samples, renderer, resolution, payload and frame percentiles. Worker timings exclude Qt input and debounce. Check the [interactive exercise](region_generation_it.md#prova-condizioni) separately. Run the region round trip and editor publication checks serially.
+
 ### Generated region objects
 
 From the workspace root use `.\dread.ps1 check kit-region-round-trip kit-editor-publication` to inspect the plan. Append `--run` to run the two fixtures sequentially when the project editor is closed. The second check starts its own headless editor, checks the publication report and closes the test session. Its runner restores the open tabs, active scene and recent scenes when the only differences in those entries come from the disposable fixture. A concurrent editor session or unexpected change stops that cleanup. Leave an author's open editor untouched. A skipped or blocked run provides no new verification. For a manual reproduction use the fixtures below.
@@ -239,12 +256,23 @@ Run the [Qt checks](#qt-layout-checks) for `region_object_editor` and `unified_r
 ```powershell
 Invoke-DreadKitFixture -ScriptName region_object_records
 Invoke-DreadKitFixture -ScriptName region_object_generation
+Invoke-DreadKitFixture -ScriptName region_paint_retouch
+try {
+    Invoke-DreadKitFixture -ScriptName generated_prop_edits -Steps edit
+    Invoke-DreadKitFixture -ScriptName generated_prop_edits -Steps reopen
+} finally {
+    Invoke-DreadKitFixture -ScriptName generated_prop_edits -Steps cleanup
+}
 Invoke-DreadKitFixture -ScriptName region_generated_objects
+Invoke-DreadKitFixture -ScriptName region_generated_wind
 Invoke-DreadKitFixture -ScriptName region_objects_preview
 Invoke-DreadKitFixture -ScriptName region_objects_round_trip
 ```
 
 - [Records](../tests/region_object_records.gd) validates published meshes, scenes, foliage types, Texture Set references, parent indices, numeric ranges and legacy edits using a process-local model root.
+- [Surface retouch](../tests/region_paint_retouch.gd) uses temporary materials and a generated footprint. Check pickup, negative and positive passes, regenerated weights, palette history, Base, Restore, a bake and reopening from disk.
+- [Generated edits](../tests/generated_prop_edits.gd) uses the same guarded location as the gizmo probe. Run serially. Check transforms across a partition, hiding, thinning, restoring, conflicts and colliders in a fresh game process.
+- [Wind](../tests/region_generated_wind.gd) checks shader binding, wind velocity and toggles on generated vegetation. Check the motion visually in a rendered view with Weather Effects enabled.
 - [Distribution](../tests/region_object_generation.gd) checks reproducible placement, partition boundaries, sparse density, priority, hierarchy, terrain filters, ground footprints and work limits.
 - [Runtime](../tests/region_generated_objects.gd) checks MultiMesh transforms, contact offsets, shadows, game collisions, cell unloading, rebasing and removal. Add `-Steps @('--profile')` to this invocation for a headless update measurement with 32,768 boxes. Measure rendered frame times separately.
 - [Live preview](../tests/region_objects_preview.gd) changes a surface filter to one with no coverage, checks a zero count, adds a footprint and switches to objects alone. Check that editing a child keeps the parent’s original masks and GPU texture array. It exercises discard, supersession by a save and restoration of the published batches. The inherited fixture compares file hashes and manual paint before and after the draft.

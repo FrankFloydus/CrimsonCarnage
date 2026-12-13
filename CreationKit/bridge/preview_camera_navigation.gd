@@ -146,6 +146,17 @@ func cancel_input() -> void:
 	_update_capture()
 
 
+# These native preview windows own keyboard focus instead of Qt. Consume
+# repeats too, so holding Ctrl+S never starts moving the camera backwards.
+static func forward_project_save(event: InputEvent, publish: Callable) -> bool:
+	if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_S \
+			and not event.shift_pressed and not event.alt_pressed and not event.meta_pressed:
+		if not event.echo:
+			publish.call("save_shortcut.json", {"sequence": Time.get_ticks_usec()})
+		return true
+	return false
+
+
 func handle_input(event: InputEvent) -> bool:
 	if not is_instance_valid(_camera):
 		return false

@@ -33,6 +33,7 @@
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <utility>
 
 #ifdef Q_OS_WIN
 #define WIN32_LEAN_AND_MEAN
@@ -510,8 +511,28 @@ GeneratorDialog::~GeneratorDialog() {
     process_.waitForFinished(2000);
 }
 
+bool GeneratorDialog::isSaving() const {
+    return collisionSaving_ || (!failed_ && runningAction_ == QStringLiteral("save"));
+}
+
+void GeneratorDialog::saveChanges(SaveResult done) {
+    if (isSaving()) {
+        saveResults_.append(std::move(done));
+    } else {
+        done(true, {});
+    }
+}
+
+void GeneratorDialog::completePublication(bool ok, const QString &error) {
+    const auto results = std::exchange(saveResults_, {});
+    const auto message = ok ? QString{} : (error.isEmpty() ? tr("The asset could not be saved.") : error);
+    for (const auto &done : results) {
+        done(ok, message);
+    }
+}
+
 void GeneratorDialog::reject() {
-    if (collisionSaving_ || (!failed_ && runningAction_ == QStringLiteral("save"))) {
+    if (isSaving()) {
         status_->setText(tr("Saving asset…"));
         return;
     }
@@ -693,10 +714,11 @@ void GeneratorDialog::saveCollision(const QString &operation) {
             {QStringLiteral("path"), asset.path}, {QStringLiteral("revision"), before}, {QStringLiteral("operation"), operation},
             {QStringLiteral("shape"), collisionShape_->currentData().toString()}}, [this, asset, before](const QJsonObject &result) {
         collisionSaving_ = false;
-        if (!result.value(QStringLiteral("ok")).toBool()) {
+        const auto after = result.value(QStringLiteral("revision")).toString();
+        const bool ok = result.value(QStringLiteral("ok")).toBool() && !after.isEmpty();
+        if (!ok) {
             collisionStatus_->setText(result.value(QStringLiteral("error")).toString(tr("Could not save collision.")));
         } else {
-            const QString after = result.value(QStringLiteral("revision")).toString();
             updateCollisionState(result);
             collisionStatus_->setText(tr("Collision saved."));
             if (assetSaved && !after.isEmpty() && after != before) {
@@ -708,6 +730,7 @@ void GeneratorDialog::saveCollision(const QString &operation) {
         }
         updateActions();
         dispatch();
+        completePublication(ok, collisionStatus_->text());
     });
 }
 
@@ -786,6 +809,7 @@ void GeneratorDialog::start() {
 }
 
 void GeneratorDialog::poll() {
+    integratedPreview_->pollProjectSave(*job_);
     if (!ready_) {
         const QJsonObject result = readJson(job_->filePath(QStringLiteral("ready.json")));
         if (result.isEmpty()) {
@@ -853,7 +877,8 @@ void GeneratorDialog::poll() {
     timeout_.stop();
     const QString completed = std::move(runningAction_);
     runningAction_.clear();
-    const bool ok = result.value(QStringLiteral("ok")).toBool();
+    const bool ok = result.value(QStringLiteral("ok")).toBool() &&
+            (completed != QStringLiteral("save") || !result.value(QStringLiteral("path")).toString().isEmpty());
     if (completed == QStringLiteral("preview")) {
         canSave_ = ok;
     }
@@ -886,6 +911,9 @@ void GeneratorDialog::poll() {
     }
     updateActions();
     dispatch();
+    if (completed == QStringLiteral("save")) {
+        completePublication(ok, status_->text());
+    }
 }
 
 void GeneratorDialog::syncPreviewWindow() {
@@ -1137,6 +1165,7 @@ void GeneratorDialog::updateActions() {
 }
 
 void GeneratorDialog::fail(const QString &message) {
+    const bool savingAsset = !failed_ && runningAction_ == QStringLiteral("save");
     failed_ = true;
     pollTimer_.stop();
     changeTimer_.stop();
@@ -1149,6 +1178,9 @@ void GeneratorDialog::fail(const QString &message) {
     const QString details = QString::fromUtf8(diagnostics_).trimmed();
     status_->setText(details.isEmpty() ? message : message + QStringLiteral("\n") + details.right(350));
     updateActions();
+    if (savingAsset) {
+        completePublication(false, status_->text());
+    }
 }
 
 QJsonObject GeneratorDialog::options() const {

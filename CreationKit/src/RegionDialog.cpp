@@ -51,6 +51,7 @@
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <limits>
 #include <QSpinBox>
 #include <QSplitter>
 #include <QTemporaryDir>
@@ -301,6 +302,7 @@ RegionDialog::RegionDialog(const WorkspacePaths &paths, QWidget *parent, Mode mo
 }
 
 RegionDialog::~RegionDialog() {
+    stopMapWorker();
     if (matchingScene()) {
         regionPeer_->mapStatus_->setProperty("regionsUnsaved", false);
         regionPeer_->mapStatus_->update();
@@ -461,7 +463,70 @@ void RegionDialog::buildUi() {
         regionMap_ = new RegionMap(map);
         regionMap_->setObjectName(QStringLiteral("regionMapViewport"));
         regionMap_->setMinimumSize(360, 235);
+        auto *tools = new QHBoxLayout;
+        ruleView_ = new QComboBox(map);
+        ruleView_->setObjectName("rulePreviewMode");
+        ruleView_->setAccessibleName(tr("Preview Rule"));
+        ruleView_->addItem(tr("Preview Off"), "off");
+        ruleView_->addItem(tr("Selected"), "selected");
+        ruleView_->addItem(tr("Combined"), "combined");
+        ruleView_->addItem(tr("Result"), "result");
+        ruleView_->setToolTip(tr("Selected isolates one control. Combined shows weight before selection. Result shows generated coverage and placements."));
+        tools->addWidget(ruleView_);
+        ruleOpacity_ = new QSlider(Qt::Horizontal,map);
+        ruleOpacity_->setRange(5,100);
+        ruleOpacity_->setValue(100);
+        ruleOpacity_->setMaximumWidth(85);
+        ruleOpacity_->setAccessibleName(tr("Overlay opacity"));
+        ruleOpacity_->setToolTip(tr("Overlay opacity. Purple is 0%, gold is 100%."));
+        tools->addWidget(ruleOpacity_);
+        auto *inspect = new QToolButton(map);
+        inspect->setText(tr("Inspect"));
+        inspect->setCheckable(true);
+        inspect->setToolTip(tr("Click the map to pin a sample. Esc releases it. Brushes retain priority."));
+        connect(inspect,&QToolButton::toggled,regionMap_,&RegionMap::setInspect);
+        tools->addWidget(inspect);
+        auto *compare = new QToolButton(map);
+        compare->setText(tr("Compare"));
+        compare->setObjectName("ruleCompare");
+        compare->installEventFilter(this);
+        compare->setToolTip(tr("Hold to see published materials and objects in the linked 3D view."));
+        connect(compare,&QToolButton::pressed,this,[this] {
+            if (!matchingScene() || !hasGenerated_) {
+                setRegionStatus(tr("Compare needs a published landscape and linked 3D view."));
+                return;
+            }
+            comparing_ = true;
+            regionPeer_->pendingCommands_.enqueue({{"action","region_compare"},{"level",loadedLevel_},{"enabled",true}});
+            regionPeer_->dispatchOverlay();
+        });
+        connect(compare,&QToolButton::released,this,[this] {
+            releaseComparison();
+        });
+        tools->addWidget(compare);
+        tools->addStretch();
+        mapLayout->addLayout(tools);
+        ruleInfo_ = new QLabel(map);
+        ruleInfo_->setSizePolicy(QSizePolicy::Ignored,QSizePolicy::Preferred);
+        ruleInfo_->hide();
+        mapLayout->addWidget(ruleInfo_);
+        regionMap_->inspected = [this](const QString &text) {
+            ruleInfo_->setText(text.isEmpty() ? ruleInfo_->toolTip() : text);
+        };
+        regionMap_->cornerPicked = [this](QPointF point) {
+            if (!itemPreviewStatus_) return;
+            auto *picker = itemPreviewStatus_->window()->findChild<QComboBox *>("conditionCorner");
+            if (!picker) return;
+            const auto idx = picker->findData(QJsonArray{point.x(),point.y()});
+            if (idx >= 2) picker->setCurrentIndex(idx);
+        };
+        regionMap_->pinChanged = [this] {
+            refined_ = true;
+            refinement_.stop();
+            refreshRulePreview();
+        };
         mapLayout->addWidget(regionMap_, 1);
+        configureRuleTools();
         splitter->setStretchFactor(1, 1);
         splitter->setSizes({438, 694});
     }
@@ -492,6 +557,7 @@ void RegionDialog::buildUi() {
     if (regionEditor) {
         status_ = new QLabel(tr("Loading levels and presets…"), controlPanel);
         status_->setObjectName(QStringLiteral("regionStatus"));
+        status_->setTextFormat(Qt::PlainText);
         status_->setWordWrap(true);
         controlLayout->addWidget(status_);
         regionMap_->setToolTip(mapStatus_->toolTip());
@@ -518,7 +584,7 @@ void RegionDialog::buildUi() {
             const auto region = regions_.at(row).toObject();
             const auto group = areaGroups(region).at(area_->currentIndex());
             const int others = 1 + region.value("areas").toArray().size() - group.size();
-            brushSession_->paint(group, selectedPart_, stroke, radius, erase, maxAreas_ - others);
+            brushSession_->paint(group, selectedPart_, stroke, radius, erase, maxAreas_ - others, regionMap_->terrainBounds());
             refreshActions();
         };
         regionMap_->brushCommand = [this](const QString &command) { regionCommand(command); };
@@ -535,15 +601,13 @@ void RegionDialog::buildUi() {
         status_ = mapStatus_;
     }
     if (regionEditor) {
-        save_ = button(tr("Save Regions"), tr("Save regions and generate textures and objects from saved heights (Ctrl+S). Manual paint and props stay intact."), controlPanel, bottom);
+        save_ = button(tr("Save Regions"), tr("Save regions and generate textures and objects from saved heights. Ctrl+S saves all project changes."), controlPanel, bottom);
         save_->setObjectName(QStringLiteral("regionSave"));
         connect(save_, &QPushButton::clicked, this, &RegionDialog::saveRegions);
-        auto *saveRegionsShortcut = new QShortcut(QKeySequence::Save, this);
-        connect(saveRegionsShortcut, &QShortcut::activated, this, &RegionDialog::saveRegions);
         unsaved_ = new QLabel(controlPanel);
         unsaved_->setObjectName(QStringLiteral("regionUnsaved"));
         unsaved_->setStyleSheet(QStringLiteral("QLabel { background: #ffcd72; color: #382600; padding: 3px 7px; border-radius: 3px; font-weight: bold; }"));
-        unsaved_->setToolTip(tr("The region draft is only in memory. Save Regions (Ctrl+S) writes it and generates textures and objects."));
+        unsaved_->setToolTip(tr("Save Regions writes this draft and generates textures and objects. Ctrl+S saves the entire project."));
         bottom->addWidget(unsaved_);
     }
     bottom->addStretch();
@@ -655,6 +719,30 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     regionTabs_->setTabToolTip(3, tr("Optionally apply climate and weather within the same areas."));
     sidebar->addWidget(regionTabs_);
 
+    // Keep failed preview feedback visible even when the controls scroll
+    // or a subsequent edit replaces the normal footer message.
+    regionPreviewWarning_ = new QLabel(panel);
+    regionPreviewWarning_->setObjectName(QStringLiteral("regionPreviewWarning"));
+    regionPreviewWarning_->setWordWrap(true);
+    regionPreviewWarning_->setTextFormat(Qt::RichText);
+    connect(regionPreviewWarning_,&QLabel::linkActivated,this,[this](const QString &link) {
+        const auto id = failedRule_["region"].toString();
+        for (int i = 0; i < regions_.size(); ++i) {
+            if (regions_.at(i)["id"].toString() != id) continue;
+            const auto index = failedRule_["index"].toInt(-1);
+            regionFilter_->clear();
+            list_->setCurrentRow(i);
+            regionTabs_->setCurrentIndex(2);
+            objectEditor_->selectRuleIndex(index);
+            if (link == "map") regionMap_->focusRegion(selectedAreaId());
+            return;
+        }
+    });
+    regionPreviewWarning_->setStyleSheet(QStringLiteral(
+            "QLabel { background: #ffcd72; color: #382600; padding: 3px 7px; border-radius: 3px; font-weight: bold; }"));
+    regionPreviewWarning_->hide();
+    sidebar->addWidget(regionPreviewWarning_);
+
     auto *scroll = new QScrollArea(panel);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
@@ -672,9 +760,7 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
     // Update throughout a drag, recording just the first pre-drag value
     // for Ctrl+Z. Both tabs control the same seed.
     auto ruleSliders = objectEditor_->findChildren<QSlider *>();
-    if (auto *seed = textureEditor_->findChild<QSlider *>("regionSeed_slider")) {
-        ruleSliders.append(seed);
-    }
+    ruleSliders.append(textureEditor_->findChildren<QSlider *>());
     for (auto *slider : ruleSliders) {
         connect(slider, &QSlider::sliderPressed, this, [this] {
             ruleSliderActive_ = true;
@@ -703,11 +789,8 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
         }
     };
     textureEditor_->changed = [this](const QString &field, const QJsonValue &value) {
-        if (field == "seed") {
-            editObjectRules(field, value);
-        } else {
-            editField(field, value);
-        }
+        editObjectRules(field, value);
+        if (field == "textures" && list_->currentRow() >= 0) objectEditor_->setRegion(regions_.at(list_->currentRow()).toObject());
     };
 
     auto *fields = new QFormLayout(general);
@@ -879,6 +962,19 @@ QHBoxLayout *RegionDialog::buildRegionControls(QVBoxLayout *sidebar, QVBoxLayout
             return;
         }
         const auto group = areaGroups(regions_.at(list_->currentRow()).toObject()).at(area_->currentIndex());
+        auto *fit = contours_->addAction(tr("Fit Area to Terrain"));
+        fit->setObjectName("regionFitTerrain");
+        connect(fit, &QAction::triggered, this, [this,group] {
+            const auto clipped = regionMap_->fitToTerrain(group);
+            if (clipped.isEmpty()) {
+                setRegionStatus(tr("Cannot fit this area without losing a contour. Edit its boundary first."));
+            } else if (clipped == group) {
+                setRegionStatus(tr("This area is already inside the terrain."));
+            } else {
+                applyBrushAreas(clipped,0,false);
+            }
+        });
+        contours_->addSeparator();
         for (int i = 0; i < group.size(); ++i) {
             auto *part = contours_->addAction(tr("Contour %1 · %2 vertices").arg(i + 1).arg(group.at(i).toArray().size()));
             part->setCheckable(true);
@@ -1021,7 +1117,11 @@ void RegionDialog::buildRenderMenus() {
         return action;
     };
     auto *file = menu(tr("&File"));
-    saveAction_ = command(file, terrainSave_, QStringLiteral("terrainSaveAction"), QKeySequence::Save);
+    if (auto *all = parentWidget() ? parentWidget()->findChild<QAction *>(QStringLiteral("projectSaveAll")) : nullptr) {
+        file->addAction(all);
+        file->addSeparator();
+    }
+    saveAction_ = command(file, terrainSave_, QStringLiteral("terrainSaveAction"));
     command(file, worldObjects_->findChild<QPushButton *>(QStringLiteral("propSave")), QStringLiteral("propSaveAction"));
     saveRegionsAction_ = file->addAction(tr("Save Regions"), this, [this] {
         if (regionPeer_ && regionPeer_->matchingScene()) {
@@ -1070,6 +1170,23 @@ void RegionDialog::buildRenderMenus() {
     });
     regionsAction_->setObjectName(QStringLiteral("renderRegions"));
     regionsAction_->setToolTip(tr("Edit areas, textures, objects, climate and weather for this level."));
+    auto *previewRule = view->addMenu(tr("Preview Rule"));
+    connect(view, &QMenu::aboutToShow, this, [this, previewRule] {
+        previewRule->setEnabled(regionPeer_ && regionPeer_->matchingScene() && regionPeer_->isVisible());
+    });
+    connect(previewRule, &QMenu::aboutToShow, this, [this, previewRule] {
+        previewRule->clear();
+        if (!regionPeer_ || !regionPeer_->matchingScene()) return;
+        auto *modes = regionPeer_->ruleView_;
+        for (int i = 0; i < modes->count(); ++i) {
+            auto *action = previewRule->addAction(modes->itemText(i));
+            action->setCheckable(true);
+            action->setChecked(modes->currentIndex() == i);
+            connect(action, &QAction::triggered, this, [this, i] {
+                if (regionPeer_ && regionPeer_->matchingScene()) regionPeer_->ruleView_->setCurrentIndex(i);
+            });
+        }
+    });
     regionOverlayAction_ = view->addAction(tr("Region Overlay"));
     regionOverlayAction_->setObjectName("renderRegionOverlay");
     regionOverlayAction_->setToolTip(tr("Show region areas in 3D without opening the Regions window. Ctrl+right-click an area to paint it. Esc exits painting."));
@@ -1248,7 +1365,7 @@ void RegionDialog::buildPropControls(QWidget *parent) {
                 propDragDelay_.start(0);
                 return;
             }
-            if (!worldObjects_->isEnabled() || worldObjects_->isHidden() || worldObjects_->hasPendingFields()) {
+            if (propBrushing_ || !worldObjects_->isEnabled() || worldObjects_->isHidden() || worldObjects_->hasPendingFields()) {
                 if (dropped) {
                     mapStatus_->setText(worldObjects_->hasPendingFields() ? tr("Apply or reset the transform before placing another object.") :
                             tr("Finish editing and turn off Landscape Editing (H) or region painting before dropping a model."));
@@ -1293,6 +1410,7 @@ void RegionDialog::applyPropState(qint64 sequence, const QJsonObject &state) {
     }
     propSequence_ = sequence;
     propDragging_ = state.value(QStringLiteral("gizmo_dragging")).toBool();
+    propBrushing_ = !state.value(QStringLiteral("object_brush")).toString().isEmpty();
     worldObjects_->apply(state);
     const auto items = state.value(QStringLiteral("items")).toArray();
     const QString selected = state.value(QStringLiteral("selected")).toString();
@@ -1335,7 +1453,7 @@ void RegionDialog::applyPropState(qint64 sequence, const QJsonObject &state) {
 
 void RegionDialog::refreshPropActions() {
     const bool landscape = landscapeAction_->isChecked() || sculptState_.value(QStringLiteral("enabled")).toBool();
-    const bool ready = previewReady_ && !regionPainting() && !landscape && !saving_ && !propDragging_ && propSequence_ >= 0 &&
+    const bool ready = previewReady_ && !regionPainting() && !landscape && !isSaving() && !propDragging_ && propSequence_ >= 0 &&
                        sculptCommand_ != QStringLiteral("brush") && pendingBrush_.isEmpty();
     const auto search = propFilter_->text().trimmed();
     bool anyHidden = false;
@@ -1353,20 +1471,20 @@ void RegionDialog::refreshPropActions() {
     if (!selected || !selected->isSelected()) {
         selected = propPicker_->selectedItems().value(0);
     }
-    const bool valid = ready && selected && !selected->isHidden();
+    const bool valid = ready && !propBrushing_ && selected && !selected->isHidden();
     const auto prop = valid ? propItems_.at(selected->data(0, AuthoringTree::orderRole).toInt()).toObject() : QJsonObject{};
-    propPicker_->setEnabled(ready);
+    propPicker_->setEnabled(ready && !propBrushing_);
     worldObjects_->setEnabled(ready);
     propFocus_->setEnabled(valid);
     propHide_->setEnabled(valid && !prop.value(QStringLiteral("hidden")).toBool());
     propIsolate_->setEnabled(valid && propItems_.size() > 1);
-    propShowAll_->setEnabled(ready && anyHidden);
+    propShowAll_->setEnabled(ready && !propBrushing_ && anyHidden);
     propLock_->setEnabled(valid);
     propLock_->setText(prop.value(QStringLiteral("locked")).toBool() ? tr("Unlock") : tr("Lock"));
-    propUnlockAll_->setEnabled(ready && anyLocked);
+    propUnlockAll_->setEnabled(ready && !propBrushing_ && anyLocked);
     propHint_->setText(regionPainting() ? tr("Press Esc to exit region painting and select props.") :
                        landscape ? tr("Turn off Landscape Editing (H) to select props.") :
-                       ready && propItems_.isEmpty() ? tr("Choose a base object to place the first prop.") :
+                       ready && !propBrushing_ && propItems_.isEmpty() ? tr("Choose a base object to place the first prop.") :
                        valid && prop.value(QStringLiteral("locked")).toBool() ? tr("Unlock this prop to use the viewport handles.") :
                        QString{});
     propHint_->setVisible(!propHint_->text().isEmpty());
@@ -1474,7 +1592,7 @@ void RegionDialog::buildSculptControls(QWidget *parent, QVBoxLayout *layout) {
     targets_ = new QListWidget(texture);
     targets_->setObjectName(QStringLiteral("landscapeTargets"));
     targets_->setAccessibleName(tr("Terrain textures"));
-    targets_->setToolTip(tr("Select a material for Paint. Tap Tab to switch modes or hold Tab during a left drag. Base restores the underlying ground. None disables painting."));
+    targets_->setToolTip(tr("Select a material for Paint. Tap Tab to switch modes or hold Tab during a left drag. Ctrl+right-click samples the surface. Shift removes that material. Base paints the ground material. Restore reveals the generated surface."));
     targets_->setMinimumHeight(124);
     targets_->setAlternatingRowColors(true);
     targets_->setSpacing(2);
@@ -1491,7 +1609,7 @@ void RegionDialog::buildSculptControls(QWidget *parent, QVBoxLayout *layout) {
     textureFields->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     textureLayout->addLayout(textureFields);
     opacity_ = number(textureFields, QStringLiteral("landscapeOpacity"), tr("Max Opacity (%)"),
-                      tr("Limit the weight added by painting. Stronger existing coverage is preserved. Erasing and restoring base ignore this limit."),
+                      tr("Limit the weight added by painting. Stronger existing coverage is preserved. Erasing and Restore ignore this limit."),
                       {0, 100, 1, 72}, 100, 0);
     connect(targets_, &QListWidget::currentRowChanged, this, [this] {
         updateTexturePreview();
@@ -1527,7 +1645,7 @@ void RegionDialog::buildSculptControls(QWidget *parent, QVBoxLayout *layout) {
     clearSelection_ = button(tr("Clear Selection"), tr("Remove the active edit mask. Undo restores it."), QStringLiteral("clear_selection"));
     row->addStretch();
     terrainDiscard_ = button(tr("Discard"), tr("Restore the last published terrain and clear terrain stroke history."), QStringLiteral("discard"));
-    terrainSave_ = button(tr("Save Terrain"), tr("Bake changed terrain cells, collision and distant terrain (Ctrl+S). Keep the view and undo history open."), QStringLiteral("save"));
+    terrainSave_ = button(tr("Save Terrain"), tr("Bake changed terrain cells, collision and distant terrain. Ctrl+S saves the entire project."), QStringLiteral("save"));
     auto *off = new QPushButton(tr("Close Landscape Editing (H)"), parent);
     off->setToolTip(tr("Return to navigation and prop selection. Keep the terrain draft and history in this session (H)."));
     connect(off, &QPushButton::clicked, parent, &QWidget::close);
@@ -1586,7 +1704,10 @@ void RegionDialog::readLandscapeState() {
                 const auto row = value.toObject();
                 const auto id = row.value(QStringLiteral("key")).toString();
                 const auto texture = row.value(QStringLiteral("texture")).toString();
-                auto label = tr("%1  ·  %2").arg(row.value(QStringLiteral("name")).toString(), id);
+                const auto name = row.value(QStringLiteral("name")).toString();
+                const bool generated = id.startsWith(QStringLiteral("@generated:"));
+                auto label = id == QStringLiteral("@restore") ? tr("Restore  ·  original surface") :
+                             tr("%1  ·  %2").arg(name, generated ? tr("Generated") : id);
                 if (!texture.isEmpty()) {
                     label += u'\n' + QFileInfo(texture).fileName();
                 }
@@ -1666,9 +1787,9 @@ void RegionDialog::updateTexturePreview() {
     auto *item = targets_->currentItem();
     auto path = item ? item->data(Qt::UserRole + 1).toString() : QString{};
     const bool paint = targets_->currentRow() > 0;
-    const bool base = paint && item->data(Qt::UserRole).toString() == QStringLiteral("base");
-    paintOptions_->setBaseTarget(base);
-    opacity_->parentWidget()->setEnabled(paint && !base && paintOptions_->tool() == QStringLiteral("paint"));
+    const bool restore = paint && item->data(Qt::UserRole).toString() == QStringLiteral("@restore");
+    paintOptions_->setBaseTarget(restore);
+    opacity_->parentWidget()->setEnabled(paint && !restore && paintOptions_->tool() == QStringLiteral("paint"));
     const QString title = paint ? item->data(Qt::UserRole + 3).toString() : QString{};
     const QString material = paint ? item->data(Qt::UserRole + 2).toString() : QString{};
     if (!material.isEmpty() && path.isEmpty()) {
@@ -1705,9 +1826,7 @@ void RegionDialog::readSculptState() {
     const qint64 shortcut = readJson(previewSession_->filePath(QStringLiteral("save_shortcut.json"))).value(QStringLiteral("sequence")).toInteger();
     if (shortcut > saveShortcut_) {
         saveShortcut_ = shortcut;
-        if (terrainSave_->isEnabled()) {
-            sendSculptCommand(QStringLiteral("save"));
-        }
+        QTimer::singleShot(0, this, &RegionDialog::requestSaveAll);
     }
 }
 
@@ -1785,27 +1904,26 @@ void RegionDialog::finishTerrainSave(const QJsonObject &response) {
     if (regionPeer_) {
         regionPeer_->refreshActions();
     }
-    const auto closing = closeAfterSave_;
-    closeAfterSave_.clear();
     if (!response.value(QStringLiteral("ok")).toBool() || response.value(QStringLiteral("dirty")).toBool(true)) {
         QString reason = response.value(QStringLiteral("error")).toString();
         if (reason.isEmpty()) {
             reason = tr("The renderer did not confirm the terrain save. Check the terrain and try again.");
         }
         mapStatus_->setText(reason);
-        QMessageBox::warning(RenderWindow::instance(), tr("Terrain not saved"), reason);
+        if (saveCompletion_) {
+            completeSave(false, reason);
+        } else {
+            QMessageBox::warning(RenderWindow::instance(), tr("Terrain not saved"), reason);
+        }
         return;
     }
+    if (regionPeer_ && regionPeer_->matchingScene()) regionPeer_->refreshRulePreview();
     if (terrainSaved) {
         terrainSaved();
     }
     // A stroke after the bake can already have a higher sequence than the reply.
-    if (closing && !sculptState_.value(QStringLiteral("dirty")).toBool(true)) {
-        QTimer::singleShot(0, this, [closing] {
-            if (closing) {
-                closing->close();
-            }
-        });
+    if (saveCompletion_ && sculptState_.value(QStringLiteral("dirty")).toBool(true)) {
+        completeSave(false, tr("The terrain changed during the bake. Save again to include the latest edits."));
     }
 }
 
@@ -1831,49 +1949,152 @@ void RegionDialog::resumeAfterAssignment(const QString &level) {
     }
 }
 
-bool RegionDialog::allowClose(QWidget *closingWindow) {
-    readSculptState();
-    if (saving_) {
-        if (closingWindow) {
-            closeAfterSave_ = closingWindow;
+void RegionDialog::requestSaveAll() {
+    if (objectEditor_ && (!objectEditor_->acceptConditionEdit() || !textureEditor_->acceptConditionEdit())) return;
+    if (saveAllRequested) {
+        saveAllRequested();
+    }
+}
+
+void RegionDialog::syncSaveState() {
+    if (regionMap_) {
+        if (matchingScene()) {
+            regionPeer_->readRegionStrokes();
         }
-        mapStatus_->setText(tr("Waiting for the terrain bake to finish…"));
-        return false;
+        return;
     }
-    if (historyChangePending()) {
-        mapStatus_->setText(tr("Wait for the terrain command to finish before closing."));
-        return false;
-    }
-    if (previewAction_ == QStringLiteral("props") || !pendingCommands_.isEmpty()) {
-        mapStatus_->setText(tr("Wait for the pending edit to finish before closing."));
-        return false;
-    }
-    if (previewReady_ && previewSession_ && worldObjects_) {
+    if (previewReady_ && previewSession_) {
+        readRegionStrokes();
+        readSculptState();
+        readHistoryShortcuts();
         const auto props = readJson(previewSession_->filePath(QStringLiteral("props.json")));
         applyPropState(props.value(QStringLiteral("sequence")).toInteger(-1), props.value(QStringLiteral("state")).toObject());
     }
-    if (propDragging_) {
-        releasePreviewInput();
-        mapStatus_->setText(tr("Finish the object transform or press Esc before closing."));
+}
+
+bool RegionDialog::hasUnsavedChanges() const {
+    if (regionMap_) {
+        return dirty_ || regionMap_->draftModified() || hasPendingStroke();
+    }
+    // A pick, focus, visibility or brush-setting command changes only the
+    // preview. Wait for in-flight edits that can actually alter the world.
+    const auto editsProps = [](const QString &command) {
+        return command == "transform" || command == "delete" || command == "duplicate" || command == "drop" ||
+               command == "snap" || command == "restore_generated";
+    };
+    return sculptState_.value("dirty").toBool() || sculptState_.value("active").toBool() || propDragging_ ||
+            (worldObjects_ && worldObjects_->dirty()) || historyChangePending() ||
+            editsProps(propCommand_) || std::any_of(pendingCommands_.cbegin(), pendingCommands_.cend(), [&](const QJsonObject &request) {
+                return request.value("action") == "props" && editsProps(request.value("command").toString());
+            });
+}
+
+bool RegionDialog::isSaving() const {
+    return saving_ || saveAfterStroke_ || propCommand_ == "save" || bool(saveCompletion_) ||
+            std::any_of(pendingCommands_.cbegin(), pendingCommands_.cend(), [](const QJsonObject &request) {
+                return request.value("action") == "props" && request.value("command") == "save";
+            });
+}
+
+void RegionDialog::saveChanges(SaveResult done) {
+    if (saveCompletion_) {
+        done(false, tr("A save is already running for this window."));
+        return;
+    }
+    syncSaveState();
+    saveCompletion_ = std::move(done);
+    if (saving_ || saveAfterStroke_) {
+        return; // Attach to the manual save already in progress.
+    }
+    if (!hasUnsavedChanges() && propCommand_ != "save" && pendingCommands_.isEmpty()) {
+        completeSave(true);
+    } else if (regionMap_) {
+        saveRegions();
+    } else {
+        refreshActions();
+        advanceSceneSave();
+    }
+}
+
+void RegionDialog::advanceSceneSave() {
+    if (!saveCompletion_ || saving_ || !previewAction_.isEmpty()) {
+        return;
+    }
+    if (!previewReady_ || !previewSession_) {
+        completeSave(false, tr("The 3D view is not ready to save."));
+        return;
+    }
+    if (!pendingCommands_.isEmpty() || !pendingBrush_.isEmpty()) {
+        dispatchOverlay();
+        return;
+    }
+    // Let the worker commit or cancel the live stroke before checking dirty
+    // flags. pollPreview() calls us again on the next status update.
+    if (propDragging_ || sculptState_.value("active").toBool()) {
+        mapStatus_->setText(tr("Release the mouse button to finish the stroke and save."));
+        return;
+    }
+    if (sculptState_.value("dirty").toBool()) {
+        sendSculptCommand(QStringLiteral("save"));
+    } else if (worldObjects_->hasPendingFields()) {
+        requestPreview(QStringLiteral("props"), worldObjects_->pendingTransform());
+    } else if (worldObjects_->dirty()) {
+        requestPreview(QStringLiteral("props"), {{"command", "save"}});
+    } else {
+        completeSave(true);
+    }
+}
+
+void RegionDialog::completeSave(bool ok, const QString &message) {
+    if (auto done = std::exchange(saveCompletion_, {})) {
+        refreshActions();
+        done(ok, message);
+    }
+}
+
+void RegionDialog::discardChanges() {
+    if (regionMap_) {
+        disableRegionOverlay();
+        syncRegionDraft(true);
+    } else {
+        stopPreview();
+    }
+}
+
+bool RegionDialog::allowClose(QWidget *closingWindow) {
+    syncSaveState();
+    if (saveCompletion_) {
         return false;
     }
-    if (worldObjects_ && worldObjects_->dirty() &&
-            QMessageBox::question(RenderWindow::instance(), tr("Unsaved World Objects"),
-                    tr("Discard unsaved object placements and transforms? Choose Cancel to return to the Props window and save them."),
-                    QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Discard) {
-        return false;
-    }
-    if (!sculptState_.value(QStringLiteral("dirty")).toBool()) {
+    if (!hasUnsavedChanges() && !isSaving()) {
         return true;
     }
-    const auto answer = QMessageBox::question(RenderWindow::instance(), tr("Unsaved Terrain"),
-            tr("Save the terrain changes before leaving this session?"),
-            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
-    if (answer == QMessageBox::Save) {
-        closeAfterSave_ = closingWindow;
-        sendSculptCommand(QStringLiteral("save"));
+    QWidget *parent = regionMap_ && isVisible() ? this : static_cast<QWidget *>(RenderWindow::instance());
+    if (!isSaving()) {
+        const auto title = regionMap_ ? tr("Unsaved Regions") : tr("Unsaved World Changes");
+        const auto message = regionMap_ ? tr("Save region changes in %1 and generate textures and objects before closing?") :
+                tr("Save terrain and object changes in %1 before leaving the 3D view?");
+        const auto answer = QMessageBox::question(parent, title, message.arg(loadedLevel_.section('/', -1)),
+                QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+        if (answer != QMessageBox::Save) {
+            return answer == QMessageBox::Discard;
+        }
     }
-    return answer == QMessageBox::Discard;
+    const QPointer<QWidget> target = closingWindow;
+    saveChanges([this, target](bool ok, const QString &message) {
+        if (!ok) {
+            if (regionMap_) {
+                show();
+                raise();
+            }
+            QMessageBox::warning(regionMap_ ? this : static_cast<QWidget *>(RenderWindow::instance()), tr("Changes not saved"), message);
+            return;
+        }
+        if (target) {
+            QTimer::singleShot(0, target, &QWidget::close);
+        }
+    });
+    return false;
 }
 
 void RegionDialog::previewTerrainMaterial(const QJsonObject &context, const QString &path, const QString &revision,
@@ -2019,6 +2240,96 @@ void RegionDialog::setRegionStatus(const QString &message) {
     }
 }
 
+void RegionDialog::showRegionPreviewResult(const QJsonObject &result) {
+    if (ruleView_ && ruleView_->currentIndex() && result.contains("diagnostics")) {
+        const auto parts = result["diagnostics"].toArray();
+        regionMap_->setDiagnostics(parts,lastInspect_["view"].toString(),ruleOpacity_->value()/100.);
+        if (itemPreviewStatus_) {
+            if (auto *picker = itemPreviewStatus_->window()->findChild<QComboBox *>("conditionCorner")) {
+                const auto corners = regionMap_->cornerPoints();
+                const auto previous = picker->currentData();
+                if (!corners.isEmpty()) {
+                    const QSignalBlocker block(picker);
+                    while (picker->count() > 2) picker->removeItem(picker->count() - 1);
+                    for (const auto &point : corners)
+                        picker->addItem(tr("#%1   X %2   Z %3").arg(picker->count()-1).arg(point.x(),0,'f',2).arg(point.y(),0,'f',2),
+                                        QJsonArray{point.x(),point.y()});
+                    const auto idx = picker->findData(previous);
+                    // Commit the resolved coordinates, independent of vertex order.
+                    picker->setCurrentIndex(previous.toString() == "first" ? 2 : qMax(0,idx));
+                }
+            }
+        }
+        int attempts = 0, accepted = 0, overlaps = 0, eligible = 0;
+        QJsonObject probe;
+        QString missing;
+        double raw = std::numeric_limits<double>::quiet_NaN();
+        for (const auto &part : parts) {
+            const auto stats = part.toObject()["cost"].toObject();
+            if (part.toObject().contains("probe")) probe = part.toObject()["probe"].toObject();
+            if (part.toObject().contains("reason")) missing = part.toObject()["reason"].toString();
+            eligible += stats["eligible"].toInt();
+            attempts += stats["attempts"].toInt();
+            accepted += stats["instances"].toInt();
+            overlaps += stats["overlaps"].toInt();
+        }
+        auto label = parts.isEmpty() ? tr("No samples") : (result["exact"].toBool() ? tr("Full Quality · saved heights") : tr("Draft Preview"));
+        if (matchingScene() && regionPeer_->sculptState_["dirty"].toBool()) label = tr("Using saved heights · sculpt pending");
+        label += tr(" · %1 partitions").arg(parts.size());
+        if (!attempts && !missing.isEmpty()) label += " · " + missing;
+        if (attempts) label += tr(" · %1 attempts · %2 eligible · %3 accepted · %4 spacing rejects").arg(attempts).arg(eligible).arg(accepted).arg(overlaps);
+        if (!probe.isEmpty()) {
+            const auto stats = label;
+            label = tr("X %1 Z %2 · %3° · %4 m · %5").arg(probe["x"].toDouble(),0,'f',2)
+                .arg(probe["z"].toDouble(),0,'f',2).arg(probe["slope"].toDouble(),0,'f',1)
+                .arg(probe["height"].toDouble(),0,'f',2).arg(probe["reason"].toString());
+            if (probe.contains("available"))
+                label += tr("Available %1% · transferred %2% · final %3% · composite %4%")
+                    .arg(qRound(probe["available"].toDouble()*100)).arg(qRound(probe["transferred"].toDouble()*100))
+                    .arg(qRound(probe["result"].toDouble()*100)).arg(qRound(probe["composite"].toDouble()*100));
+            if (probe.contains("before"))
+                label += tr(" · before stamps %1%").arg(qRound(probe["before"].toDouble()*100));
+            if (probe.contains("manual"))
+                label += tr(" · manual cover %1%").arg(qRound(probe["manual"].toDouble()*100));
+            if (probe.contains("visible_generated"))
+                label += tr(" · visible generated %1%").arg(qRound(probe["visible_generated"].toDouble()*100));
+            const auto terms = probe["terms"].toArray();
+            if (termIndex_ >= 0 && termIndex_ < terms.size()) {
+                const auto term = terms.at(termIndex_).toObject();
+                raw = term["raw"].toDouble(raw);
+                label += tr(" · %1 %2 ×%3").arg(term["function"].toString(),term["match"].toBool()
+                        ? QString::number(raw,'g',5) : tr("No match")).arg(term["factor"].toDouble(),0,'f',2);
+            }
+            label += " · " + stats;
+        }
+        objectEditor_->setProbeValue(raw);
+        textureEditor_->setProbeValue(raw);
+        ruleInfo_->setText(label);
+        ruleInfo_->setToolTip(label);
+        updateItemPreviewStatus(label);
+    }
+    const auto message = result.value("message").toString(result.value("error").toString(tr("The 3D preview could not update.")));
+    if (result.value("ok").toBool(!result.contains("error"))) {
+        regionPreviewWarning_->hide();
+    } else {
+        QString warning = tr("3D preview out of date · Showing previous preview");
+        if (ruleInfo_) ruleInfo_->setText(warning + " · " + message);
+        updateItemPreviewStatus(message);
+        if (result.value("restored").toBool()) {
+            warning = tr("3D preview failed · Saved terrain restored");
+        } else if (result.value("objects_updated").toBool()) {
+            warning = tr("Objects updated · Ground Texture incomplete");
+        }
+        failedRule_ = result["failure"].toObject()["dominant"].toObject();
+        if (!failedRule_.isEmpty()) warning += tr(" · <a href='rule'>Show rule</a> · <a href='map'>Show on map</a>");
+        regionPreviewWarning_->setText(warning);
+        regionPreviewWarning_->setToolTip(QStringLiteral("<qt>%1</qt>").arg(message.toHtmlEscaped()));
+        regionPreviewWarning_->setAccessibleDescription(message);
+        regionPreviewWarning_->show();
+    }
+    setRegionStatus(message);
+}
+
 void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation) {
     loading_ = false;
     saving_ = false;
@@ -2033,10 +2344,14 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
             selectPath(level_, loadedLevel_);
         }
         refreshActions();
+        if (saveOperation) {
+            completeSave(false, status_->text());
+        }
         return;
     }
     const QString level = response.value("level").toString();
     const bool sameLevel = level == loadedLevel_;
+    regionPreviewWarning_->hide();
     if (matchingScene()) {
         if (saveOperation && response.value("generated").toBool()) {
             regionPeer_->resetRegionDraftQueue();
@@ -2056,6 +2371,12 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
     mapReady_ = regionMap_->setGrid(response.value("grid").toObject(), !sameLevel || !mapReady_);
     updateMapHint();
     setTextureSets(response.value("texture_sets").toArray());
+    if (response.contains("condition_catalog")) {
+        const auto catalog = response.value("condition_catalog").toArray();
+        textureEditor_->setConditionCatalog(catalog);
+        objectEditor_->setConditionCatalog(catalog);
+    }
+    stopMapWorker();
     if (!objectCatalogueProvided_ && response.contains("object_assets")) {
         objectEditor_->setAssets(response.value("object_assets").toArray());
     }
@@ -2103,6 +2424,7 @@ void RegionDialog::receiveLevel(const QJsonObject &response, bool saveOperation)
         if (terrainSaved) {
             terrainSaved();
         }
+        completeSave(true);
     } else {
         setRegionStatus(regions_.isEmpty() ? tr("Choose New Region to draw your first area.") :
                 regions_.size() == 1 ? tr("1 region loaded.") : tr("%1 regions loaded.").arg(regions_.size()));
@@ -2124,6 +2446,17 @@ void RegionDialog::setTextureSets(const QJsonArray &materials) {
 }
 
 void RegionDialog::saveRegions() {
+    publishRegions();
+    if (saveCompletion_ && !saving_ && !saveAfterStroke_) {
+        completeSave(false, regionMap_->isDrawing() ? tr("Finish the boundary with at least three valid points.") : status_->text());
+    }
+}
+
+void RegionDialog::publishRegions() {
+    if (!objectEditor_->acceptConditionEdit() || !textureEditor_->acceptConditionEdit()) return;
+    if (saving_) {
+        return;
+    }
     if (matchingScene()) {
         regionPeer_->readRegionStrokes();
     }
@@ -2232,10 +2565,7 @@ void RegionDialog::closeEvent(QCloseEvent *event) {
         QDialog::closeEvent(event);
         return;
     }
-    if (matchingScene()) {
-        regionPeer_->readRegionStrokes();
-    }
-    if (saving_ || !confirmDiscard()) {
+    if (!allowClose(this)) {
         event->ignore();
         return;
     }
@@ -2245,23 +2575,16 @@ void RegionDialog::closeEvent(QCloseEvent *event) {
 }
 
 void RegionDialog::reject() {
-    if (mode_ == Mode::Scene ? !allowClose(this) : saving_) {
+    if (!allowClose(this)) {
         return;
     }
-    if (matchingScene()) {
-        regionPeer_->readRegionStrokes();
-    }
-    if (confirmDiscard()) {
-        disableRegionOverlay();
-        syncRegionDraft(true);
-        stopPreview();
-        if (mode_ == Mode::Scene) {
-            if (auto *render = RenderWindow::instance()) {
-                render->release(this);
-            }
+    discardChanges();
+    if (mode_ == Mode::Scene) {
+        if (auto *render = RenderWindow::instance()) {
+            render->release(this);
         }
-        QDialog::reject();
     }
+    QDialog::reject();
 }
 
 void RegionDialog::rebuildRegionList(const QString &preferred) {
@@ -2319,6 +2642,10 @@ void RegionDialog::revealRegion(int row) {
 }
 
 void RegionDialog::selectRegion(int index) {
+    pendingField_.clear();
+    textureEditor_->setConditionRegions(regions_);
+    objectEditor_->setConditionRegions(regions_);
+    if (ruleView_->currentIndex()) QTimer::singleShot(0,this,&RegionDialog::refreshRulePreview);
     const QScopedValueRollback update(populating_, true);
     const QJsonObject region = index < 0 ? QJsonObject{} : regions_.at(index).toObject();
     name_->setText(region.value(QStringLiteral("name")).toString());
@@ -2490,7 +2817,7 @@ void RegionDialog::refreshActions() {
         const auto region = selected ? regions_.at(list_->currentRow()).toObject() : QJsonObject{};
         addArea_->setEnabled(editable && 1 + region.value("areas").toArray().size() < maxAreas_);
         const bool outline = selected && area_->currentData(Qt::UserRole + 2).toInt() >= 3;
-        auto *menu = outline && area_->currentData(Qt::UserRole + 1).toInt() > 1 ? contours_ : nullptr;
+        auto *menu = outline ? contours_ : nullptr;
         if (draw_->menu() != menu) {
             draw_->setMenu(menu);
         }
@@ -2547,10 +2874,6 @@ void RegionDialog::refreshActions() {
         const bool dirty = sculptState_.value(QStringLiteral("dirty")).toBool();
         terrainSave_->setEnabled(previewReady_ && !saving_ && !historyChangePending() && dirty);
         terrainDiscard_->setEnabled(terrainSave_->isEnabled());
-        if (painting != saveAction_->shortcut().isEmpty()) {
-            saveAction_->setShortcut(painting ? QKeySequence{} : QKeySequence(QKeySequence::Save));
-            saveRegionsAction_->setShortcut(painting ? QKeySequence(QKeySequence::Save) : QKeySequence{});
-        }
         saveAction_->setEnabled(!painting && terrainSave_->isEnabled());
         undoAction_->setEnabled(painting ? regionPeer_->undoBoundary_->isEnabled() : terrainUndo_->isEnabled());
         redoAction_->setEnabled(painting ? regionPeer_->redoBoundary_->isEnabled() : terrainRedo_->isEnabled());
@@ -2574,6 +2897,9 @@ void RegionDialog::refreshActions() {
 }
 
 bool RegionDialog::eventFilter(QObject *watched, QEvent *event) {
+    if (comparing_ && watched->objectName() == "ruleCompare" &&
+            (event->type() == QEvent::FocusOut || event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Hide))
+        releaseComparison();
     if (watched == regionMap_ && event->type() == QEvent::Resize) {
         const auto width = regionMap_->width();
         if (mapReady_) {
@@ -2725,6 +3051,7 @@ void RegionDialog::stopPreview() {
     updatedTextureSets_.clear();
     regionPending_ = false;
     regionSequence_ = 0;
+    cornerSequence_ = 0;
     regionPickSequence_ = -1;
     regionOpenSequence_ = 0;
     ++regionRevision_;
@@ -2732,12 +3059,13 @@ void RegionDialog::stopPreview() {
     previewAction_.clear();
     if (landscapeAction_ && RenderWindow::instance()) {
         saving_ = false;
-        closeAfterSave_.clear();
+        propCommand_.clear();
         sculptCommand_.clear();
         saveShortcut_ = 0;
         historyShortcut_ = 0;
         propSequence_ = -1;
         propDragging_ = false;
+        propBrushing_ = false;
         landscapeSequence_ = -1;
         landscapeToggle_ = 0;
         cellBordersToggle_ = 0;
@@ -2763,6 +3091,8 @@ void RegionDialog::stopPreview() {
     if (regionPeer_) {
         regionPeer_->disableRegionOverlay();
         regionPeer_->refreshActions();
+        if (regionPeer_->ruleView_ && regionPeer_->ruleView_->currentIndex())
+            QTimer::singleShot(0, regionPeer_, &RegionDialog::refreshRulePreview);
     }
     if (auto *render = RenderWindow::instance()) {
         // Detach before the worker exits and Windows can reuse its handle.
@@ -2771,6 +3101,7 @@ void RegionDialog::stopPreview() {
     previewWindow_ = 0;
     previewRendering_ = true;
     requestId_ = 0;
+    unsentPreview_.clear();
     focusRevision_ = -1;
     releasePending_ = false;
     if (previewProcess_.state() != QProcess::NotRunning) {
@@ -2784,6 +3115,7 @@ void RegionDialog::stopPreview() {
 }
 
 void RegionDialog::failPreview(const QString &message) {
+    completeSave(false, message);
     stopPreview();
     const QString diagnostics = QString::fromUtf8(diagnostics_).trimmed();
     mapStatus_->setText(diagnostics.isEmpty() ? message : message + QStringLiteral("\n") + diagnostics.right(350));
@@ -2879,13 +3211,24 @@ void RegionDialog::pollPreview() {
         releasePreviewInput();
     }
     if (!previewAction_.isEmpty()) {
-        const QJsonObject response = readJson(previewSession_->filePath(QStringLiteral("response.json")));
+        QJsonObject response;
+        if (!unsentPreview_.isEmpty() && !sendPreviewPayload()) {
+            if (sendAttempts_ < 12) return;
+            // No command was published. Keep the viewport, camera and draft alive.
+            unsentPreview_.clear();
+            if (previewAction_ == "visibility") previewRendering_ = !previewRendering_;
+            response = {{"id", requestId_}, {"ok", false},
+                {"error", tr("Could not send %1 to the renderer. Preview remains open.").arg(previewAction_)}};
+        } else {
+            response = readJson(previewSession_->filePath(QStringLiteral("response.json")));
+        }
         if (response.value(QStringLiteral("id")).toInteger(-1) == requestId_) {
             previewTimeout_.stop();
             const QString completed = std::move(previewAction_);
             previewAction_.clear();
             const bool terrainSave = sculptCommand_ == QStringLiteral("save");
             const bool brush = sculptCommand_ == QStringLiteral("brush");
+            const auto propCommand = std::exchange(propCommand_, {});
             sculptCommand_.clear();
             if (completed == QStringLiteral("sculpt")) {
                 // The reply and progress snapshot travel through separate files.
@@ -2901,6 +3244,15 @@ void RegionDialog::pollPreview() {
             }
             if (terrainSave) {
                 finishTerrainSave(response);
+            } else if (saveCompletion_ && ((completed == "props" || completed == "sculpt") && !response.value("ok").toBool())) {
+                const auto error = response.value("error").toString(tr("The renderer did not confirm the changes."));
+                mapStatus_->setText(error);
+                completeSave(false, error);
+            } else if (saveCompletion_ && propCommand == "save" &&
+                       (response.value("objects_dirty").toBool(true) || worldObjects_->dirty())) {
+                completeSave(false, tr("Object changes remain unsaved. Check the Props window and save again."));
+            } else if (saveCompletion_ && propCommand == "transform" && worldObjects_->hasPendingFields()) {
+                completeSave(false, tr("The renderer did not apply the object transform. Check the values in Props."));
             } else if (!response.value(QStringLiteral("ok")).toBool()) {
                 mapStatus_->setText(response.value(QStringLiteral("error")).toString(tr("The preview action failed.")));
                 if (completed == QStringLiteral("region_draft") && sentDraftId_ == requestId_) {
@@ -2911,8 +3263,10 @@ void RegionDialog::pollPreview() {
                 if (currentDraft) {
                     draftRequestId_ = -1;
                 }
-                if ((completed == QStringLiteral("region_generated") || currentDraft ||
-                        (completed == QStringLiteral("region_overlay") && !regionPending_)) && regionPeer_) {
+                if ((completed == QStringLiteral("region_generated") || currentDraft) &&
+                        regionPeer_ && regionPeer_->matchingScene()) {
+                    regionPeer_->showRegionPreviewResult(response);
+                } else if (completed == QStringLiteral("region_overlay") && !regionPending_ && regionPeer_) {
                     regionPeer_->status_->setText(mapStatus_->text());
                 }
             } else if (completed == QStringLiteral("terrain_material")) {
@@ -2926,34 +3280,33 @@ void RegionDialog::pollPreview() {
             refreshActions();
         }
     }
+    advanceSceneSave();
     dispatchOverlay();
 }
 
+bool RegionDialog::sendPreviewPayload() {
+    ++sendAttempts_;
+    QSaveFile request(previewSession_->filePath(QStringLiteral("request.json")));
+    if (!request.open(QIODevice::WriteOnly) || request.write(unsentPreview_) != unsentPreview_.size() || !request.commit())
+        return false;
+    unsentPreview_.clear();
+    return true;
+}
+
 bool RegionDialog::requestPreview(const QString &action, QJsonObject data) {
-    if (!previewReady_ || !previewAction_.isEmpty()) {
+    if (!previewReady_ || !previewSession_ || !previewAction_.isEmpty()) {
         return false;
     }
     data.insert(QStringLiteral("action"), action);
     data.insert(QStringLiteral("id"), ++requestId_);
-    QSaveFile request(previewSession_->filePath(QStringLiteral("request.json")));
-    const QByteArray payload = QJsonDocument(data).toJson(QJsonDocument::Compact);
-    if (!request.open(QIODevice::WriteOnly) || request.write(payload) != payload.size() || !request.commit()) {
-        if (mode_ == Mode::Scene && (saving_ || sculptState_.value(QStringLiteral("dirty")).toBool())) {
-            const QString reason = tr("Could not send the command to the renderer. The terrain draft is still open. Try again.");
-            if (saving_) {
-                finishTerrainSave({{QStringLiteral("error"), reason}});
-            } else {
-                mapStatus_->setText(reason);
-            }
-            refreshActions();
-            return false;
-        }
-        failPreview(tr("Could not send settings to the Godot preview."));
-        return false;
-    }
+    // Retry only unpublished bytes with the same ID, never a committed save.
+    unsentPreview_ = QJsonDocument(data).toJson(QJsonDocument::Compact);
+    sendAttempts_ = 0;
+    sendPreviewPayload();
     previewAction_ = action;
+    propCommand_ = action == QStringLiteral("props") ? data.value(QStringLiteral("command")).toString() : QString{};
     sculptCommand_ = action == QStringLiteral("sculpt") ? data.value(QStringLiteral("command")).toString() : QString{};
-    if (sculptCommand_ == QStringLiteral("save")) {
+    if (sculptCommand_ == QStringLiteral("save") || propCommand_ == QStringLiteral("save")) {
         previewTimeout_.stop(); // A long bake must never kill the publishing process.
     } else {
         previewTimeout_.start();
@@ -3218,6 +3571,9 @@ void RegionDialog::readRegionStrokes() {
         }
         if (!stroke.value("error").toString().isEmpty()) {
             editor->setRegionStatus(stroke.value("error").toString());
+        } else if (command == "save") {
+            // Finish consuming this batch before publishing its last stroke.
+            QTimer::singleShot(0, this, &RegionDialog::requestSaveAll);
         } else if (command == "pick" && !id.isEmpty()) {
             if (editor->hasPendingStroke()) {
                 regionPending_ = true;
@@ -3230,13 +3586,6 @@ void RegionDialog::readRegionStrokes() {
             }
         } else if (id.isEmpty() || regionOverlay_.value("selected") != id || editor->selectedAreaId() != id || !regionPainting()) {
             continue;
-        } else if (command == "save") {
-            // Finish consuming this batch before publishing its last stroke.
-            QTimer::singleShot(0, editor, [editor, level = loadedLevel_] {
-                if (editor->loadedLevel_ == level && editor->matchingScene() && !editor->loading_) {
-                    editor->saveRegions();
-                }
-            });
         } else if (!command.isEmpty()) {
             editor->regionCommand(command);
         } else if (stroke.value("area_polygons").isArray()) {
@@ -3489,6 +3838,7 @@ void RegionDialog::startMapBrush() {
             if (!error.isEmpty()) {
                 saveAfterStroke_ = false;
                 setRegionStatus(error);
+                completeSave(false, error);
             } else {
                 applyBrushAreas(polygons, selected, false);
             }
@@ -3510,6 +3860,7 @@ void RegionDialog::applyBrushAreas(const QJsonArray &polygons, int selected, boo
     const auto reject = [this] {
         setRegionStatus(tr("The brush result does not match the selected area or exceeds the contour limit."));
         saveAfterStroke_ = false;
+        completeSave(false, status_->text());
     };
     if (row < 0 || active < 0 || selected < 0 || selected >= polygons.size()) {
         reject();
@@ -3548,6 +3899,9 @@ void RegionDialog::updateRegionDirty() {
 }
 
 void RegionDialog::resetRegionDraftQueue() {
+    if (regionPeer_ && regionPeer_->matchingScene()) {
+        regionPeer_->regionPreviewWarning_->hide();
+    }
     regionDraftDelay_.stop();
     draftRequestId_ = -1;
     draftSent_ = false;
@@ -3558,11 +3912,61 @@ void RegionDialog::resetRegionDraftQueue() {
 }
 
 void RegionDialog::syncRegionDraft(bool discard) {
+    if (!regionMap_ || (comparing_ && !discard)) return;
+    const int row = list_->currentRow();
+    const bool objects = regionTabs_->currentIndex() == 2;
+    const int index = objects ? objectEditor_->selectedRuleIndex() : textureEditor_->selectedRuleIndex();
+    const QString key = objects ? "objects" : "textures";
+    QJsonArray rows = regions_;
+    QJsonObject inspect;
+    if (!discard && row >= 0 && row < rows.size() && (objects || regionTabs_->currentIndex() == 1)) {
+        auto record = rows.at(row).toObject();
+        auto rules = record[key].toArray();
+        if (index >= 0 && index < rules.size()) {
+            if (ruleView_->currentIndex() && pendingField_ == "objects") {
+                record.insert(key,pendingValue_);
+                rows.replace(row,record);
+            } else if (ruleView_->currentIndex() && !pendingField_.isEmpty()) {
+                auto rule = rules.at(index).toObject();
+                rule.insert(pendingField_,pendingValue_);
+                rules.replace(index,rule);
+                record.insert(key,rules);
+                rows.replace(row,record);
+            }
+            if (ruleView_->currentIndex()) {
+                inspect = {{"region",record["id"]},{"objects",objects},{"index",index},{"term",termIndex_},
+                    {"pin",regionMap_->pin()},{"opacity",ruleOpacity_->value()/100.},{"view",ruleView_->currentData().toString()}};
+            }
+        }
+    }
+    const bool active = !discard && (landscapeDirty_ || !inspect.isEmpty());
+    const bool exact = refined_;
+    refined_ = false;
+    if (!exact) {
+        refinement_.stop();
+        if (active) refinement_.start(250);
+    }
+    ruleInfo_->setVisible(!inspect.isEmpty());
+    if (inspect.isEmpty()) regionMap_->setDiagnostics({}, {}, 0);
+    else {
+        ruleInfo_->setText(exact ? tr("Refining · using saved heights…") : tr("Draft Preview · previous result until ready…"));
+        ruleInfo_->setToolTip(ruleInfo_->text());
+        updateItemPreviewStatus(ruleInfo_->text());
+    }
+    QJsonObject request{{"level",loadedLevel_},{"active",true},{"unified_regions",rows},{"inspect",inspect},{"exact",exact}};
+    const bool changedView = inspect != lastInspect_;
+    lastInspect_ = inspect;
     if (!matchingScene()) {
+        if (inspect.isEmpty()) { stopMapWorker(); return; }
+        request.insert("id",++mapSequence_);
+        mapRequest_ = request;
+        if (!mapDelay_.isActive()) mapDelay_.start(40);
         return;
     }
+    stopMapWorker();
     auto *scene = regionPeer_.data();
-    if (discard || !landscapeDirty_) {
+    if (!active) {
+        regionPreviewWarning_->hide();
         scene->regionDraftDelay_.stop();
         scene->draftRequestId_ = -1;
         scene->lastDraftRecords_ = {};
@@ -3574,14 +3978,14 @@ void RegionDialog::syncRegionDraft(bool discard) {
         return;
     }
     if ((scene->draftSent_ || !scene->pendingRegionDraft_.isEmpty()) &&
-            sameLandscape(regions_, scene->lastDraftRecords_) &&
+            !exact && !changedView && sameLandscape(rows, scene->lastDraftRecords_) &&
             scene->pendingRegionDraft_.value("active").toBool(true)) {
         return;
     }
     const bool alreadyQueued = scene->pendingRegionDraft_.value("active").toBool();
     scene->draftRequestId_ = -1;
-    scene->lastDraftRecords_ = regions_;
-    scene->pendingRegionDraft_ = {{"level", loadedLevel_}, {"active", true}, {"unified_regions", regions_}};
+    scene->lastDraftRecords_ = rows;
+    scene->pendingRegionDraft_ = request;
     if (!scene->draftSent_) {
         scene->pendingRegionDraft_.insert("saved_regions", savedRegions_);
     }
@@ -3594,13 +3998,22 @@ void RegionDialog::syncRegionDraft(bool discard) {
 }
 
 void RegionDialog::readRegionDraftStatus() {
+    if (regionPeer_ && regionPeer_->itemPreviewStatus_ && sentDraftId_ >= 0 && regionPeer_->matchingScene() && !regionPeer_->saving_) {
+        const auto pick = readJson(previewSession_->filePath("region_corner.json"));
+        const auto sequence = pick["sequence"].toInteger();
+        if (sequence > cornerSequence_) {
+            cornerSequence_ = sequence;
+            if (pick["id"].toInteger(-1) == sentDraftId_ && pick["x"].isDouble() && pick["z"].isDouble())
+                regionPeer_->regionMap_->cornerPicked({float(pick["x"].toDouble()),float(pick["z"].toDouble())});
+        }
+    }
     if (draftRequestId_ < 0 || !regionPeer_ || !regionPeer_->matchingScene() || regionPeer_->saving_) {
         return;
     }
     const auto result = readJson(previewSession_->filePath(QStringLiteral("region_draft_status.json")));
     if (result.value("id").toInteger(-1) == draftRequestId_) {
         draftRequestId_ = -1;
-        regionPeer_->setRegionStatus(result.value("message").toString());
+        regionPeer_->showRegionPreviewResult(result);
     }
 }
 
@@ -3679,7 +4092,7 @@ void RegionDialog::regionCommand(const QString &command) {
                 destination.append(AreaState{{}, 0, 0, exchangeFields(region, state.objectFields)});
                 regions_.replace(row, region);
                 objectEditor_->setRegion(region);
-                if (state.objectFields.contains("seed")) {
+                if (state.objectFields.contains("seed") || state.objectFields.contains("textures") || state.objectFields.contains("terrain_enabled")) {
                     textureEditor_->setRegion(region);
                 }
                 updateRegionDirty();
@@ -3816,4 +4229,164 @@ void RegionDialog::focusLevel(const QString &path, bool landscapeTextures) {
     if (!loading_ && levelIndex >= 0) {
         level_->setCurrentIndex(levelIndex);
     }
+}
+
+void RegionDialog::releaseComparison() {
+    if (!comparing_) return;
+    comparing_ = false;
+    if (matchingScene()) {
+        regionPeer_->pendingCommands_.enqueue({{"action","region_compare"},{"level",loadedLevel_},{"enabled",false}});
+        regionPeer_->dispatchOverlay();
+    }
+}
+
+void RegionDialog::updateItemPreviewStatus(const QString &message) {
+    if (!itemPreviewStatus_) return;
+    if (!ruleView_->currentIndex() && !startItemPreview_) {
+        itemPreviewStatus_->setText(tr("Preview off. Check Preview to see this item."));
+        return;
+    }
+    const auto target = itemPreviewStatus_->window()->findChild<QComboBox *>("conditionCorner")
+        ? tr("Shift-click a marked corner in 2D or 3D")
+        : (matchingScene() ? tr("Regions map + 3D Render Window") : tr("Regions map · Open a cell for 3D"));
+    const auto help = ruleView_->currentIndex() == 3 ? tr("Generated result") :
+        ruleView_->currentIndex() == 2 ? tr("Combined weight") : tr("This item only");
+    const auto legend = ruleView_->currentIndex() == 3 ? QString{} : tr(" · Purple 0% → Gold 100%");
+    itemPreviewStatus_->setText(target + "\n" + help + legend + "\n" + message.left(100));
+    itemPreviewStatus_->setToolTip(message);
+}
+
+void RegionDialog::configureRuleTools() {
+    mapDelay_.setSingleShot(true);
+    refinement_.setSingleShot(true);
+    connect(&mapDelay_,&QTimer::timeout,this,&RegionDialog::sendMapRequest);
+    connect(&mapPoll_,&QTimer::timeout,this,&RegionDialog::pollMapWorker);
+    connect(&refinement_,&QTimer::timeout,this,[this] {
+        if (!saving_ && !loading_ && !comparing_) { refined_ = true; syncRegionDraft(); }
+    });
+    connect(ruleView_, &QComboBox::currentIndexChanged, this, [this] {
+        startItemPreview_ = false;
+        updateItemPreviewStatus(tr("Waiting for preview…"));
+        refreshRulePreview();
+    });
+    connect(ruleOpacity_,&QSlider::valueChanged,this,&RegionDialog::refreshRulePreview);
+    auto selected = [this](int) {
+        termIndex_ = -1;
+        if (!populating_ && ruleView_->currentIndex()) QTimer::singleShot(0,this,&RegionDialog::refreshRulePreview);
+    };
+    connect(regionTabs_,&QTabBar::currentChanged,this,selected);
+    auto setup = [this,selected](auto *editor) {
+        editor->previewOpened = [this](QComboBox *modes, QLabel *status) {
+            itemPreviewStatus_ = status;
+            const int previous = ruleView_->currentIndex();
+            startItemPreview_ = true;
+            modes->setModel(ruleView_->model());
+            modes->setCurrentIndex(1);
+            auto *preview = status->window()->findChild<QCheckBox *>("conditionPreview");
+            connect(preview, &QCheckBox::toggled, this, [this,modes](bool on) {
+                modes->setEnabled(on);
+                startItemPreview_ = false;
+                ruleView_->setCurrentIndex(on ? qMax(1,modes->currentIndex()) : 0);
+                updateItemPreviewStatus(on ? tr("Waiting for preview…") : QString{});
+            });
+            connect(qobject_cast<QDialog *>(status->window()), &QDialog::finished, this, [this,previous,status] {
+                if (itemPreviewStatus_ == status) {
+                    startItemPreview_ = false;
+                    ruleView_->setCurrentIndex(previous);
+                }
+            });
+            modes->setToolTip(ruleView_->toolTip());
+            updateItemPreviewStatus(tr("Choose a function to preview it before OK."));
+            connect(ruleView_, &QComboBox::currentIndexChanged, modes, [preview,modes](int index) {
+                const QSignalBlocker block(preview);
+                preview->setChecked(index != 0);
+                modes->setEnabled(index != 0);
+                if (index) modes->setCurrentIndex(index);
+            });
+            connect(modes, &QComboBox::activated, this, [this](int index) {
+                startItemPreview_ = false;
+                ruleView_->setCurrentIndex(index);
+                if (!index) updateItemPreviewStatus({});
+            });
+        };
+        editor->saveAllRequested = [this] { requestSaveAll(); };
+        editor->ruleSelected = selected;
+        editor->previewRuleRequested = [this](int) {
+            if (!ruleView_->currentIndex()) ruleView_->setCurrentIndex(1);
+            else refreshRulePreview();
+        };
+        editor->conditionPreviewChanged = [this](int, const QString &field, const QJsonValue &value,int term) {
+            if (populating_ || loading_) return;
+            termIndex_ = term;
+            if (!field.isEmpty()) {
+                pendingField_ = value.isArray() || value.isObject() ? field : QString();
+                pendingValue_ = value;
+                if (pendingField_.isEmpty()) {
+                    startItemPreview_ = false;
+                    itemPreviewStatus_.clear();
+                } else if (startItemPreview_) {
+                    startItemPreview_ = false;
+                    if (ruleView_->currentIndex() == 1) refreshRulePreview();
+                    else ruleView_->setCurrentIndex(1);
+                    return;
+                }
+            }
+            if (ruleView_->currentIndex() || (!field.isEmpty() && pendingField_.isEmpty())) refreshRulePreview();
+        };
+    };
+    setup(textureEditor_);
+    setup(objectEditor_);
+}
+
+void RegionDialog::refreshRulePreview() {
+    if (!loading_ && !saving_ && !loadedLevel_.isEmpty()) syncRegionDraft();
+}
+
+void RegionDialog::stopMapWorker() {
+    mapDelay_.stop();
+    mapPoll_.stop();
+    if (mapSession_ && mapWorker_.state() != QProcess::NotRunning) {
+        QFile stop(mapSession_->filePath("stop"));
+        if (stop.open(QIODevice::WriteOnly)) stop.close();
+        if (!mapWorker_.waitForFinished(400)) {
+            mapWorker_.kill();
+            mapWorker_.waitForFinished(1000);
+        }
+    }
+    mapSession_.reset();
+}
+
+void RegionDialog::sendMapRequest() {
+    if (mapRequest_["level"].toString() != loadedLevel_ || matchingScene()) return;
+    if (!mapSession_ || mapLevel_ != loadedLevel_ || mapWorker_.state() == QProcess::NotRunning) {
+        stopMapWorker();
+        mapSession_ = std::make_unique<QTemporaryDir>();
+        if (!mapSession_->isValid()) { setRegionStatus(tr("Cannot create map preview session.")); return; }
+        mapLevel_ = loadedLevel_;
+        mapWorker_.setWorkingDirectory(paths_.project);
+        PreviewViewport::keepStartupHidden(mapWorker_);
+        mapWorker_.start(paths_.godot,{"--headless","--path",paths_.project,"--script",
+            QFileInfo(paths_.bridge).dir().filePath("region_map_worker.gd"),"--",mapSession_->path(),mapLevel_});
+    }
+    QSaveFile file(mapSession_->filePath("request.json"));
+    const auto data = QJsonDocument(mapRequest_).toJson(QJsonDocument::Compact);
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit()) {
+        setRegionStatus(tr("Cannot send map preview."));
+        return;
+    }
+    mapPoll_.start(40);
+}
+
+void RegionDialog::pollMapWorker() {
+    if (!mapSession_) return;
+    if (mapWorker_.state() == QProcess::NotRunning) {
+        mapPoll_.stop();
+        setRegionStatus(tr("Map preview stopped. Adjust the rule to retry."));
+        ruleInfo_->setToolTip(QString::fromUtf8(mapWorker_.readAllStandardError()));
+        return;
+    }
+    const auto reply = readJson(mapSession_->filePath("status.json"));
+    if (reply["id"].toInteger(-1) != mapSequence_) return;
+    mapPoll_.stop();
+    showRegionPreviewResult(reply);
 }

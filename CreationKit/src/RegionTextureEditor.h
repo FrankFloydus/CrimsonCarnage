@@ -9,12 +9,15 @@
 
 class QCheckBox;
 class QComboBox;
+class QLabel;
 class QDoubleSpinBox;
 class QGroupBox;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
 class QTreeWidgetItem;
+class QFormLayout;
+class RegionRuleControls;
 
 class RegionTextureEditor final : public QWidget {
 public:
@@ -22,9 +25,20 @@ public:
     void setProjectPath(const QString &project);
     void setTextureSets(const QJsonArray &materials);
     void setRegion(const QJsonObject &region);
+    void setConditionCatalog(const QJsonArray &catalog);
+    void setConditionRegions(const QJsonArray &regions);
+    void setProbeValue(double raw);
+    bool acceptConditionEdit();
     void selectRule(int index);
+    int selectedRuleIndex() const;
+    void selectRuleIndex(int index) { selectRule(index); }
     std::function<void(const QString &)> openTextureSet;
     std::function<void(const QString &, const QJsonValue &)> changed;
+    std::function<void(int)> ruleSelected;
+    std::function<void(int)> previewRuleRequested;
+    std::function<void(int, const QString &, const QJsonValue &, int)> conditionPreviewChanged;
+    std::function<void(QComboBox *, QLabel *)> previewOpened;
+    std::function<void()> saveAllRequested;
 
 private:
     void openRule();
@@ -53,6 +67,9 @@ private:
     QPushButton *open_;
     QLineEdit *reference_;
     QWidget *limits_;
+    QWidget *legacyClustering_;
+    QFormLayout *detailFields_;
+    RegionRuleControls *ruleControls_;
     QComboBox *material_;
     QList<QDoubleSpinBox *> values_;
     QJsonArray materials_;

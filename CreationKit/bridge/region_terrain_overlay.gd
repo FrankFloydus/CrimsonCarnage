@@ -4,6 +4,17 @@ extends RefCounted
 # Turning off this overlay leaves the material preview visible.
 var _worlds: Array[StreamingWorld]
 var _textures := {}
+var _uv := {}
+var _diagnostics := {}
+
+
+func tint(world: StreamingWorld, texture: Texture2D, uv: Vector4) -> void:
+	if texture:
+		_diagnostics[world] = texture
+		world.set_kit_region_overlay(texture,uv)
+	elif _diagnostics.erase(world):
+		world.set_kit_region_overlay(_textures.get(world),_uv.get(world,Vector4.ZERO))
+
 var _pick_rows: Array[Dictionary] = []
 var _tokens: Array[TerrainAutoMaterial] = []
 var _work: Array[Dictionary] = []
@@ -20,7 +31,8 @@ func _init(worlds: Array[StreamingWorld]) -> void:
 
 func _clear_color(world: StreamingWorld) -> void:
 	_color_keys.erase(world)
-	if _textures.erase(world):
+	_uv.erase(world)
+	if _textures.erase(world) and not _diagnostics.has(world):
 		world.call("set_kit_region_overlay", null, Vector4.ZERO)
 
 
@@ -207,6 +219,8 @@ func _publish(job: Dictionary) -> void:
 		else:
 			texture = ImageTexture.create_from_image(image)
 			_textures[world] = texture
+		_uv[world] = result.uv
+		if not _diagnostics.has(world):
 			world.call("set_kit_region_overlay", texture, result.uv)
 	_color_keys[world] = job.color_key
 

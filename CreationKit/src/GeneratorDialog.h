@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ContentBridge.h"
+#include "KitSaveParticipant.h"
 
 #include <QDialog>
 #include <QHash>
@@ -23,13 +24,19 @@ class QSpinBox;
 class QToolButton;
 class QVBoxLayout;
 
-class GeneratorDialog final : public QDialog {
+class GeneratorDialog final : public QDialog, public KitSaveParticipant {
 public:
     GeneratorDialog(const WorkspacePaths &paths, const QString &kind, QWidget *parent = nullptr,
             const QString &assetPath = {});
     ~GeneratorDialog() override;
     void inspectAsset(const QString &kind, const QString &assetPath, const QString &displayName);
     bool previewFailed() const { return failed_; }
+    // A generator preview has no persistent target. Only Save Asset or a
+    // collision command explicitly initiated by the user can publish it.
+    bool hasUnsavedChanges() const override { return false; }
+    bool isSaving() const override;
+    void saveChanges(SaveResult done) override;
+    void discardChanges() override {}
     void reject() override;
     std::function<void(const QString &path, const QString &beforeRevision, const QString &afterRevision)> assetSaved;
 
@@ -60,6 +67,7 @@ private:
     void dispatch();
     void submit(const QString &action, const QString &path = {});
     void saveAsset();
+    void completePublication(bool ok, const QString &error);
     void updateActions();
     void fail(const QString &message);
     QJsonObject options() const;
@@ -100,6 +108,7 @@ private:
     int inheritedCollisions_ = 0;
     QString collisionRevision_;
     ContentBridge collisionBridge_;
+    QList<SaveResult> saveResults_;
 
     PreviewViewport *integratedPreview_ = nullptr;
     QWidget *previewToolbar_ = nullptr;

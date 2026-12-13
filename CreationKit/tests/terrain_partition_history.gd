@@ -88,7 +88,7 @@ func _exercise(reopen: bool) -> bool:
 		# height grid. Compare both sources while both sessions are open.
 		if not b.open_sculpt_session(current_scene, FileAccess.get_sha256(SCENE)).ok:
 			return false
-		return b.kit_layers_status().layers.size() == 1 and _seam(a, b)
+		return b.kit_layers_status().layers.size() == 1 and _seam(a, b) and _generated_pair(a, b) and _cut_matches(a, b, 0.0)
 	var objects := FileAccess.get_sha256(ROOT + "/world_objects.tscn")
 	if not view.sculpt({"command": "layers", "op": "create", "name": "Sculpt pass"}).ok:
 		return false
@@ -107,10 +107,43 @@ func _exercise(reopen: bool) -> bool:
 	if groups.sample(Vector3(-0.2, 30, 0), Vector3.DOWN, 6, 1, false, 0.1, true, "layer_2", 0.5, 1, "paint", {}) \
 			or not groups.failure().contains("Match the material") or groups.command("status").active:
 		return false
+	# EXTRA is a manual slot only on the left. Sampling it must still
+	# erase across both partitions without adding a slot on the right.
+	if not _generated_pair(a, b) or not _cut_matches(a, b, 1.0):
+		return false
+	if not groups.sample(Vector3(-0.2, 30, 0), Vector3.DOWN, 6, 1, true, 0.1, true, "layer_2", 0.5, 1, "paint", {}) \
+			or not view._command("end").ok or not _cut_matches(a, b, 0.0) \
+			or not view.sculpt({"command": "undo"}).ok or not _cut_matches(a, b, 1.0) \
+			or not view.sculpt({"command": "redo"}).ok or not _cut_matches(a, b, 0.0):
+		printerr("Generated cut failed at shared edge ", groups.failure())
+		return false
 	var saved := view.sculpt({"command": "save"})
 	print("Grouped save ", saved)
 	return saved.ok and not saved.dirty and saved.baked_cells == 2 and view.select(right, Vector2i.ZERO).ok \
 			and FileAccess.get_sha256(ROOT + "/world_objects.tscn") == objects
+
+
+func _generated_pair(a: Terrain, b: Terrain) -> bool:
+	var mask := Image.create_empty(129, 129, false, Image.FORMAT_R8)
+	mask.fill(Color.WHITE)
+	var data := Resource.new()
+	data.set_meta(&"weights", [mask])
+	data.set_meta(&"materials", [load(EXTRA)])
+	data.set_meta(&"uv", Vector4(2.0, 2.0, 0.5, 0.5) / 129.0)
+	for terrain in [a, b]:
+		terrain.get_parent().set_meta(&"creation_kit_preview", true)
+		if not terrain.preview_generated_paint(data):
+			return false
+	return true
+
+
+func _cut_matches(a: Terrain, b: Terrain, amount: float) -> bool:
+	var left := a.kit_generated_weights_at(Vector2(1.0, 0.5))
+	var right := b.kit_generated_weights_at(Vector2(0.0, 0.5))
+	if left.size() != 1 or right.size() != 1 or not is_equal_approx(left[0], amount) or not is_equal_approx(right[0], amount):
+		printerr("Expected ", amount, " at shared edge, got ", left, " and ", right)
+		return false
+	return true
 
 
 func _seam(a: Terrain, b: Terrain) -> bool:

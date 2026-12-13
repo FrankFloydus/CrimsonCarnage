@@ -24,10 +24,17 @@ func _init(cursor: Vector2, view: Rect2, materials: Dictionary[String, Material]
 	_center = cursor.clamp(view.position + edge, view.end - edge)
 	_active = [target, paint_tool, height_tool]
 	for key in materials:
+		if key == "@restore":
+			_materials.append({"key": key, "title": "Restore", "texture": null, "color": Color("#347975")})
+			if key == target:
+				_page = (_materials.size() - 1) / PAGE
+			continue
 		var material := materials[key]
 		var title := material.resource_name.strip_edges()
 		if title.is_empty():
 			title = material.resource_path.get_file().get_basename().capitalize()
+		if key == "base":
+			title = "Base · " + title
 		_materials.append({"key": key, "title": title if not title.is_empty() else key.capitalize(),
 				"texture": material.albedo_texture if material is BaseMaterial3D else null,
 				"color": material.albedo_color if material is BaseMaterial3D else Color.GRAY})

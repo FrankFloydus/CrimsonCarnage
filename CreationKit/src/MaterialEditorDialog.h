@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ContentBridge.h"
+#include "KitSaveParticipant.h"
 
 #include <QDialog>
 #include <QHash>
@@ -25,7 +26,7 @@ class QTreeWidget;
 class QVBoxLayout;
 class QWidget;
 
-class MaterialEditorDialog final : public QDialog {
+class MaterialEditorDialog final : public QDialog, public KitSaveParticipant {
     Q_OBJECT
 public:
     void offerTexture(const QString &path) {
@@ -37,6 +38,10 @@ public:
     MaterialEditorDialog(const WorkspacePaths &paths, QStringList textures, const QString &materialPath,
             const QString &albedoPath, QWidget *parent = nullptr);
     void setTerrainContext(const QJsonObject &context);
+    bool hasUnsavedChanges() const override;
+    bool isSaving() const override { return saving_; }
+    void saveChanges(SaveResult done) override;
+    void discardChanges() override;
 
 signals:
     void materialSaved(const QString &resourcePath);
@@ -81,6 +86,7 @@ private:
     void showOwners(const QJsonObject &response);
     void previewSelectedOwner();
     void saveMaterial();
+    void completeSave(const QString &error = {});
 
     const WorkspacePaths paths_;
     QStringList textures_;
@@ -90,6 +96,9 @@ private:
     QHash<QString, MapView> mapViews_;
     QString selectedMap_;
     bool materialReady_ = false;
+    QString originalName_;
+    QString originalFileName_;
+    QList<SaveResult> saveResults_;
     QString path_;
     QString revision_;
     QLineEdit *name_ = nullptr;

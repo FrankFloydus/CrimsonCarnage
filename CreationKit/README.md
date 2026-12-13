@@ -16,15 +16,19 @@ The standalone Windows application edits Dread Origin content definitions. Its s
 
 The Kit writes a playable scene at `res://scenes/levels/<id>.tscn` with a player and sky. The Kit sets an empty project launch scene after successful creation if the project revision still matches. It preserves any existing launch choice. To play a particular world, open that scene in Godot and press **F6**.
 
-## Which save command to use
+## Saving the project
+
+Press **Ctrl+S** from a Kit window or choose **File → Save All**. The Kit checks open and hidden editors, saves edited records and materials, finishes the terrain bake, saves object edits and publishes changed regions against the saved heights. Release the mouse to finish any active stroke. If a save fails, the remaining drafts stay open. Fix the reported problem and press **Ctrl+S** again. Earlier successful writes stay on disk.
+
+When closing the Kit, choose **Save**, **Discard** or **Cancel**. **Cancel** returns to work. A separate export such as a Texture Lab image still needs an explicit choice of result. The following commands remain available for focused saves.
 
 | Work | Command | Result |
 | --- | --- | --- |
 | Texture maps, scale and surface properties | **Save** in the Texture Set | Updates the material wherever it is referenced. |
-| Sculpt, manual paint, palette and Edit Layers | **Save Terrain** | Publishes terrain changes. Wait for the bake before generating from new heights. |
-| Region areas, rules, priorities, transitions and climate | **Save Regions** | Publishes the draft, full-resolution masks and generated objects together. Use **Ctrl+S** in Regions or **File → Save Regions** in the 3D Render Window. With the region brush active in 3D, **Ctrl+S** also saves regions after the stroke. |
+| Sculpt, manual paint, local corrections to generated surfaces, palette and Edit Layers | **Save Terrain** | Publishes terrain changes. Wait for the bake before generating from new heights. |
+| Region areas, rules, priorities, transitions and climate | **Save Regions** | Publishes the draft, full-resolution masks and generated objects together. Use **File → Save Regions** in the 3D Render Window to publish just the region draft. |
 | New terrain heights with unchanged region rules | **Save Terrain**, then **Save Regions** | Wait for the bake. Save Regions recalculates coverage and placements even when the region draft has no edits. Manual paint stays on top. |
-| Hand-placed props and transforms | **Save Objects** | Publishes manual world references. Visibility and picking locks remain local. |
+| Placed props and individual edits to generated objects | **Save Objects** | Saves placements, transforms and exclusions. Visibility and picking locks remain local. |
 
 ## Desktop windows
 
@@ -70,7 +74,7 @@ To paint several existing areas as one, select a filled area and click **Merge A
 **Remove Area** deletes every patch in the selected area. If it is the only area, the selector keeps one empty entry. Before saving, draw or paint each empty area, or remove it if another area remains. Each region needs at least one complete area.
 
 - **Draw Boundary** places one vertex per click. After three vertices, press **Enter**, click the first point, right-click, double-click or use **Finish** to close the polygon.
-- To adjust one outline, turn off the brush, click the shape on the map and choose **Edit Boundary**. If the area has several outlines, use the arrow next to **Edit Boundary** to choose one. Drag a vertex, click a segment to add a vertex or press **Delete** to remove the selected vertex. Points snap near the world edge. Hold **Alt** to place them freely.
+- To adjust one outline, turn off the brush, click the shape on the map and choose **Edit Boundary**. If the area has several outlines, use the arrow next to **Edit Boundary** to choose one. Drag a vertex, click a segment to add a vertex or press **Delete** to remove the selected vertex. Points snap near the world edge. Hold **Alt** to disable snapping inside the terrain. New points and brush strokes stop at the world edge. To trim an older outline, open the arrow beside **Edit Boundary** and select **Fit Area to Terrain**. This clips the selected area in the draft and supports undo. Check fixed corners after trimming.
 - **Ctrl+Z** or **Backspace** undoes a vertex edit. **Ctrl+Y** redoes it. **Clear** lets you redraw the outline. **Finish** applies it to the region draft and **Esc** cancels the outline edit.
 - Scroll to zoom, drag with the middle or right button to pan, and press **Home** or click **Fit Map** to recenter.
 
@@ -79,7 +83,7 @@ To paint several existing areas as one, select a filled area and click **Merge A
 - **Map** — Select an enabled region, choose an area and click **Paint Map**. You can also **Ctrl+right-click** to pick an area under the pointer and start painting.
 - **3D** — Open a cell and press **R** or click **3D** on the map toolbar to show the overlay. With **Colors** on, **Ctrl+right-click** picks the area under the pointer. This works with the Regions window closed. To use the map's selected area instead, click **Paint in 3D**. Adjust [overlay appearance](#appearance) independently of the terrain.
 
-Both brushes affect only the selected area. Painting across another area of the same region leaves that area's geometry intact. The area names and selection stay the same as you add, cut or reconnect patches.
+Both brushes clip the painted footprint to the terrain perimeter, including at corners. They affect only the selected area. Painting across another area of the same region leaves that area's geometry intact. The area names and selection stay the same as you add, cut or reconnect patches.
 
 | Input | Effect |
 | --- | --- |
@@ -102,6 +106,34 @@ Save sculpt changes with **Save Terrain** first. Then use **Save Regions** even 
 
 See [how the game reads generated coverage](../docs/landscape.md#generate-landscape-textures).
 
+#### Preview a rule
+
+In **World → Regions** select a rule under **Landscape Textures** or **Objects**. Start with the existing height, slope and surface controls. Keep the seed fixed. Use the preview selector above the map or **View → Preview Rule** in the linked 3D window.
+
+- **Selected** isolates the chosen term. **Combined** shows the weight before selection. **Result** shows the resulting rule coverage or placements. Two rules can contribute to one material. Use **Inspect** on the map and hover over the readout for the individual contribution and composite. The linked 3D view also reports manual cover and the remaining generated contribution.
+- Open **Additional Conditions** and press **+**. Choose **Context**. Open the **Function** dropdown or type a name, alias or keywords into it. Use the arrow keys and **Enter** to choose, then set the comparison and its arguments. The **Preview** checkbox in the item controls both views. It starts in **Selected**. Uncheck it to stop previewing the pending edit. Closing the item restores the previous preview mode. Change the parameters before pressing **OK** and watch the Regions map and the linked 3D terrain. Purple means zero and gold means full weight. Right-click a condition to group it with **All** or **Any**. **Esc** drops the pending edit. **OK** applies it to the draft.
+- Use **Influences** for gradual changes. Try a decreasing **GetDistanceToRegionCorner** curve. Choose **Distribution → Patches**, vary **Patch Size** in metres and adjust **Aggregation** and **Irregularity**. **Legacy** retains the original clustering algorithm.
+- Wait for **Full Quality** on saved heights. Hold **Compare** in Regions to see the last published result in the linked 3D view. Release it to restore the draft. Use **Save Regions** to publish. Preview and inspection alone do not change the record.
+
+See the [guided comparison](docs/region_generation_it.md#prova-condizioni) for a repeatable test.
+
+#### Read a live guide
+
+Use **Selected** with opacity at 100% to isolate the current measurement from the ground material. Cyan marks the lower threshold or Start. White marks End. The legend gives the response at both ends, including direction and intensity. Hover the map or the terrain. Use **Inspect** on the map to pin a point in both views. **Combined** shows the overall weight. **Result** hides the measurement guides in 3D.
+
+| Function | What to look for |
+| --- | --- |
+| GetDistanceToRegionCorner | Orange traces the chosen region’s drawn perimeter. Shift-click a marked turn on the map or linked 3D terrain, or select **Region outline corner** by X/Z. In 3D the dashed outline and orange markers beyond the terrain remain selectable at their original X/Z. New rules start with the lowest X, then Z. The highlighted centre stays fixed while Start and End move. Existing rules without a choice use **Nearest**, which can give several peaks. |
+| GetDistanceToRegionBoundary | Orange shows the merged outline. The line ends at the closest edge. Cyan and white trace equal distances. |
+| IsInsideRegion | The outline separates inside and outside, including holes. This Boolean function is available only for conditions. |
+| GetSlope and GetTerrainHeight | The lines trace threshold values in degrees and metres on saved heights. |
+| GetLandscapeTextureWeight | Percentages refer to the chosen generated surface before stamps and manual paint. |
+| GetDistanceToParent | A line joins a sampled child to its immediate parent. Circles around the parent show the chosen distances. |
+| GetDistanceToObject | The orange circle is the search radius. The line points to an accepted instance of the source rule within that radius. |
+| GetNoiseValue | The bar shows the world-space scale. Thresholds refer to the noise percentage. |
+
+An approximate reading uses the display grid. Pin the point to inspect the evaluated term. If you remove a fixed corner, choose a replacement before publishing.
+
 #### Generate objects in a region
 
 1. Open a cell in 3D, select its region and choose **Objects → Enable Objects**. **Add Parent** finds a published model by name or path. Alternatively, drag a Static or Vegetation record from the Object Window onto empty space in **Generated Objects**.
@@ -110,7 +142,11 @@ See [how the game reads generated coverage](../docs/landscape.md#generate-landsc
 4. To change the ground beneath each object, open **Ground Texture**, pick a **Texture Set** and adjust **Paint radius**. Inspect the 3D draft with the region overlay off. The preview count covers the world, including unloaded placements. The **Seed** is shared with Landscape Textures. **Ctrl+Z** and **Ctrl+Y** in Regions undo and redo rule edits.
 5. Use **Save Regions** to publish. To remove the generated objects for this region while keeping its rules, clear **Enable Objects** and save again. **Remove** deletes the selected rule and its children. Manual props and painted foliage remain separate.
 
-A region accepts 32 object rules. The generator places scenery in batches. For an individually editable tree or a house with gameplay behavior, use [manual placement](#props-and-history). Foliage brushes remain in Godot. See the [Italian palm and grass exercise](docs/region_generation_it.md#oggetti-regionali).
+In **Ground Texture**, **Radius Variation** changes the size of each patch and **Offset Variation** shifts its centre by a percentage of its radius. **Opacity** limits coverage. **Falloff** sets how much of the radius fades out, from a hard edge at 0% to a fade from the centre at 100%. Raise **Edge Noise** to break up circles, then increase **Noise Scale** for broader shapes. These controls leave the placements unchanged. **Patch diameter** shows the range before edge noise. A 64 m radius means a 128 m disk. Inspect a single tree first. Nearby trees can cover the entire area and hide the edges. **Noise Scale** only affects a nonzero **Edge Noise**.
+
+For root objects **Clustering** groups candidates into patches in world space. Raising it leaves larger clearings even at 100% density. This can reduce the total count because the minimum spacing still applies. Child objects cluster around their own parent. Enable **Weather Effects** in the 3D preview to see generated vegetation respond to wind.
+
+A region accepts 32 object rules. Use [Props](#props-and-history) to adjust individual placements or [Paint](#retouch-a-generated-surface) to change the ground beneath them. See the [Italian palm and grass exercise](docs/region_generation_it.md#oggetti-regionali).
 
 ## Terrain cells and materials
 
@@ -123,8 +159,9 @@ Open a cell and press **H** or choose **View → Landscape Edit Settings**. The 
 | Control | Effect |
 | --- | --- |
 | Left-drag | Apply Raise, Lower, Smooth, Flatten, Ramp, Erosion, Hydro Erosion, Noise, Visibility, Ridge, Erase or Edit Mask. Shift reverses Raise and Lower. Drag a Ramp between endpoints or draw a Ridge path and release to apply. |
-| **Texture** list | Choose an assigned material and inspect its albedo preview. **None (paint disabled)** disables painting. With the region overlay off, Ctrl + right-click samples the terrain. |
-| Tap **Tab** | Switch the left button between Sculpt and Paint. Paint includes Smooth, Flatten, Noise, Visibility and Edit Mask. Shift erases in Paint. Painting **base** restores the underlying ground. |
+| **Texture** list | Choose a material or **Restore**. **None (paint disabled)** disables painting. |
+| Tap **Tab** | Switch the left button between Sculpt and Paint. Paint includes Smooth, Flatten, Noise, Visibility and Edit Mask. |
+| **Ctrl + right-click** with the region overlay off | Sample the dominant surface, including a generated Texture Set, and switch to Paint. |
 | Hold **Tab** and left-drag | Temporarily use the other mode. Releasing Tab first ends the stroke. Releasing the mouse first lets you make another temporary stroke. |
 | Hold **V** | Point to Sculpt on the outside, Paint in the middle or a material on the inside. Scroll for more materials. Release V to choose. Release at the center or press Esc to cancel. |
 | Ctrl + Shift + left-drag | Move right to enlarge the brush or left to shrink it. |
@@ -135,13 +172,20 @@ Open a cell and press **H** or choose **View → Landscape Edit Settings**. The 
 | **Edit Radius (m)** | The slider gives small brushes more room on a logarithmic scale from 0.10 to 128 m. Type a value for 0.01 m precision. |
 | **Strength** | In Paint, each stroke adds at most this much coverage at the center with the default gamma of 1.0. Overlap within a stroke keeps the strongest contribution. Release and press again to build up paint. Shift switches to erasing. |
 | **Strength gamma** | Values above 1 soften light strokes. Values below 1 increase their effect. The default 1.0 is linear. Target weight mode moves toward a specific weight. Material blending and edit layer alpha determine the final appearance. |
-| **Max Opacity** | Cap weight added by Paint while preserving stronger existing coverage. Erasing and restoring base ignore the cap. |
+| **Max Opacity** | Cap weight added by Paint while preserving stronger existing coverage. Erasing and Restore ignore the cap. |
 
 In the **3D Render Window**, press **B** or choose **View → Cell Borders** to show dashed yellow borders and X/Z labels for cells in view. The labels use the same grid indices as **Cell View → Go To**. At a distance, fewer labels appear to avoid overlaps. If the center of the cell under your pointer is off screen, read **Cell X, Z** at the bottom right. The lines follow the ground as you sculpt. Press **B** again to hide both. The Kit remembers the choice locally and starts with borders off. Toggling them leaves the world and undo history unchanged.
 
 **View → Brush Overlay** remembers your display preference. **Compact** starts with a tool icon, name and strength percentage beside the cursor. Paint adds a texture preview. The current edit layer appears at the top left. **Full** adds the radius, strength bar and material name. **Minimal** shows changes briefly. **Off** hides the labels. **Show Edit Radius** controls the outline independently.
 
 When adjusting radius, strength or falloff, watch the temporary value and bar beside the cursor. Shift shows the actual operation, including Lower and Erase. Navigation and the V menu hide the overlay.
+
+#### Retouch a generated surface
+
+1. For a world generated before footprint restoration was available, use **Save Regions** once to record the surface beneath each patch. Turn off the region overlay with **R** if visible.
+2. Press **H** to enable landscape editing. Tap **Tab** for Paint or **Ctrl + right-click** a patch of gravel beneath a tree. Sampling also selects Paint.
+3. **Shift + left-drag** reduces that material locally. On a gravel footprint this reveals the original surface. Left-drag extends the sampled material, adding it to the palette on first use if needed.
+4. Choose the **Texture** row marked **base** to cover the generated surface with the base material. Brush with **Restore · original surface** to clear local paint and reductions, revealing the current generated result. Use **Save Terrain** to keep your corrections.
 
 ### Materials and edit layers
 
@@ -159,7 +203,7 @@ To place the same asset repeatedly, enable **View → Props → Repeat placement
 
 For placement through the panel, choose **View → Props**. Search **Base Object** for a published model or plant, click **Place**, then click the terrain. **Esc** cancels placement. Select an instance to set its position, rotation and uniform scale, then click **Apply Transform**. Use **Move to Ground** to pick another point. **Delete** removes the instance. **Save Objects** publishes placements and transforms for that world.
 
-To edit directly, click an unlocked managed prop in the 3D view. Press **2**, **3** or **4** or use the buttons under **Reference** in Props. Drag with the left button and release to commit one edit. Use **Esc** to cancel. Right-drag returns to navigation. The readout shows the change during the drag.
+To edit directly, click an unlocked prop or generated object in the 3D view. Press **2**, **3** or **4** or use the transform buttons in Props. Drag with the left button and release to commit one edit. Use **Esc** to cancel. Right-drag returns to navigation. The readout shows the change during the drag.
 
 For snapping, press **Ctrl** after starting the drag. Holding **Ctrl** before the initial click changes the selection.
 
@@ -173,9 +217,19 @@ Double-click a row or press **Shift+F** to frame the selection. **1** cycles vis
 
 **Edit → Undo** (Ctrl+Z) and **Redo** (Ctrl+Y) follow the combined order of terrain strokes, object edits, visibility and locks. **Discard** in Landscape Edit Settings restores the last published terrain and clears terrain history while keeping object changes and their history.
 
+#### Brush objects and revert regional edits
+
+Open **View → Props**. Select a brush and left-drag on the terrain. Use **Ctrl + wheel** between strokes to adjust the radius and **Esc** to stop.
+
+- **Add** places manual copies of the selected **Base Object**, up to 256 per stroke.
+- **Thin / Exclude** removes a fraction of generated objects across all models. At 100% density it removes all eligible instances under the brush. Manual objects stay in place.
+- **Restore** brings back excluded objects, keeping previous transforms. Hold **Shift** to swap Thin / Exclude and Restore for one stroke.
+
+To undo all local changes to one generated instance, find it by name or X/Z in **Region edits** and click **Revert**. Use **Save Objects** to publish. Edits follow the original model and placement within its partition. Changing the seed or replacing a model can remove the match. Moving or deleting an object leaves its ground texture in place. [Retouch it separately](#retouch-a-generated-surface) and use **Save Terrain**.
+
 ### Saving terrain
 
-Save or close any active terrain material draft. Choose **File → Save Terrain** (Ctrl+S) to bake terrain edits and keep the history open. **Terrain up to date** confirms success. Closing during a bake waits for confirmation. A failed save shows the reason and keeps the draft open. Material and object saves are separate.
+Choose **File → Save Terrain** to bake just terrain edits and keep the history open. Finish any live material preview first, or use **Ctrl+S** to save the edited assets together. **Terrain up to date** confirms success. Closing during a bake waits for confirmation. A failed save shows the reason and keeps the draft open.
 
 A stroke can cross cell and partition edges. The Kit groups the changes for undo and saves the touched partitions together. Before selecting a cell in a different partition, finish the stroke and save or discard terrain changes. Changing partitions resets terrain history. The map refreshes after saving. The **Creation Kit Sync** plugin refreshes clean scenes in an open Godot editor. If Godot has local edits, the plugin warns and preserves them. Review those edits before reloading. To read changes made in Godot, resolve any Kit drafts, refresh **Cell View** and use **File → Reload** in the render window. See [terrain storage and verification](docs/architecture.md#terrain-sessions).
 
@@ -217,7 +271,7 @@ The app validates and saves native Godot resources through an asynchronous bridg
 
 ## Art
 
-**Art → Texture Lab** supports independent conversations in tabs. **Ctrl+T** opens a conversation and **Ctrl+W** closes one. **Save** and **Ctrl+S** apply to the active tab. Fit shows the image in the canvas. Repeat fills the canvas and marks the original tile with a red outline. The weekly indicator uses the signed-in Codex allowance when available. **Tools → Clean Up Temporary Images** reviews eligible results across sessions before confirmation. [Sessions, image safety and storage](docs/texture-lab.md)
+**Art → Texture Lab** supports independent conversations in tabs. **Ctrl+T** opens a conversation and **Ctrl+W** closes one. **Save** and **Ctrl+Shift+S** export the selected image on the active tab. **Ctrl+S** saves project edits. Fit shows the image in the canvas. Repeat fills the canvas and marks the original tile with a red outline. The weekly indicator uses the signed-in Codex allowance when available. **Tools → Clean Up Temporary Images** reviews eligible results across sessions before confirmation. [Sessions, image safety and storage](docs/texture-lab.md)
 
 **Object Window imports** accept drops and the matching import command. Importing the same named source with identical bytes reuses the existing resource. A different file with a conflicting name gets a distinct filename. Imported records appear in the selected category after verification. A conflicting search or edited-only filter clears if needed to show the first result. Texture Lab saves inside `textures/` also use this path.
 

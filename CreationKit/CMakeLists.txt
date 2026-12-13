@@ -20,6 +20,8 @@ qt_add_executable(DreadCreationKit WIN32
     src/RegionObjectEditor.cpp
     src/RegionTextureEditor.h
     src/RegionTextureEditor.cpp
+    src/RegionRuleControls.h
+    src/RegionRuleControls.cpp
     src/EnvironmentDialog.cpp
     src/EnvironmentDialog.h
     src/ClimateDialog.h

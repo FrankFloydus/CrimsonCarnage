@@ -4,6 +4,7 @@ extends RefCounted
 # resources, and world X/Z outlines use the same precision as Curve3D.
 const ArtCatalog := preload("art_catalog.gd")
 const MaterialStore := preload("material_store.gd")
+const ObjectGeneration := preload("region_object_generation.gd")
 const PublishedModels := preload("published_models.gd")
 const RECORDS := &"_creation_kit_regions"
 const OWNER := &"_creation_kit_region_owner"
@@ -65,6 +66,30 @@ static func _material(path: String, cache: Dictionary) -> BaseMaterial3D:
 	return cache[path]
 
 
+# Advanced records are optional. Never inject defaults when opening legacy maps.
+static func _conditions(raw: Dictionary, row: Dictionary, label: String, cache: Dictionary) -> String:
+	for key: String in ["rule_id","conditions","influences","distribution"]:
+		if raw.has(key):
+			row[key] = raw[key]
+	var pending := [row.get("conditions",[]),row.get("influences",[])]
+	var remaining := 256
+	while not pending.is_empty():
+		var terms: Variant = pending.pop_back()
+		if not terms is Array or terms.size() > remaining:
+			return label + ": invalid or excessive condition list."
+		remaining -= terms.size()
+		for term: Variant in terms:
+			if not term is Dictionary or not term.get("args",{}) is Dictionary:
+				return label + ": invalid condition parameters."
+			if term.has("items"):
+				pending.append(term.items)
+			if term.get("function") == "GetLandscapeTextureWeight":
+				var path: Variant = term.get("args",{}).get("texture")
+				if not path is String or not _material(path,cache):
+					return label + ": choose a valid Texture Set in Conditions."
+	return ""
+
+
 static func _textures(title: String, values: Variant, reading: bool, cache: Dictionary) -> Dictionary:
 	if not values is Array or values.size() > MAX_TEXTURES:
 		return _failure("%s can have at most %d Texture Sets." % [title, MAX_TEXTURES])
@@ -91,6 +116,9 @@ static func _textures(title: String, values: Variant, reading: bool, cache: Dict
 		var row := {"parent": int(parent), "material": path}
 		for key: String in ["density", "clustering", "slope_min", "slope_max", "height_min", "height_max"]:
 			row[key] = float(raw[key])
+		var issue := _conditions(raw, row, label, cache)
+		if not issue.is_empty():
+			return _failure(issue)
 		encoded.append(row)
 		var native := row.duplicate()
 		native.material = cache[path]
@@ -141,6 +169,13 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 			if not _range(value, field[1], field[2]):
 				return _failure("%s needs %s between %s and %s." % [label, key.replace("_", " "), field[1], field[2]])
 			row[key] = float(value)
+		var ground_issue := ObjectGeneration.Scatter.ground_error(raw)
+		if not ground_issue.is_empty():
+			return _failure("%s. %s" % [label, ground_issue])
+		# Omit absent controls to preserve the shape of legacy records.
+		for key: String in ObjectGeneration.GROUND_FIELDS:
+			if raw.has(key):
+				row[key] = float(raw[key])
 		if row.slope_min > row.slope_max or row.height_min > row.height_max:
 			return _failure("%s needs ordered slope and elevation ranges." % label)
 		for key: String in ["surface", "ground"]:
@@ -148,6 +183,9 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 			if not path is String or (not path.is_empty() and not _material(path, textures)):
 				return _failure("%s needs a valid Texture Set for %s." % [label, key])
 			row[key] = path
+		var issue := _conditions(raw, row, label, textures)
+		if not issue.is_empty():
+			return _failure(issue)
 		encoded.append(row)
 		var native := row.duplicate()
 		native.asset = models[asset]
@@ -261,6 +299,21 @@ static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bo
 				var footprint := row.duplicate()
 				footprint.points = row.points if i == 0 else row.areas[i - 1]
 				zones["%s/%d" % [row.id, i]] = footprint
+	for i in rows.size():
+		for channel: String in ["textures","objects"]:
+			var rules: Array = rows[i][channel]
+			var ids_seen := {}
+			for j in rules.size():
+				var rule: Dictionary = rules[j]
+				var label := "%s, %s %d: " % [rows[i].name,channel,j + 1]
+				if rule.has("rule_id"):
+					if not rule.rule_id is String or rule.rule_id.is_empty() or ids_seen.has(rule.rule_id):
+						return _failure(label + "invalid or duplicate rule ID.")
+					ids_seen[rule.rule_id] = true
+				if rule.has("conditions") or rule.has("influences") or rule.has("distribution"):
+					var compiled: Dictionary = ClassDB.class_call_static("StreamingWorld","region_condition_plan", rows,i,j,channel=="objects",Rect2(0,0,1,1),{},{})
+					if not compiled.ok:
+						return _failure(label + compiled.error)
 	return {"ok": true, "rows": rows, "stored": stored, "zones": zones}
 
 

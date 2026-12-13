@@ -401,6 +401,9 @@ func _frame_camera() -> void:
 
 
 func _preview_input(event: InputEvent) -> void:
+	if PREVIEW_CAMERA.forward_project_save(event, _write):
+		root.set_input_as_handled()
+		return
 	if _environment.handle_input(event):
 		_navigation.cancel_input()
 		if event is InputEventMouseMotion:

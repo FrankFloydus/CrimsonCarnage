@@ -23,8 +23,10 @@ class SceneOverlay extends Node2D:
 
 var _level_path: String
 var _region_edit: RegionEdit
+var _rule_guides := preload("region_rule_guides.gd").new()
 var _region_draft: RegionDraft
 var _region_draft_id := -1
+var _corner_sequence := 0
 var _region_snapshot_id := -1
 var _region_snapshot := []
 var _open_regions := 0
@@ -45,10 +47,10 @@ var _terrain_revision := 0
 var _last_status_frame := -1
 var _queued_status := {}
 var _save_shortcut := 0
+var _save_requested := false
 var _pending_writes := {}
 var _directory: String
 var _last_request := -1
-var _last_payload := PackedByteArray()
 var _request_timer: Timer
 var _fast_poll_until := 0
 var _camera: Camera3D
@@ -156,6 +158,7 @@ func _run() -> void:
 	_props.redraw_requested.connect(_overlay.queue_redraw)
 	_props.transform_committed.connect(_on_prop_transform)
 	_props.group_committed.connect(_on_group_transform)
+	_props.brush_committed.connect(_record_prop_edit)
 	root.mouse_exited.connect(_props.cancel_transform)
 	_props.focus_requested.connect(_focus_prop)
 	root.add_child(level)
@@ -191,9 +194,14 @@ func _run() -> void:
 		_bounds = _bounds.merge(area) if _bounds.has_surface() else area
 	_level_path = path
 	_region_draft = RegionDraft.new(path, _grid_worlds)
-	_region_draft.status.connect(func(message: String) -> void:
-		_write("region_draft_status.json", {"id": _region_draft_id, "message": message}))
+	_region_draft.status.connect(func(_message: String) -> void:
+		_authoring.refresh_generated_targets()
+		_overlay.queue_redraw()
+		var report := _region_draft.last_status.duplicate()
+		report.id = _region_draft_id
+		_write("region_draft_status.json", report))
 	_region_edit = RegionEdit.new(path, _grid_worlds, _camera, _props)
+	_region_draft.tint_changed.connect(_region_edit._overlay.tint)
 	_region_edit.redraw.connect(_overlay.queue_redraw)
 	_region_edit.changed.connect(func(data: Dictionary) -> void: _write("region_stroke.json", data))
 	_authoring.open_regions.connect(_request_regions)
@@ -388,6 +396,10 @@ func _tick_brush_overlay() -> void:
 	if _region_draft:
 		_region_draft.tick()
 	var navigating := _navigation.is_navigating()
+	if _region_draft and _props:
+		var origin := _cell_world.get_origin_offset() if is_instance_valid(_cell_world) else Vector3.ZERO
+		if _rule_guides.tick(_region_draft,_camera,_props,Vector2(origin.x,origin.z),root.get_mouse_position(),navigating):
+			_overlay.queue_redraw()
 	_authoring.tick_overlay(navigating)
 	if _cell_borders and RenderingServer.is_render_loop_enabled():
 		var cursor := root.get_mouse_position() if Input.mouse_mode == Input.MOUSE_MODE_VISIBLE else root.get_visible_rect().get_center()
@@ -405,6 +417,14 @@ func _poll() -> void:
 	# never the command that produced it (especially a completed bake).
 	for name: String in _pending_writes.keys():
 		_write(name, _pending_writes[name])
+	# Save All consumes the final stroke, including a region or prop gesture
+	# that still owned the pointer when the shortcut was pressed.
+	if _save_requested and not _props.is_dragging() and not _authoring.is_dragging() and not _region_edit.is_dragging():
+		_flush_terrain_status()
+		if not (_pending_writes.has("region_stroke.json") or _pending_writes.has("props.json") or _pending_writes.has("sculpt.json")):
+			_save_requested = false
+			_save_shortcut += 1
+			_write("save_shortcut.json", {"sequence": _save_shortcut})
 	_navigation.keep_above_ground()
 	_update_streaming_focus()
 	if _weather and RenderingServer.is_render_loop_enabled():
@@ -417,12 +437,13 @@ func _poll() -> void:
 	var source := _directory.path_join("request.json")
 	if not FileAccess.file_exists(source):
 		return
-	# Qt atomically replaces a single file. Large region snapshots otherwise
-	# get decoded and reparsed up to 60 times a second after just one edit.
-	var payload := FileAccess.get_file_as_bytes(source)
-	if payload.is_empty() or payload == _last_payload:
+	# Claim each command before reading. Reopening the previous request on
+	# every tick can block Qt's next atomic replacement on Windows.
+	var incoming := _directory.path_join("reading.json")
+	if DirAccess.rename_absolute(source, incoming) != OK:
 		return
-	_last_payload = payload
+	var payload := FileAccess.get_file_as_bytes(incoming)
+	DirAccess.remove_absolute(incoming)
 	var request: Variant = JSON.parse_string(payload.get_string_from_utf8())
 	if not request is Dictionary:
 		return
@@ -470,7 +491,7 @@ func _poll() -> void:
 				result = _failure("Open an authored cell in 3D Render Window.")
 			elif _authoring.is_dragging():
 				result = _failure("Finish the current stroke before changing objects.")
-			elif request.get("command") == "drop" and (_authoring.is_enabled() or _region_edit.painting()):
+			elif (request.get("command") == "drop" or (request.get("command") == "brush" and not str(request.get("mode", "")).is_empty())) and (_authoring.is_enabled() or _region_edit.painting()):
 				result = _failure("Turn off Landscape Editing and region painting before placing a model.")
 			else:
 				var record: bool = not _props.is_dragging() and request.get("command") not in ["gizmo", "save", "place", "move", "abort"]
@@ -479,10 +500,18 @@ func _poll() -> void:
 				if record and result.get("ok", false):
 					_record_prop_edit(before)
 				result["prop_sequence"] = _prop_revision
+		"region_compare":
+			if request.get("level") == _level_path:
+				_region_draft.compare(request.get("enabled",false))
+				result = {"ok":true}
+			else:
+				result = _failure("Wrong comparison world.")
 		"region_draft":
 			_region_draft_id = id
 			result = _preview_draft(request, id)
 			if not result.get("ok", false):
+				# Synchronous validation never changes the displayed draft.
+				result.restored = false
 				_region_draft_id = -1
 			_fast_poll_until = Time.get_ticks_msec() + 500
 			_request_timer.start(0.016)
@@ -617,6 +646,7 @@ func _preview_generated(request: Dictionary) -> Dictionary:
 		_region_snapshot_id = -1
 		_region_snapshot = []
 		_region_draft.published(paths, loaded, objects)
+	_authoring.refresh_generated_targets()
 	return {"ok": true}
 
 
@@ -748,7 +778,22 @@ func _request_regions(command := "open") -> void:
 
 
 func _preview_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_S \
+			and not event.echo and not event.alt_pressed and not event.shift_pressed and not event.meta_pressed:
+		_save_requested = true
+		root.set_input_as_handled()
+		return
 	if _region_edit and not _props.is_dragging() and not _authoring.is_dragging():
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.shift_pressed \
+				and not _region_edit.painting() and not _authoring.is_enabled() and not _navigation.is_navigating() \
+				and _region_draft_id >= 0 and not _region_draft.comparing and _region_draft._inspect.get("view","") in ["selected","combined"] \
+				and not _rule_guides._corners.is_empty():
+			var corner := _rule_guides.pick_corner(event.position)
+			if event.pressed and corner.is_finite():
+				_corner_sequence += 1
+				_write("region_corner.json",{"id":_region_draft_id,"sequence":_corner_sequence,"x":corner.x,"z":corner.y})
+			root.set_input_as_handled()
+			return
 		if _region_edit.handle_input(event, _navigation.is_navigating()):
 			if event is InputEventKey and event.keycode == KEY_ESCAPE and event.pressed:
 				_navigation.cancel_input()
@@ -791,13 +836,6 @@ func _preview_input(event: InputEvent) -> void:
 					_landscape_toggle += 1
 				_write("landscape_toggle.json", {"sequence": _landscape_toggle, "borders": _border_toggle})
 			return
-	if event is InputEventKey and event.pressed and event.ctrl_pressed and event.keycode == KEY_S:
-		# The viewport owns keyboard focus. Let Qt queue the same guarded save
-		# as the File menu, so closing the window cannot kill a bake.
-		if not event.echo and not event.alt_pressed and not event.shift_pressed:
-			_save_shortcut += 1
-			_write("save_shortcut.json", {"sequence": _save_shortcut})
-		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		_release_input()
 		if _props != null:
@@ -894,7 +932,63 @@ func _release_input() -> void:
 		_navigation.cancel_input()
 
 
+func _guide_ring(canvas: Node2D, at: Vector2, radius: float, color: Color) -> void:
+	var path := PackedVector2Array()
+	for i in 33:
+		var point := at + Vector2.from_angle(i * TAU / 32.0) * radius
+		var world := Vector3(point.x,0,point.y)
+		world.y = _ground_height(world,0.0)
+		if _camera.is_position_behind(world):
+			return
+		path.append(_camera.unproject_position(world))
+	canvas.draw_polyline(path,color,1.6,true)
+
+
+func _guides(canvas: Node2D) -> void:
+	if not _region_draft or _region_draft.comparing or _region_draft._inspect.is_empty():
+		return
+	var pin: Array = _region_draft._inspect.get("pin",[])
+	var target := Vector2(pin[0],pin[1]) if not pin.is_empty() else Vector2(_navigation.pivot().x,_navigation.pivot().z)
+	var offset := _cell_world.get_origin_offset() if is_instance_valid(_cell_world) else Vector3.ZERO
+	var shift := Vector2(offset.x,offset.z)
+	if not pin.is_empty():
+		_guide_ring(canvas,target-shift,0.35,Color.WHITE)
+	if _region_draft._inspect.view == "result":
+		return
+	if not _authoring.is_enabled() and not _region_edit.painting():
+		_rule_guides.draw(canvas,_camera,_ground_height,shift,Vector2(_navigation.pivot().x,_navigation.pivot().z),_region_draft._inspect)
+		if not _rule_guides._parts.is_empty():
+			return
+	var chosen := {}
+	var center := Vector2.ZERO
+	var best := INF
+	for data: Dictionary in _region_draft._diagnostics.values():
+		for m: Array in data.get("points",[]):
+			var point := Vector2(m[5],m[6]) if data.child else Vector2(m[0],m[1])
+			var distance := point.distance_squared_to(target)
+			if distance < best:
+				best = distance
+				chosen = data
+				center = point
+	if chosen.is_empty():
+		return
+	if chosen.child:
+		_guide_ring(canvas,center-shift,chosen.reach,Color.CYAN)
+	var drawn := 0
+	for m: Array in chosen.points:
+		var point := Vector2(m[0],m[1])
+		if chosen.child and Vector2(m[5],m[6]) != center:
+			continue
+		if not chosen.child and point != center:
+			continue
+		_guide_ring(canvas,point-shift,m[2],Color.CYAN if m[3] == "Accepted" else Color.ORANGE)
+		drawn += 1
+		if drawn >= 32:
+			break
+
+
 func _draw_overlay(canvas: Node2D) -> void:
+	_guides(canvas)
 	if _region_edit and _region_edit.painting():
 		_region_edit.draw(canvas, _ground_height)
 		return
@@ -927,7 +1021,7 @@ func _write(name: String, data: Dictionary) -> void:
 	if file == null:
 		_retry_write(name, data)
 		return
-	file.store_string(JSON.stringify(data, "", true, name == "region_stroke.json"))
+	file.store_string(JSON.stringify(data, "", true, name in ["region_stroke.json","region_corner.json"]))
 	var error := file.get_error()
 	file.close()
 	if error != OK or DirAccess.rename_absolute(temporary, path) != OK:

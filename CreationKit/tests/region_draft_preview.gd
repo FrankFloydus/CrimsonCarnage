@@ -53,9 +53,9 @@ func _apply(records: Array, active := true, saved: Variant = null) -> bool:
 
 
 func _settle() -> bool:
-	for frame in 50:
+	for frame in 300:
 		_preview.tick()
-		if not _preview._thread.is_started() and _preview._pending.is_empty() and _preview._rebind.is_empty():
+		if not _preview._thread.is_started() and _preview._pending.is_empty() and _preview._ready.is_empty() and _preview._rebind.is_empty():
 			return true
 		await process_frame
 	printerr("The draft worker did not settle.")

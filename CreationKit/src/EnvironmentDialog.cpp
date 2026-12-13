@@ -28,6 +28,7 @@
 #include <QToolButton>
 
 #include <cmath>
+#include <utility>
 
 namespace {
 
@@ -191,7 +192,6 @@ EnvironmentDialog::EnvironmentDialog(const WorkspacePaths &paths, const QString 
     connect(redoButton_, &QPushButton::clicked, this, [this] { history(1); });
     connect(new QShortcut(QKeySequence::Undo, this), &QShortcut::activated, undoButton_, &QPushButton::click);
     connect(new QShortcut(QKeySequence::Redo, this), &QShortcut::activated, redoButton_, &QPushButton::click);
-    connect(new QShortcut(QKeySequence::Save, this), &QShortcut::activated, save_, &QPushButton::click);
     connect(reload_, &QPushButton::clicked, this, [this] { if (confirmDiscard()) load(source_); });
     connect(resetButton_, &QPushButton::clicked, this, [this] { load({}, true); });
     connect(capture_, &QPushButton::clicked, this, [this] {
@@ -246,6 +246,33 @@ bool EnvironmentDialog::modified() const {
         (path_.isEmpty() && !id_->text().isEmpty());
 }
 
+void EnvironmentDialog::saveChanges(SaveResult done) {
+    if (writing_) {
+        saveResults_.append(std::move(done));
+    } else if (!modified()) {
+        done(true, {});
+    } else if (busy_ || !save_->isEnabled()) {
+        const auto error = busy_ ? tr("Wait for the Environment to finish loading.") :
+                                  tr("Enter an Environment name and ID before saving.");
+        status_->setText(error);
+        done(false, error);
+    } else {
+        saveResults_.append(std::move(done));
+        save();
+    }
+}
+
+void EnvironmentDialog::discardChanges() {
+    if (writing_) return;
+    changes_ = {};
+    reset_ = false;
+    undo_.clear();
+    redo_.clear();
+    name_->setText(originalName_);
+    id_->setText(QFileInfo(path_).baseName());
+    updateActions();
+}
+
 bool EnvironmentDialog::confirmDiscard() {
     return !modified() || QMessageBox::question(this, tr("Unsaved Environment"), tr("Discard the unsaved Environment draft?"),
             QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Discard;
@@ -283,14 +310,23 @@ void EnvironmentDialog::submit(QJsonObject request, ContentBridge::Completion ca
     busy_ = true;
     writing_ = request.value("operation") != "read";
     updateActions();
-    bridge_.submit(paths_, request, [this, callback = std::move(callback)](const QJsonObject &reply) {
+    const auto target = request.value("operation") == "save" ? request.value("path").toString() : QString{};
+    bridge_.submit(paths_, request, [this, callback = std::move(callback), target](QJsonObject reply) {
+        const auto results = std::exchange(saveResults_, {});
         busy_ = false;
         writing_ = false;
+        if (reply.value("ok").toBool() && !target.isEmpty() &&
+                (reply.value("source").toString() != target || reply.value("revision").toString().isEmpty())) {
+            reply = {{"ok", false}, {"error", tr("Godot did not confirm the saved Environment and its revision.")}};
+        }
         if (!reply.value("ok").toBool()) {
             status_->setText(reply.value("error").toString(tr("Environment request failed.")));
         }
         callback(reply);
         updateActions();
+        const bool ok = reply.value("ok").toBool();
+        const auto error = ok ? QString{} : status_->text();
+        for (const auto &done : results) done(ok, error);
     });
 }
 

@@ -34,6 +34,9 @@ func run_test(key: String) -> void:
 		EditorInterface.close_scene()
 	await get_tree().create_timer(0.7).timeout
 	EditorInterface.open_scene_from_path(level)
+	# Detail cells stream only in the 3D workspace. A previous Script tab
+	# otherwise leaves just TerrainOverview, which owns no object batches.
+	EditorInterface.set_main_screen_editor("3D")
 	await get_tree().create_timer(1.0).timeout
 	var ok := await _world(key, level, folder)
 	var current := EditorInterface.get_edited_scene_root()
@@ -69,9 +72,11 @@ func _world(key: String, level: String, folder: String) -> bool:
 	print("".join(output))
 	if status != 0:
 		return false
+	var observed := "no replacement"
 	for i in 50:
 		await get_tree().create_timer(0.15).timeout
 		var root := EditorInterface.get_edited_scene_root()
+		observed = "root=%s previous=%s dirty=%s" % [root, previous, EditorInterface.get_unsaved_scenes()]
 		if not root or root.scene_file_path != level or root.get_instance_id() == previous:
 			continue
 		if not root.has_node("ClimateRegions/GeneratedObjects") or not root.has_node("WorldObjects/ManualRock"):
@@ -95,10 +100,20 @@ func _world(key: String, level: String, folder: String) -> bool:
 						return false
 					if part is MultiMeshInstance3D and part.multimesh.mesh is CylinderMesh and part.is_visible_in_tree():
 						live += part.multimesh.instance_count
+		observed += " palms=%d/%d" % [live, expected]
+		if i == 49:
+			var renderer := root.get_node("ClimateRegions/GeneratedObjects")
+			print("Region renderer ", renderer, " ready ", renderer.is_node_ready(), " script ", renderer.get_script(), " partitions ", renderer.get("_partitions"))
+			for t: Terrain in root.find_children("*", "Terrain", true, false):
+				print("Preview tiles ", t, " ", t.get_children(true))
+				for tile in t.get_children(true):
+					var group := tile.get_node_or_null("GeneratedObjects")
+					if group:
+						print("Tile ", tile, " has ", group.get_children(), " visible ", group.is_visible_in_tree())
 		if expected > 0 and live == expected:
 			print("Editor reloaded ", live, " palms from ", batches.size(), " partitions, retaining the manual rock.")
 			return not EditorInterface.get_unsaved_scenes().has(level)
-	printerr("Timed out waiting for generated objects in the editor.")
+	printerr("Timed out waiting for generated objects in the editor. ", observed)
 	return false
 
 

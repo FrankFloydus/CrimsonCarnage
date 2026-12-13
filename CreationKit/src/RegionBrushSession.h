@@ -17,7 +17,7 @@ public:
     explicit RegionBrushSession(const WorkspacePaths &paths);
     ~RegionBrushSession() override;
     void warmUp();
-    void paint(const QJsonArray &polygons, int index, const QJsonArray &stroke, double radius, bool erase, int limit);
+    void paint(const QJsonArray &polygons, int index, const QJsonArray &stroke, double radius, bool erase, int limit, const QJsonArray &bounds);
     bool busy() const { return !queue_.isEmpty(); }
     std::function<void(const QJsonArray &, int, const QString &)> completed;
 

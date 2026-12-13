@@ -43,7 +43,7 @@ LandscapeToolOptions::LandscapeToolOptions(bool paint, QWidget *parent) : QWidge
         tool_->setItemData(tool_->count() - 1, help, Qt::ToolTipRole);
     };
     if (paint) {
-        add("paint", tr("Paint"), tr("Release and paint again to add more weight. Shift erases. Paint base to restore the underlying ground."));
+        add("paint", tr("Paint"), tr("Release and paint again to add more weight. Shift removes the sampled material, including generated paint. Restore brings the original surface back."));
     } else {
         add("raise", tr("Raise"), tr("Raise ground inside the brush. Shift lowers it."));
         add("lower", tr("Lower"), tr("Lower ground inside the brush. Shift raises it."));

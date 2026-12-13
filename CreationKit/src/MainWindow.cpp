@@ -20,10 +20,12 @@
 #include "WarningsWindow.h"
 #include "WorldspaceDialog.h"
 
+#include <QAbstractSpinBox>
 #include <QAction>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QComboBox>
 #include <QContextMenuEvent>
 #include <QCryptographicHash>
 #include <QCloseEvent>
@@ -53,6 +55,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QStyle>
 #include <QPainter>
 #include <QStyledItemDelegate>
 #include <QTableView>
@@ -666,6 +669,12 @@ void MainWindow::buildUi() {
     auto *file = menuBar()->addMenu(tr("&File"));
     file->setToolTipsVisible(true);
     openAction_ = file->addAction(tr("&Open Project..."), QKeySequence::Open, this, &MainWindow::openProject);
+    auto *saveProject = file->addAction(tr("&Save All"), QKeySequence::Save, this, [this] { saveAll(); });
+    saveProject->setObjectName(QStringLiteral("projectSaveAll"));
+    saveProject->setShortcutContext(Qt::ApplicationShortcut);
+    saveProject->setAutoRepeat(false);
+    saveProject->setIcon(style()->standardIcon(QStyle::SP_DialogSaveButton));
+    saveProject->setToolTip(tr("Save all edited records, materials, environments, terrain, objects and regions (Ctrl+S)."));
     createWorldAction_ = file->addAction(tr("New &Worldspace..."), this, [this] { showWorldspaces(); });
     createWorldAction_->setIcon(Appearance::recordIcon(QStringLiteral("World")));
     createWorldAction_->setToolTip(tr("Create a new world with a terrain grid and a palette of texture sets."));
@@ -749,6 +758,7 @@ void MainWindow::buildUi() {
     toolsBar->setObjectName(QStringLiteral("mainToolbar"));
     toolsBar->setMovable(false);
     toolsBar->setIconSize(QSize(16, 16));
+    toolsBar->addAction(saveProject);
     // Mirror scene actions without registering their keyboard shortcuts in
     // unrelated windows. The scene keeps ownership of checked/enabled state.
     const auto sceneTool = [this, toolsBar](const QString &key, const QString &icon, const QString &title, bool toggle) {
@@ -999,7 +1009,7 @@ void MainWindow::buildUi() {
 }
 
 void MainWindow::openProject() {
-    if (importJob_ || !pendingLabFiles_.isEmpty() || !pendingLabExports_.isEmpty()) {
+    if (savingAll_ || importJob_ || !pendingLabFiles_.isEmpty() || !pendingLabExports_.isEmpty()) {
         return;
     }
     if (worldspaces_ && worldspaces_->publishing()) {
@@ -1319,6 +1329,163 @@ void MainWindow::inspectRecordUse(const Record &record, bool deleting) {
     });
 }
 
+bool MainWindow::recordDirty() const {
+    if (!recordDialog_ || !recordSession_.draft) {
+        return false;
+    }
+    auto draft = recordSession_.draft();
+    if (!recordSession_.path.isEmpty()) {
+        draft.remove(QStringLiteral("file_name"));
+    }
+    return draft != recordSession_.savedDraft;
+}
+
+QList<QPointer<QWidget>> MainWindow::modifiedEditors() {
+    // Ctrl+S doesn't change focus. Commit the active editor's typed value even
+    // when the spin box uses setKeyboardTracking(false).
+    for (auto *w = QApplication::focusWidget(); w; w = w->parentWidget()) {
+        if (auto *number = qobject_cast<QAbstractSpinBox *>(w)) {
+            number->interpretText();
+            break;
+        }
+        if (auto *combo = qobject_cast<QComboBox *>(w); combo && combo->isEditable()) {
+            // Region object and texture pickers resolve typed labels on focus
+            // loss. Use their existing validation and keep keyboard focus.
+            if (combo->currentText() != combo->itemText(combo->currentIndex())) {
+                const QPointer<QComboBox> picker = combo;
+                combo->clearFocus();
+                if (picker && picker->isVisible() && picker->isEnabled()) {
+                    picker->setFocus(Qt::ShortcutFocusReason);
+                }
+            }
+            break;
+        }
+    }
+    if (worldPreview_) {
+        worldPreview_->syncSaveState();
+    }
+    QList<QPointer<QWidget>> editors;
+    if (recordDialog_ && (recordSaving_ || recordDirty())) {
+        editors.append(recordDialog_.data());
+    }
+    const auto collect = [&editors](QWidget *widget) {
+        auto *editor = dynamic_cast<KitSaveParticipant *>(widget);
+        if (editor && (editor->isSaving() || editor->hasUnsavedChanges())) {
+            editors.append(widget);
+        }
+    };
+    // Include hidden editors. R can create an entire region draft without
+    // ever opening its window. Publish shared resources before world data.
+    for (auto *widget : findChildren<QWidget *>()) {
+        if (widget != worldPreview_ && widget != regionsWindow_) {
+            collect(widget);
+        }
+    }
+    collect(worldPreview_);
+    collect(regionsWindow_); // Regeneration reads the newly baked terrain.
+    return editors;
+}
+
+void MainWindow::saveAll(bool closeAfter) {
+    if (savingAll_) {
+        saveAgain_ = true;
+        closeAfterSave_ |= closeAfter;
+        return;
+    }
+    saveQueue_ = modifiedEditors();
+    savingAll_ = true;
+    closeAfterSave_ = closeAfter;
+    updateActions();
+    saveNextEditor();
+}
+
+void MainWindow::saveNextEditor() {
+    if (saveQueue_.isEmpty()) {
+        finishSaveAll(true, {});
+        return;
+    }
+    const auto widget = saveQueue_.first();
+    if (!widget) {
+        finishSaveAll(false, tr("An editor closed before it could be saved."));
+        return;
+    }
+    const bool record = widget == recordDialog_;
+    if (record && busy_ && !recordSaving_) {
+        // The record shares the main catalogue bridge. Never submit two jobs.
+        QTimer::singleShot(50, this, &MainWindow::saveNextEditor);
+        return;
+    }
+    saveQueue_.removeFirst();
+    const QString title = widget->windowTitle().remove(QStringLiteral("[*]"));
+    statusBar()->showMessage(tr("Saving %1…").arg(title));
+    savingEditorDestroyed_ = connect(widget, &QObject::destroyed, this, [this] {
+        finishSaveAll(false, tr("The editor closed before confirming its save."));
+    });
+    const auto done = [this, widget, title](bool ok, const QString &error) {
+        if (!widget) {
+            return;
+        }
+        disconnect(savingEditorDestroyed_);
+        // A bridge can complete synchronously on validation failure. Leave the
+        // editor's callback before closing windows or entering the next editor.
+        QTimer::singleShot(0, this, [this, widget, title, ok, error] {
+            if (!ok) {
+                if (widget && widget != worldPreview_) {
+                    presentToolWindow(*widget);
+                }
+                finishSaveAll(false, error.isEmpty() ? QString{} : tr("%1\n%2").arg(title, error));
+                return;
+            }
+            saveNextEditor();
+        });
+    };
+    if (record) {
+        recordCompletion_ = done;
+        if (!recordSaving_) {
+            // Reuse each record dialog's validation. Invalid fields already
+            // receive focus and a specific message in its accept() override.
+            if (recordDirty()) {
+                recordDialog_->accept();
+            }
+            if (recordCompletion_ && !recordSaving_) {
+                auto result = std::exchange(recordCompletion_, {});
+                result(!recordDirty(), {});
+            }
+        }
+    } else if (auto *editor = dynamic_cast<KitSaveParticipant *>(widget.data())) {
+        editor->saveChanges(done);
+    } else {
+        done(false, tr("The active editor changed during Save All."));
+    }
+}
+
+void MainWindow::finishSaveAll(bool ok, const QString &reason) {
+    const bool closing = std::exchange(closeAfterSave_, false);
+    const bool again = std::exchange(saveAgain_, false);
+    savingAll_ = false;
+    saveQueue_.clear();
+    updateActions();
+    if (!ok) {
+        statusBar()->showMessage(tr("Save All stopped. Check the remaining edits."), 8000);
+        if (!reason.isEmpty()) {
+            QMessageBox::warning(QApplication::activeWindow(), tr("Save All stopped"), reason);
+        }
+        return;
+    }
+    if (again) {
+        saveAll(closing);
+        return;
+    }
+    if (!modifiedEditors().isEmpty()) {
+        statusBar()->showMessage(tr("New edits remain open. Press Ctrl+S to save them."), 8000);
+        return;
+    }
+    statusBar()->showMessage(tr("All changes saved."), 5500);
+    if (closing) {
+        QTimer::singleShot(0, this, &QWidget::close);
+    }
+}
+
 void MainWindow::closeEvent(QCloseEvent *event) {
     if (worldspaces_ && worldspaces_->publishing()) {
         presentToolWindow(*worldspaces_);
@@ -1330,13 +1497,51 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         event->ignore();
         return;
     }
+    if (savingAll_) {
+        closeAfterSave_ = true;
+        event->ignore();
+        return;
+    }
+    const auto editors = modifiedEditors();
+    if (!editors.isEmpty()) {
+        QStringList names;
+        bool writing = false;
+        bool dirty = false;
+        for (const auto &widget : editors) {
+            auto *editor = dynamic_cast<KitSaveParticipant *>(widget.data());
+            writing |= editor ? editor->isSaving() : recordSaving_;
+            dirty |= editor ? editor->hasUnsavedChanges() : recordDirty();
+            names << widget->windowTitle().remove(QStringLiteral("[*]"));
+        }
+        const auto buttons = QMessageBox::Save | QMessageBox::Cancel;
+        const auto choice = !dirty ? QMessageBox::Save : QMessageBox::question(this, tr("Unsaved Changes"),
+                tr("Save all changes before closing the Creation Kit?\n\n%1").arg(names.join(u'\n')),
+                writing ? buttons : buttons | QMessageBox::Discard, QMessageBox::Save);
+        if (choice != QMessageBox::Discard) {
+            event->ignore();
+            if (choice == QMessageBox::Save) {
+                saveAll(true);
+            }
+            return;
+        }
+    }
     captureVisibleLayout();
     layoutSave_.stop();
     closingLayout_ = true;
-    if ((environment_ && !environment_->close()) ||
-            (worldPreview_ && !worldPreview_->allowClose(this)) || (recordDialog_ && !recordDialog_->close()) ||
-            (regionsWindow_ && !regionsWindow_->close()) ||
-            !closeMaterialEditors() || !closeGeneratorWindows() || (textureLab_ && !textureLab_->close())) {
+    // Texture Lab exports are explicit and a running conversation can veto
+    // shutdown. Do not discard any project draft until that choice is final.
+    if (textureLab_ && !textureLab_->close()) {
+        closingLayout_ = false;
+        event->ignore();
+        return;
+    }
+    for (const auto &widget : editors) {
+        if (auto *editor = dynamic_cast<KitSaveParticipant *>(widget.data())) {
+            editor->discardChanges();
+        }
+    }
+    if ((environment_ && !environment_->close()) || (recordDialog_ && !recordDialog_->close()) ||
+            !closeMaterialEditors() || !closeGeneratorWindows()) {
         closingLayout_ = false;
         event->ignore();
         return;
@@ -1344,6 +1549,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
     if (cellView_) {
         cellView_->close();
     }
+    delete regionsWindow_;
     delete worldPreview_;
     delete assetPreview_.data();
     if (imageInspector_) {
@@ -1487,6 +1693,7 @@ void MainWindow::ensureRegionEditor() {
     }
     if (!regionsWindow_) {
         regionsWindow_ = new RegionDialog(paths_, this, RegionDialog::Mode::RegionMap);
+        regionsWindow_->saveAllRequested = [this] { saveAll(); };
         regionsWindow_->setObjectAssets(regionObjectAssets());
         regionsWindow_->linkRegionScene(worldPreview_);
         regionsWindow_->openTextureSet = [this](const QString &path) {
@@ -1594,6 +1801,7 @@ void MainWindow::showCellView(const QString &preferred) {
 bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name, const QRectF &frame) {
     if (!worldPreview_) {
         worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
+        worldPreview_->saveAllRequested = [this] { saveAll(); };
         if (regionsWindow_) {
             regionsWindow_->linkRegionScene(worldPreview_);
         }
@@ -2173,14 +2381,14 @@ void MainWindow::editRecord(const QString &type, const QJsonObject &data, const 
     }
     const auto bindSession = [this, &type, &path, &revision](auto *dialog, auto draftData) {
         recordDialog_ = dialog;
-        QJsonObject savedDraft;
+        auto savedDraft = (dialog->*draftData)();
         if (!path.isEmpty()) {
-            savedDraft = (dialog->*draftData)();
             savedDraft.remove(QStringLiteral("file_name"));
         }
         recordSession_ = {type, path, revision, savedDraft,
                           [dialog](const QString &savedPath, const QString &name) { dialog->recordSaved(savedPath, name); },
-                          [dialog](const QJsonObject &defaults) { dialog->applyDefaults(defaults); }};
+                          [dialog](const QJsonObject &defaults) { dialog->applyDefaults(defaults); },
+                          [dialog, draftData] { return (dialog->*draftData)(); }};
         dialog->saveRequested = [this, dialog, draftData] { saveRecord((dialog->*draftData)(), dialog->fileName()); };
         dialog->resetRequested = [this] { resetRecord(); };
     };
@@ -2251,14 +2459,25 @@ void MainWindow::saveRecord(QJsonObject draft, const QString &filename) {
     const QString destination = recordSession_.path.isEmpty() ? folder + filename + QStringLiteral(".tres") : recordSession_.path;
     const QPointer<QDialog> dialog = recordDialog_;
     const QString previousRevision = recordSession_.revision;
+    recordSaving_ = true;
+    dialog->setEnabled(false);
     setBusy(true, tr("Saving %1…").arg(draft.value(QStringLiteral("name")).toString()));
     bridge_.submit(paths_, {
         {QStringLiteral("action"), QStringLiteral("save")}, {QStringLiteral("path"), destination},
         {QStringLiteral("revision"), recordSession_.revision}, {QStringLiteral("data"), draft}, {QStringLiteral("type"), type}
     }, [this, dialog, draft, destination, previousRevision](const QJsonObject &response) {
+        recordSaving_ = false;
+        if (dialog) {
+            dialog->setEnabled(true);
+        }
+        auto done = std::exchange(recordCompletion_, {});
         setBusy(false);
         if (!response.value(QStringLiteral("ok")).toBool()) {
-            showError(response);
+            if (done) {
+                done(false, response.value("error").toString(tr("The record could not be saved.")));
+            } else {
+                showError(response);
+            }
             return;
         }
         const QJsonObject history = response.value(QStringLiteral("history")).toObject();
@@ -2293,6 +2512,9 @@ void MainWindow::saveRecord(QJsonObject draft, const QString &filename) {
         if (response.contains(QStringLiteral("live_warning"))) {
             QWidget *parent = dialog ? static_cast<QWidget *>(dialog.data()) : this;
             QMessageBox::information(parent, tr("Live Weather"), response.value(QStringLiteral("live_warning")).toString());
+        }
+        if (done) {
+            done(true, {});
         }
     });
 }
@@ -2345,7 +2567,7 @@ void MainWindow::updateActions() {
     const Record *record = selectedRecord();
     const bool edit = usable && record && record->type != QString::fromLatin1(clipType) &&
         (!isImageRecord(record->type) || record->metadata.value(QStringLiteral("image")).toBool() || record->metadata.value(QStringLiteral("map")).toBool());
-    openAction_->setEnabled(!busy_ && !recordDialog_ && !importJob_ && pendingLabFiles_.isEmpty() && pendingLabExports_.isEmpty());
+    openAction_->setEnabled(!savingAll_ && !busy_ && !recordDialog_ && !importJob_ && pendingLabFiles_.isEmpty() && pendingLabExports_.isEmpty());
     createWorldAction_->setEnabled(usable);
     worldspacesAction_->setEnabled(usable);
     importAudioAction_->setEnabled(usable && !recordDialog_ && !importJob_);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QImage>
+#include <QLineF>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QPainterPath>
@@ -17,6 +18,13 @@ public:
     bool setGrid(const QJsonObject &grid, bool resetView);
     void setRegions(const QJsonArray &records, const QString &selectedId);
     void fitMap();
+    void setDiagnostics(const QJsonArray &parts, const QString &view, double opacity);
+    void setInspect(bool active);
+    std::function<void(const QString &)> inspected;
+    std::function<void()> pinChanged;
+    std::function<void(QPointF)> cornerPicked;
+    QList<QPointF> cornerPoints() const;
+    QJsonArray pin() const { return pinned_ ? QJsonArray{probe_.x(),probe_.y()} : QJsonArray{}; }
     void focusRegion(const QString &id);
     QPointF worldToScreen(const QPointF &point) const;
     QPointF screenToWorld(const QPointF &pixel) const;
@@ -31,6 +39,8 @@ public:
     void undoPoint();
     void redoPoint();
     void finishDraft();
+    QJsonArray terrainBounds() const { return {world_.x(),world_.y(),world_.width(),world_.height()}; }
+    QJsonArray fitToTerrain(const QJsonArray &group) const;
 
     void setBrush(bool active, double radius);
     bool brushDragging() const { return !stroke_.points.isEmpty(); }
@@ -106,6 +116,27 @@ private:
     QString sampleRegion(const QPointF &point) const;
     void appendBrushPoint(const QPointF &position, bool final);
     void finishBrushStroke();
+
+    struct Diagnostic {
+        QRectF bounds;
+        QImage field;
+        QJsonArray markers;
+        double reach;
+        bool child;
+        bool truncated;
+        QJsonObject guide;
+        QList<QLineF> refs, start, end, outline;
+        QList<float> samples;
+    };
+    QList<Diagnostic> diagnostics_;
+    QString diagnosticView_;
+    double opacity_ = 0.6;
+    bool inspecting_ = false;
+    bool pinned_ = false;
+    QPointF probe_;
+    void inspectAt(QPointF world);
+    void paintDiagnostics(QPainter &painter) const;
+    void paintGuide(QPainter &painter) const;
 
     QRectF world_;
     int cellSize_ = 0;

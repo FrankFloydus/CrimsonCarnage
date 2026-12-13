@@ -60,6 +60,44 @@ func _fixture(folder: String, models: String, key: String) -> bool:
 	if not opened.ok or not Unified.same(opened.rows, parsed.rows):
 		printerr("Rule round trip failed")
 		return false
+	var detailed := draft.duplicate(true)
+	detailed.objects[0].rule_id = "root"
+	detailed.objects[1].conditions = [{"group":"any","not":true,"items":[
+			{"function":"GetLandscapeTextureWeight","args":{"texture":ground},"op":"<","value":0.1},
+			{"function":"GetSlope","op":">","value":35.0}]}]
+	detailed.objects[1].influences = [{"function":"GetDistanceToObject","args":{"source":"root","radius":12},"low":2,"high":10,"descending":true}]
+	detailed.objects[1].distribution = {"mode":"patches","scale":18,"irregularity":0.5,"strength":1}
+	var advanced := Unified.prepare(JSON.parse_string(JSON.stringify([detailed])),{},self,false)
+	if not advanced.ok:
+		printerr(advanced.error)
+		return false
+	var reopened := Unified.prepare(advanced.stored,{},self,true)
+	if not reopened.ok or not Unified.same(reopened.rows,advanced.rows):
+		printerr("Advanced rules changed on reopen")
+		return false
+	detailed.objects[1].influences[0].args.source = "deleted"
+	if Unified.prepare([detailed],{},self,false).ok:
+		printerr("Dangling object reference accepted")
+		return false
+	var footprint := {"ground_radius_variance": 35.0, "ground_opacity": 56.75, "ground_falloff": 0.0,
+			"ground_edge_noise": 100.0, "ground_noise_scale": 0.55, "ground_offset_variance": 12.5}
+	for field: String in footprint:
+		if opened.rows[0].objects[0].has(field):
+			printerr("Reopening a legacy rule added ", field)
+			return false
+	draft.objects[0].merge(footprint)
+	parsed = Unified.prepare(JSON.parse_string(JSON.stringify([draft])), {}, self, false)
+	if not parsed.ok:
+		printerr(parsed.error)
+		return false
+	opened = Unified.prepare(parsed.stored, {}, self, true)
+	if not opened.ok or not Unified.same(opened.rows, parsed.rows):
+		printerr("Footprint round trip failed")
+		return false
+	for field: String in footprint:
+		if opened.rows[0].objects[0].get(field) != footprint[field]:
+			printerr("Lost footprint parameter ", field)
+			return false
 	var invalid := [{"asset": ground}, {"asset": a.get_base_dir().path_join("missing.tres")}, {"surface": b},
 			{"ground": c}, {"parent": 0}, {"parent": -2}, {"parent": 0.5}, {"enabled": 1}, {"align": 1},
 			{"density": NAN}, {"height_min": 1, "height_max": 0}, {"slope_min": 12, "slope_max": 4}]
@@ -67,6 +105,10 @@ func _fixture(folder: String, models: String, key: String) -> bool:
 		var range_values: Array = Unified.OBJECT_FIELDS[field]
 		invalid.append({field: range_values[1] - 0.1})
 		invalid.append({field: range_values[2] + 0.1})
+	for field: String in Unified.ObjectGeneration.GROUND_FIELDS:
+		var values: Array = Unified.ObjectGeneration.GROUND_FIELDS[field]
+		for rejected: Variant in [NAN, INF, true, "20", values[1] - 0.1, values[2] + 0.1]:
+			invalid.append({field: rejected})
 	for item: Dictionary in invalid:
 		var broken := {"asset": a}
 		broken.merge(item, true)

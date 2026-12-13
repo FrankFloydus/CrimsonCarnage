@@ -20,6 +20,7 @@ var _anchors := {}
 var _nearby := {}
 var _straight := PackedVector2Array()
 var _stamp := PackedVector2Array()
+var terrain_bounds := Rect2()
 var _sweep := PackedVector2Array()
 var _islands: Array[PackedVector2Array] = []
 var _preview: Array[PackedVector2Array] = []
@@ -274,12 +275,22 @@ func _update() -> void:
 		paint = _subtract(paint, island)
 	var affected: Array[PackedVector2Array] = []
 	var bounds := _bounds(_sweep)
+	# Clip the swept area, not each brush centre or individual cell.
+	if terrain_bounds.has_area() and not terrain_bounds.encloses(bounds):
+		var lo := terrain_bounds.position
+		var hi := terrain_bounds.end
+		var domain := PackedVector2Array([lo,Vector2(hi.x,lo.y),hi,Vector2(lo.x,hi.y)])
+		var clipped: Array[PackedVector2Array] = []
+		for part in paint:
+			clipped.append_array(Geometry2D.intersect_polygons(part,domain))
+		paint = clipped
+		bounds = bounds.intersection(terrain_bounds)
 	_affected.clear()
 	for i in _sources.size():
 		if _boxes[i].intersects(bounds, true):
 			_affected.append(i)
 			affected.append(_sources[i])
-	if not _changes_coverage(paint, affected, bounds):
+	if paint.is_empty() or not _changes_coverage(paint, affected, bounds):
 		_affected.clear()
 		_untouched.clear()
 		_preview = _sources.duplicate()

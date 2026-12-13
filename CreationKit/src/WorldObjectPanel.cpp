@@ -4,6 +4,7 @@
 #include "AuthoringSection.h"
 #include "AuthoringSlider.h"
 
+#include <QAbstractListModel>
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QComboBox>
@@ -12,9 +13,12 @@
 #include <QGroupBox>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListView>
 #include <QPushButton>
+#include <QShortcut>
 #include <QSignalBlocker>
 #include <QSlider>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #include <utility>
@@ -26,6 +30,46 @@ const QString keys[] = {
     QStringLiteral("ry"), QStringLiteral("rz"), QStringLiteral("scale")
 };
 const QString gizmoModes[] = {QStringLiteral("move"), QStringLiteral("rotate"), QStringLiteral("scale")};
+const QString brushModes[] = {QStringLiteral("add"), QStringLiteral("exclude"), QStringLiteral("restore")};
+
+// A single brush stroke can change many placements. Keep the array shared with
+// the preview state and format only the rows requested by the view or search.
+class RegionalEditModel final : public QAbstractListModel {
+public:
+    using QAbstractListModel::QAbstractListModel;
+
+    int rowCount(const QModelIndex &parent = {}) const override {
+        return parent.isValid() ? 0 : int(edits_.size());
+    }
+
+    QVariant data(const QModelIndex &index, int role) const override {
+        if (!index.isValid() || index.row() >= edits_.size()) {
+            return {};
+        }
+        const auto edit = edits_.at(index.row()).toObject();
+        if (role == Qt::UserRole) {
+            return edit.value(QStringLiteral("id")).toString();
+        }
+        if (role == Qt::DisplayRole || role == Qt::EditRole || role == Qt::ToolTipRole) {
+            return (edit.value(QStringLiteral("removed")).toBool() ? tr("Removed · %1") : tr("Edited · %1"))
+                    .arg(edit.value(QStringLiteral("name")).toString());
+        }
+        return {};
+    }
+
+    bool replace(const QJsonArray &edits) {
+        if (edits_ == edits) {
+            return false;
+        }
+        beginResetModel();
+        edits_ = edits;
+        endResetModel();
+        return true;
+    }
+
+private:
+    QJsonArray edits_;
+};
 
 }
 
@@ -59,24 +103,27 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
     repeat_->setToolTip(tr("After dropping a model or clicking Place, keep placing copies until Esc. Each click has its own undo step."));
     align_ = new QCheckBox(tr("Align to slope"), this);
     align_->setObjectName(QStringLiteral("propAlign"));
-    align_->setToolTip(tr("Match the terrain normal on placement, Move to Ground or Drop to Ground. Leave off to preserve the original orientation."));
+    align_->setToolTip(tr("Match the terrain normal on placement, Add brush strokes, Move to Ground or Drop to Ground. Leave off to preserve the original orientation."));
     options->addWidget(repeat_);
     options->addWidget(align_);
     options->addStretch();
-    connect(align_, &QCheckBox::toggled, this, [this] { submit(QStringLiteral("options")); });
+    connect(align_, &QCheckBox::toggled, this, [this] {
+        if (brushMode_ == brushModes[0]) {
+            sendBrush(brushMode_);
+        } else {
+            submit(QStringLiteral("options"));
+        }
+    });
     connect(base_, &QComboBox::editTextChanged, this, [this] { refresh(); });
+    connect(base_, &QComboBox::currentIndexChanged, this, [this] { refresh(); });
     connect(place_, &QPushButton::clicked, this, [this] {
         if (placing_) {
             submit(QStringLiteral("abort"));
-        } else {
-            const auto text = base_->currentText();
-            const int index = base_->currentIndex() >= 0 && base_->itemText(base_->currentIndex()) == text
-                              ? base_->currentIndex() : base_->findText(text);
-            if (index >= 0) {
-                submit(QStringLiteral("place"), {{QStringLiteral("asset"), base_->itemData(index).toString()}});
-            }
+        } else if (const auto asset = selectedAsset(); !asset.isEmpty()) {
+            submit(QStringLiteral("place"), {{QStringLiteral("asset"), asset}});
         }
     });
+    buildBrushControls(layout);
 
     transform_ = new QGroupBox(tr("Reference"), this);
     layout->addWidget(transform_);
@@ -188,7 +235,7 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
     auto *move = button(tr("Move to Ground"), QStringLiteral("propMove"),
                         tr("Click a point on the terrain to move the selected reference, keeping rotation and scale. Esc cancels."));
     auto *remove = button(tr("Delete"), QStringLiteral("propDelete"),
-                          tr("Remove this reference from the world. The base object remains in the catalogue. Ctrl+Z restores the reference."));
+                          tr("Delete the selected references. Regional objects stay in the generation rules and can be restored under Region edits. Ctrl+Z undoes the change."));
     duplicate_ = button(tr("Duplicate"), QStringLiteral("propDuplicate"),
             tr("Copy the selection in place (Ctrl+D). The copies are selected and ready to move."));
     snap_ = button(tr("Drop to Ground"), QStringLiteral("propSnap"),
@@ -224,15 +271,179 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
     bottom->addStretch();
     discard_ = new QPushButton(tr("Discard Objects"), this);
     discard_->setObjectName(QStringLiteral("propDiscard"));
-    discard_->setToolTip(tr("Restore the last saved references and transforms. Visibility and picking remain preview settings. Ctrl+Z undoes a discard."));
+    discard_->setToolTip(tr("Restore the last saved placements and regional edits. Visibility and picking remain preview settings. Ctrl+Z undoes a discard."));
     save_ = new QPushButton(tr("Save Objects"), this);
     save_->setObjectName(QStringLiteral("propSave"));
-    save_->setToolTip(tr("Publish placed models, vegetation and their transforms for this world. Terrain changes are saved separately."));
+    save_->setToolTip(tr("Publish manual placements and individual changes to generated objects. Terrain changes are saved separately."));
     bottom->addWidget(discard_);
     bottom->addWidget(save_);
-    connect(discard_, &QPushButton::clicked, this, [this] { resetFields(); submit(QStringLiteral("discard")); });
-    connect(save_, &QPushButton::clicked, this, [this] { submit(QStringLiteral("save")); });
+    connect(discard_, &QPushButton::clicked, this, [this] { brushDelay_->stop(); resetFields(); submit(QStringLiteral("discard")); });
+    connect(save_, &QPushButton::clicked, this, [this] { brushDelay_->stop(); submit(QStringLiteral("save")); });
     apply({});
+}
+
+QString WorldObjectPanel::selectedAsset() const {
+    const auto text = base_->currentText();
+    const int current = base_->currentIndex();
+    const int index = current >= 0 && base_->itemText(current) == text ? current : base_->findText(text);
+    return index < 0 ? QString{} : base_->itemData(index).toString();
+}
+
+void WorldObjectPanel::buildBrushControls(QVBoxLayout *layout) {
+    auto *modes = new QHBoxLayout;
+    layout->addLayout(modes);
+    modes->addWidget(new QLabel(tr("Brush"), this));
+    const auto mode = [this, modes](int i, const QString &name, const QString &label, const QString &tip) {
+        auto *control = new QPushButton(label, this);
+        control->setObjectName(name);
+        control->setAutoDefault(false);
+        control->setCheckable(true);
+        control->setToolTip(tip + tr(" Drag with the left mouse button in the 3D view. Ctrl+wheel adjusts the radius. Esc stops the brush."));
+        brushButtons_[i] = control;
+        modes->addWidget(control, 1);
+        connect(control, &QPushButton::clicked, this, [this, i] {
+            sendBrush(brushMode_ == brushModes[i] ? QString{} : brushModes[i]);
+        });
+    };
+    mode(0, QStringLiteral("propBrushAdd"), tr("Add"),
+         tr("Paint manual copies of the chosen Base Object, up to 256 per stroke. Density controls placement frequency."));
+    mode(1, QStringLiteral("propBrushExclude"), tr("Thin / Exclude"),
+         tr("Thin generated objects from all assets. Set Density to 100% to exclude them all. Hold Shift to restore. Manual objects stay in place."));
+    mode(2, QStringLiteral("propBrushRestore"), tr("Restore"),
+         tr("Bring back removed regional objects at their last edited positions. Hold Shift to exclude. Manual objects stay in place."));
+
+    brushSettings_ = new QWidget(this);
+    layout->addWidget(brushSettings_);
+    auto *fields = new QGridLayout(brushSettings_);
+    fields->setContentsMargins(0, 0, 0, 0);
+    fields->setColumnStretch(1, 1);
+    brushDelay_ = new QTimer(this);
+    brushDelay_->setSingleShot(true);
+    brushDelay_->setInterval(40);
+    connect(brushDelay_, &QTimer::timeout, this, [this] {
+        if (isEnabled() && !gizmoDragging_ && !brushMode_.isEmpty()) {
+            sendBrush(brushMode_);
+        }
+    });
+    const auto field = [this, fields](int row, const QString &name, const QString &label, const QString &tip,
+                                      AuthoringSliderRange range, double initial) {
+        auto *number = new AuthoringNumberBox(brushSettings_);
+        number->setObjectName(name);
+        number->setAccessibleName(label);
+        number->setToolTip(tip);
+        number->setDecimals(row == 0 ? 2 : 0);
+        number->setRange(range.minimum, range.maximum);
+        number->setSingleStep(row == 0 ? 0.25 : 1.0);
+        number->setValue(initial);
+        number->setKeyboardTracking(false);
+        fields->addWidget(new QLabel(label, brushSettings_), row, 0);
+        fields->addWidget(authoringSlider(number, brushSettings_, range), row, 1);
+        connect(number, &QDoubleSpinBox::valueChanged, this, [this] {
+            if (!updating_ && !brushMode_.isEmpty()) {
+                brushDelay_->start();
+            }
+        });
+        return number;
+    };
+    brushRadius_ = field(0, QStringLiteral("propBrushRadius"), tr("Radius (m)"),
+            tr("Distance from the brush centre in metres. Adjust with Ctrl+wheel in the 3D view."),
+            {0.25, 64.0, 0.01, 72, AuthoringSliderRange::Scale::Logarithmic}, 5.0);
+    brushDensity_ = field(1, QStringLiteral("propBrushDensity"), tr("Density (%)"),
+            tr("Add places more copies at higher values. Thin / Exclude removes a fraction of generated objects, up to all at 100%. Restore ignores density."),
+            {1.0, 100.0, 1.0, 72}, 100.0);
+    auto *stop = new QPushButton(tr("Stop"), brushSettings_);
+    stop->setObjectName(QStringLiteral("propBrushStop"));
+    stop->setAutoDefault(false);
+    stop->setToolTip(tr("Stop brushing and return to selection. Completed strokes stay in the draft (Esc)."));
+    fields->addWidget(stop, 0, 2, 2, 1);
+    stopBrush_ = new QShortcut(QKeySequence(Qt::Key_Escape), this);
+    stopBrush_->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(stopBrush_, &QShortcut::activated, stop, &QPushButton::click);
+    connect(stop, &QPushButton::clicked, this, [this] { sendBrush({}); });
+
+    editRow_ = new QWidget(this);
+    layout->addWidget(editRow_);
+    auto *row = new QHBoxLayout(editRow_);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->addWidget(new QLabel(tr("Region edits"), editRow_));
+    edits_ = new QComboBox(editRow_);
+    edits_->setObjectName(QStringLiteral("propGeneratedEdits"));
+    edits_->setAccessibleName(tr("Regional object changes"));
+    edits_->setModel(new RegionalEditModel(edits_));
+    auto *list = new QListView(edits_);
+    list->setUniformItemSizes(true);
+    edits_->setView(list);
+    edits_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    edits_->setMinimumContentsLength(8);
+    edits_->setEditable(true);
+    edits_->setInsertPolicy(QComboBox::NoInsert);
+    edits_->lineEdit()->setClearButtonEnabled(true);
+    edits_->lineEdit()->setPlaceholderText(tr("Find object or X, Z…"));
+    edits_->completer()->setFilterMode(Qt::MatchContains);
+    edits_->completer()->setCaseSensitivity(Qt::CaseInsensitive);
+    edits_->setToolTip(tr("Search by model, X/Z position, Edited or Removed. Pick one change to reverse, including saved deletions."));
+    row->addWidget(edits_, 1);
+    revert_ = new QPushButton(tr("Revert"), editRow_);
+    revert_->setObjectName(QStringLiteral("propRevertGenerated"));
+    revert_->setAutoDefault(false);
+    revert_->setToolTip(tr("Return this one object to its generated state. Save Objects publishes the change."));
+    row->addWidget(revert_);
+    connect(edits_, &QComboBox::editTextChanged, this, [this] { refresh(); });
+    connect(edits_, &QComboBox::currentIndexChanged, this, [this] { refresh(); });
+    connect(revert_, &QPushButton::clicked, this, [this] {
+        submit(QStringLiteral("restore_generated"), {{QStringLiteral("edit_id"), edits_->currentData().toString()}});
+    });
+}
+
+void WorldObjectPanel::sendBrush(const QString &mode) {
+    brushDelay_->stop();
+    if (mode.isEmpty()) {
+        submit(QStringLiteral("abort"));
+        return;
+    }
+    QJsonObject request{{QStringLiteral("mode"), mode}, {QStringLiteral("radius"), brushRadius_->value()},
+                        {QStringLiteral("density"), brushDensity_->value() / 100.0}};
+    if (mode == brushModes[0]) {
+        request.insert(QStringLiteral("asset"), selectedAsset());
+        request.insert(QStringLiteral("align"), align_->isChecked());
+    }
+    submit(QStringLiteral("brush"), request);
+}
+
+void WorldObjectPanel::syncRegionalEdits(const QJsonObject &state) {
+    const auto mode = state.value(QStringLiteral("object_brush")).toString();
+    if (mode != brushMode_) {
+        brushDelay_->stop();
+        brushMode_ = mode;
+    }
+    if (!brushDelay_->isActive()) {
+        updating_ = true;
+        brushRadius_->setValue(state.value(QStringLiteral("brush_radius")).toDouble(5.0));
+        brushDensity_->setValue(state.value(QStringLiteral("brush_density")).toDouble(1.0) * 100.0);
+        updating_ = false;
+    }
+    const auto asset = state.value(QStringLiteral("brush_asset")).toString();
+    if (!asset.isEmpty() && asset != base_->currentData().toString()) {
+        const QSignalBlocker blocked(base_);
+        base_->setCurrentIndex(base_->findData(asset));
+    }
+
+    // Keep an explicit list choice until a different edited object is picked in
+    // 3D. A regenerated or reordered list must never redirect Revert by row.
+    const QSignalBlocker blocked(edits_);
+    const auto previous = edits_->currentData().toString();
+    const auto picked = state.value(QStringLiteral("generated_selected_id")).toString();
+    const bool reset = static_cast<RegionalEditModel *>(edits_->model())->replace(
+            state.value(QStringLiteral("generated_changes")).toArray());
+    if (reset || picked != generatedSelection_) {
+        const auto id = !picked.isEmpty() && picked != generatedSelection_ ? picked : previous;
+        int index = id.isEmpty() ? -1 : edits_->findData(id);
+        if (index < 0 && id.isEmpty() && edits_->count() == 1) {
+            index = 0;
+        }
+        edits_->setCurrentIndex(index);
+        generatedSelection_ = picked;
+    }
 }
 
 void WorldObjectPanel::activateGizmo(int index) {
@@ -283,20 +494,24 @@ void WorldObjectPanel::apply(const QJsonObject &state) {
     if (catalog != catalog_) {
         catalog_ = catalog;
         const QSignalBlocker blocked(base_);
+        const auto asset = base_->currentData().toString();
         base_->clear();
         for (const auto &value : catalog_) {
             const auto entry = value.toObject();
             base_->addItem(entry.value(QStringLiteral("group")).toString() + QStringLiteral(" / ") +
                            entry.value(QStringLiteral("name")).toString(), entry.value(QStringLiteral("asset")).toString());
         }
-        base_->setCurrentIndex(-1);
+        base_->setCurrentIndex(asset.isEmpty() ? -1 : base_->findData(asset));
     }
+    syncRegionalEdits(state);
     const auto reference = state.value(QStringLiteral("reference")).toObject();
     const auto id = state.value(QStringLiteral("selected")).toString();
     // Mode changes and intermediate drag samples must not discard typed values.
     // A committed transform, including undo/redo, becomes the new slider origin.
     const auto selection = state.value(QStringLiteral("selection")).toArray();
-    transform_->setTitle(selection.size() > 1 ? tr("%1 selected · pivot %2").arg(selection.size()).arg(id.section('/', -1)) : tr("Reference"));
+    const bool generated = state.value(QStringLiteral("generated_selected")).toBool();
+    transform_->setTitle(generated ? (selection.size() > 1 ? tr("%1 selected · regional pivot").arg(selection.size()) : tr("Regional object")) :
+            selection.size() > 1 ? tr("%1 selected · pivot %2").arg(selection.size()).arg(id.section('/', -1)) : tr("Reference"));
     if (id != selected_ || selection_ != selection || (!gizmoDragging_ && reference != reference_) || state.isEmpty()) {
         selection_ = selection;
         selected_ = id;
@@ -307,24 +522,41 @@ void WorldObjectPanel::apply(const QJsonObject &state) {
 }
 
 void WorldObjectPanel::refresh() {
-    transform_->setEnabled(!placing_ && !gizmoDragging_ && !reference_.isEmpty() && gizmoAvailable_);
-    repeat_->setEnabled(!placing_ && !gizmoDragging_);
-    align_->setEnabled(!placing_ && !gizmoDragging_);
+    const bool brushing = !brushMode_.isEmpty();
+    const bool idle = !placing_ && !gizmoDragging_;
+    const bool canPlace = !selectedAsset().isEmpty();
+    for (int i = 0; i < 3; ++i) {
+        brushButtons_[i]->setChecked(brushMode_ == brushModes[i]);
+        brushButtons_[i]->setEnabled(idle && changes_.isEmpty() && (i != 0 || canPlace));
+    }
+    brushSettings_->setVisible(brushing);
+    brushSettings_->setEnabled(idle);
+    brushDensity_->parentWidget()->setEnabled(brushMode_ != brushModes[2]);
+    stopBrush_->setEnabled(brushing);
+    editRow_->setVisible(!brushing && edits_->count() > 0);
+    editRow_->setEnabled(idle && !brushing && changes_.isEmpty());
+    revert_->setEnabled(!edits_->currentData().toString().isEmpty() && edits_->currentText() == edits_->itemText(edits_->currentIndex()));
+    transform_->setVisible(!brushing);
+    transform_->setEnabled(idle && !brushing && !reference_.isEmpty() && gizmoAvailable_);
+    repeat_->setEnabled(idle && !brushing);
+    align_->setEnabled(idle && (!brushing || brushMode_ == brushModes[0]));
     duplicate_->setEnabled(changes_.isEmpty());
     snap_->setEnabled(changes_.isEmpty());
     for (auto *control : gizmoButtons_) {
         control->setEnabled(gizmoAvailable_);
     }
-    base_->setEnabled(!placing_ && !gizmoDragging_ && !catalog_.isEmpty());
+    base_->setEnabled(idle && !brushing && !catalog_.isEmpty());
     base_->lineEdit()->setPlaceholderText(catalog_.isEmpty() ? tr("No published objects") : tr("Find a model or plant…"));
     place_->setText(placing_ ? tr("Cancel") : tr("Place"));
-    place_->setEnabled(!gizmoDragging_ && (placing_ || base_->findText(base_->currentText()) >= 0));
+    place_->setEnabled(!brushing && !gizmoDragging_ && (placing_ || canPlace));
     apply_->setEnabled(!changes_.isEmpty());
     reset_->setEnabled(!changes_.isEmpty());
     save_->setEnabled(!placing_ && !gizmoDragging_ && dirty_ && changes_.isEmpty());
     discard_->setEnabled(!placing_ && !gizmoDragging_ && dirty_);
-    status_->setText(gizmoDragging_ ? tr("Release to apply the transform. Ctrl snaps. Esc cancels.") :
+    status_->setText(gizmoDragging_ && brushing ? tr("Release to finish the stroke. Esc cancels.") :
+                     gizmoDragging_ ? tr("Release to apply the transform. Ctrl snaps. Esc cancels.") :
                      !notice_.isEmpty() && (placing_ || changes_.isEmpty()) ? notice_ :
+                     brushing ? tr("Left-drag to paint. Ctrl+wheel adjusts the radius. Esc stops.") :
                      !changes_.isEmpty() ? tr("Apply the transform before selecting another object or saving.") :
                      dirty_ ? tr("Unsaved object changes.") :
                      gizmoAvailable_ ? tr("Drag a handle in the 3D view. Ctrl snaps. Right-drag navigates.") :

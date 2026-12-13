@@ -16,8 +16,12 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QToolButton>
+#include <QDoubleSpinBox>
 #include <QTreeWidget>
 #include <QtTest/QTest>
+
+#include <limits>
 
 #define REQUIRE(c) do { if (!(c)) { qCritical() << "FAIL" << __LINE__ << #c; return 1; } } while (false)
 
@@ -180,6 +184,42 @@ int main(int argc, char **argv) {
     REQUIRE(edits == 3 && reference->text() == salt);
     editor.setTextureSets(QJsonArray{sets.at(0)});
     REQUIRE(!open->isEnabled() && reference->text() == salt && edits == 3);
+
+    editor.setConditionCatalog({QJsonObject{{"id", "GetTerrainHeight"}, {"type", "number"}, {"unit", "m"},
+            {"aliases", "height elevation"}, {"contexts", QJsonArray{"Terrain Generation", "World Geometry"}}}});
+    editor.selectRule(0);
+    auto *addInfluence = editor.findChild<QToolButton *>("regionAddInfluence");
+    REQUIRE(addInfluence && addInfluence->isEnabled());
+    addInfluence->click();
+    auto *item = editor.findChild<QDialog *>("regionConditionItem");
+    auto *find = item ? item->findChild<QLineEdit *>("conditionFunctionSearch") : nullptr;
+    REQUIRE(find);
+    find->setText("height");
+    find->returnPressed();
+    auto *low = item->findChild<QDoubleSpinBox *>("conditionLow");
+    auto *high = item->findChild<QDoubleSpinBox *>("conditionHigh");
+    REQUIRE(low && high);
+    low->setValue(30);
+    REQUIRE(!editor.acceptConditionEdit() && edits == 3);
+    high->setValue(60);
+    auto *chart = item->findChild<QWidget *>("conditionInfluenceCurve");
+    REQUIRE(chart && chart->accessibleName() == "Influence response curve");
+    editor.setProbeValue(45);
+    REQUIRE(chart->accessibleDescription().contains("45 m"));
+    editor.setProbeValue(std::numeric_limits<double>::quiet_NaN());
+    REQUIRE(!chart->accessibleDescription().contains("Inspected"));
+    REQUIRE(editor.acceptConditionEdit() && edits == 4);
+    const auto row = [&] { return region.value("textures").toArray().at(0).toObject(); };
+    REQUIRE(row().value("influences").toArray().at(0).toObject().value("low") == 30);
+    auto *mode = editor.findChild<QComboBox *>("regionRuleDistribution");
+    auto *patch = editor.findChild<QDoubleSpinBox *>("regionRulePatchSize");
+    REQUIRE(mode && patch && !patch->isVisible());
+    mode->setCurrentIndex(mode->findData("patches"));
+    REQUIRE(patch->isVisible() && row().value("distribution").toObject().value("scale") == 18);
+    patch->setValue(36);
+    REQUIRE(row().value("distribution").toObject().value("scale") == 36);
+    mode->setCurrentIndex(mode->findData(""));
+    REQUIRE(!patch->isVisible() && !row().contains("distribution") && row().contains("influences"));
     qInfo() << "Region texture actions passed. Minimum size" << editor.minimumSizeHint();
     return 0;
 }

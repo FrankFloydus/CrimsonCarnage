@@ -5,6 +5,7 @@ const PublishedModels := preload("published_models.gd")
 const MaterialStore := preload("material_store.gd")
 const Publication := preload("res://addons/creation_kit_sync/publication.gd")
 const PlacedFoliage := preload("res://scripts/world/placed_foliage.gd")
+const Generated := preload("res://scripts/world/region_generated_objects.gd")
 const MANAGED := &"_dread_world_object"
 
 var container: Node3D
@@ -115,15 +116,26 @@ func make_object(asset: String, parent: Node3D, id: String) -> Node3D:
 	return wrapper
 
 
-func save(records: Dictionary) -> String:
+func save(records: Dictionary, regional_edits: Variant = null) -> String:
 	if container == null or not current():
 		return "World objects changed on disk. Reopen this world before saving."
+	if regional_edits == null:
+		regional_edits = container.get_meta(Generated.EDITS, {})
 	# Rebuild from the pristine editable scene. Hidden, ghosted, deleted and
 	# runtime-only preview nodes must never leak into authored object data.
 	var root := _original.instantiate() as Node3D
 	if root == null:
 		return "Cannot load the original world objects."
 	var reason := _apply_records(root, records)
+	if regional_edits is Dictionary:
+		for id: String in regional_edits:
+			if not Generated.valid_edit(id, regional_edits[id]):
+				root.free()
+				return "Invalid generated object change. Restore it before saving."
+		if regional_edits.is_empty():
+			root.remove_meta(Generated.EDITS)
+		else:
+			root.set_meta(Generated.EDITS, regional_edits)
 	var scene := PackedScene.new()
 	if reason.is_empty() and scene.pack(root) != OK:
 		reason = "Could not pack the world objects."
@@ -139,7 +151,7 @@ func save(records: Dictionary) -> String:
 		result = ResourceSaver.set_uid(staged, _scene_uid())
 	if result != OK:
 		reason = "Cannot save world objects. " + error_string(result)
-	elif not _verify(staged, records):
+	elif not _verify(staged, records, regional_edits):
 		reason = "Staged world object references or transforms did not match the preview."
 	elif not current():
 		reason = "World objects changed during save. Reopen this world."
@@ -148,6 +160,11 @@ func save(records: Dictionary) -> String:
 		reason = _commit(staged)
 		if reason.is_empty():
 			_revision = revision
+			if regional_edits is Dictionary:
+				if regional_edits.is_empty():
+					container.remove_meta(Generated.EDITS)
+				else:
+					container.set_meta(Generated.EDITS, regional_edits.duplicate(true))
 			Publication.notify_saved(_level_path, _path)
 	if FileAccess.file_exists(staged):
 		DirAccess.remove_absolute(staged)
@@ -169,7 +186,7 @@ func _apply_records(root: Node3D, records: Dictionary) -> String:
 	return ""
 
 
-func _verify(staged: String, records: Dictionary) -> bool:
+func _verify(staged: String, records: Dictionary, regional_edits: Variant = null) -> bool:
 	var checked := ResourceLoader.load(staged, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if checked == null:
 		return false
@@ -178,6 +195,16 @@ func _verify(staged: String, records: Dictionary) -> bool:
 		return false
 	var count := 0
 	var valid := true
+	if regional_edits is Dictionary:
+		var actual: Dictionary = root.get_meta(Generated.EDITS, {})
+		valid = actual.size() == regional_edits.size()
+		for id: String in regional_edits:
+			var record: Dictionary = actual.get(id, {})
+			if not Generated.valid_edit(id, record) or record.removed != regional_edits[id].removed \
+					or record.get("retain_pose", false) != regional_edits[id].get("retain_pose", false) \
+					or not record.pose.is_equal_approx(regional_edits[id].pose):
+				valid = false
+				break
 	for node in root.get_children():
 		if not node is Node3D or asset_path(node).is_empty():
 			continue

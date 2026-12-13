@@ -30,7 +30,7 @@ The main **Tools** toolbar includes world creation and shortcuts to the object b
 | **Ctrl + right-click** | Sample the terrain texture. You can also choose it in the Texture list. |
 | Hold **V** | Choose a material or tool, then release V to activate it. |
 | **Ctrl + Shift + left-drag** | Change the brush radius horizontally. |
-| **Tab** | Tap to switch modes or hold and left-drag to use the other mode temporarily. Shift erases in Paint. Painting **base** reveals the underlying terrain. |
+| **Tab** | Tap to switch modes or hold and left-drag to use the other mode temporarily. In Paint, **Ctrl+right-click** picks the visible surface. **Shift+left-drag** removes that material, including generated coverage. **Base** paints the ground material. **Restore** removes local edits on the active layer and reveals the generation. |
 | **Shift + wheel** / **Ctrl + wheel** | Adjust radius / strength. |
 | **Esc** / **Ctrl+Z** / **Ctrl+Y** | Cancel the current stroke / undo / redo. |
 
@@ -48,7 +48,7 @@ Use **Add Area** to create a separate entry. Use **Merge Areas** to edit several
 
 In **Landscape Textures**, click a thumbnail to inspect its albedo. Double-click the name to edit the shared Texture Set. Right-click → **Replace Texture Set…** changes the reference on that rule. With a matching cell open in 3D, the terrain previews changes in memory from saved heights at up to 512 intervals per partition axis. **R** toggles the colored overlay. [Overlay preferences](../CreationKit/README.md#appearance) change the display independently of the blend distance.
 
-Save edited heights with **Save Terrain** and wait for the bake. Use **Save Regions** in Regions (**Ctrl+S**) or under **File** in the 3D Render Window. It publishes the draft and full-resolution masks together. Use it again after a new height bake even if the rules are unchanged. The masks belong to the region map, with one result per covered terrain partition and a limit of 4,096 intervals per axis. The result sits above the base and below manual paint. **Generated** entries in Cell View report this coverage. Discarding draft changes restores the published surface.
+Use **Ctrl+S** in the Kit to save all edited records and bake terrain before publishing edited regions. To recalculate coverage separately, choose **Save Regions** in Regions or under **File** in the 3D Render Window. It publishes the draft and full-resolution masks together. Use it again after a new height bake even if the rules are unchanged. The masks belong to the region map, with one result per covered terrain partition and a limit of 4,096 intervals per axis. The result sits above the base and below manual paint. **Generated** entries in Cell View report this coverage. Discarding draft changes restores the published surface.
 
 See the [walkthrough in Italian](../CreationKit/docs/region_generation_it.md) and [generation and persistence](../CreationKit/docs/architecture.md#region-generation-and-landscape-textures).
 

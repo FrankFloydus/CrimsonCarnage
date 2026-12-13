@@ -143,7 +143,7 @@ QToolBar *TextureLabPane::buildToolbar() {
     bar->setMovable(false);
 
     save_ = addTool(*bar, QStringLiteral("textureSave"), tr("Save…"),
-            tr("Save the selected original PNG to the project without marks or the tile outline (Ctrl+S)."));
+            tr("Save the selected original PNG to the project without marks or the tile outline (Ctrl+Shift+S)."));
     save_->setIcon(style()->standardIcon(QStyle::SP_DialogSaveButton));
     attach_ = addTool(*bar, QStringLiteral("textureAttach"), tr("Attach…"),
             tr("Queue PNG, JPEG or WebP references for the next message."));

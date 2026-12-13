@@ -452,7 +452,7 @@ void TerrainLayerPanel::updatePalette() {
         auto *item = new AuthoringTree::Item(targets_, {targetLabel(target), blendName(target.value("blend_mode").toInt())});
         item->setData(0, AuthoringTree::orderRole, targets_->topLevelItemCount() - 1);
         item->setData(0, Qt::UserRole, key);
-        item->setToolTip(0, key == "base" ? tr("Base coverage. Painting this target restores the underlying ground.") : targetLabel(target));
+        item->setToolTip(0, key == "base" ? tr("Base covers the surface with the ground material. Use Restore to undo local retouches.") : targetLabel(target));
         if ((!nextMaterial_.isEmpty() && material == nextMaterial_) || (nextMaterial_.isEmpty() && selected == key)) {
             chosen = item;
         }

@@ -42,6 +42,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -361,6 +362,8 @@ void MaterialEditorDialog::showRecord(const QJsonObject &response) {
     if (mapViews_.isEmpty()) {
         mapsLayout_->addWidget(new QLabel(tr("This material exposes no editable texture maps."), this));
     }
+    originalName_ = name_->text().trimmed();
+    originalFileName_ = fileName_->text().trimmed();
     materialReady_ = true;
     for (const Field &field : fields_) {
         if (field.texture) {
@@ -994,6 +997,55 @@ void MaterialEditorDialog::previewTerrain(bool saved) {
     }
 }
 
+bool MaterialEditorDialog::hasUnsavedChanges() const {
+    if (!materialReady_) {
+        return false;
+    }
+    // A new Texture Set can be prefilled from an image. Serialize all its
+    // fields on explicit creation, but do not publish an untouched template.
+    if (name_->text().trimmed() != originalName_ ||
+            (path_.isEmpty() && fileName_->text().trimmed() != originalFileName_)) {
+        return true;
+    }
+    return std::any_of(fields_.cbegin(), fields_.cend(), [](const Field &field) {
+        return field.get() != field.initial;
+    });
+}
+
+void MaterialEditorDialog::saveChanges(SaveResult done) {
+    if (saving_) {
+        saveResults_.append(std::move(done));
+    } else if (!hasUnsavedChanges()) {
+        done(true, {});
+    } else if (!save_->isEnabled()) {
+        done(false, tr("The material is not ready to save."));
+    } else {
+        saveResults_.append(std::move(done));
+        saveMaterial();
+    }
+}
+
+void MaterialEditorDialog::discardChanges() {
+    if (!saving_) {
+        terrainDelay_.stop();
+        materialReady_ = false;
+    }
+}
+
+void MaterialEditorDialog::completeSave(const QString &error) {
+    if (!error.isEmpty()) {
+        status_->setText(error);
+    } else if (hasUnsavedChanges()) {
+        status_->setText(tr("Saved the submitted material. Newer changes are still open."));
+    }
+    // Report the submitted snapshot. Save All rechecks dirty editors after
+    // the queue and honors a second Ctrl+S pressed while this write ran.
+    const auto results = std::exchange(saveResults_, {});
+    for (const auto &done : results) {
+        done(error.isEmpty(), error);
+    }
+}
+
 void MaterialEditorDialog::saveMaterial() {
     const QString name = name_->text().trimmed();
     const QString fileName = fileName_->text().trimmed();
@@ -1001,21 +1053,22 @@ void MaterialEditorDialog::saveMaterial() {
         return;
     }
     if (name.isEmpty()) {
-        status_->setText(tr("Enter a material name."));
+        completeSave(tr("Enter a material name."));
         return;
     }
     if (path_.isEmpty() && !fileName.isEmpty() &&
             !QRegularExpression(QStringLiteral("^[a-z0-9][a-z0-9_-]*$")).match(fileName).hasMatch()) {
-        status_->setText(tr("Use lowercase letters, digits, underscores or hyphens in the file name."));
+        completeSave(tr("Use lowercase letters, digits, underscores or hyphens in the file name."));
         return;
     }
     QString invalid;
     const QJsonArray fields = editedFields(&invalid);
     if (!invalid.isEmpty()) {
-        status_->setText(tr("Select an existing project texture for %1.").arg(mapViews_.value(invalid).label));
+        completeSave(tr("Select an existing project texture for %1.").arg(mapViews_.value(invalid).label));
         return;
     }
     saving_ = true;
+    fileName_->setEnabled(false);
     terrainDelay_.stop();
     save_->setEnabled(false);
     close_->setEnabled(false);
@@ -1028,15 +1081,21 @@ void MaterialEditorDialog::saveMaterial() {
                 {QStringLiteral("fields"), fields}}},
     }, [this, name, fields](const QJsonObject &response) {
         saving_ = false;
+        fileName_->setEnabled(true);
         save_->setEnabled(true);
         close_->setEnabled(true);
-        if (!response.value(QStringLiteral("ok")).toBool()) {
-            status_->setText(response.value(QStringLiteral("error")).toString(tr("Godot could not save this material.")));
+        const auto path = response.value(QStringLiteral("path")).toString();
+        const auto revision = response.value(QStringLiteral("revision")).toString();
+        if (!response.value(QStringLiteral("ok")).toBool() || path.isEmpty() || revision.isEmpty() ||
+                (!path_.isEmpty() && path_ != path)) {
             updateMaterialPreview();
+            const auto error = response.value(QStringLiteral("error")).toString();
+            completeSave(error.isEmpty() ? tr("Godot did not confirm the saved material and its revision.") : error);
             return;
         }
-        path_ = response.value(QStringLiteral("path")).toString(path_);
-        revision_ = response.value(QStringLiteral("revision")).toString(revision_);
+        path_ = path;
+        revision_ = revision;
+        originalName_ = name;
         for (const QJsonValue &submitted : fields) {
             const QJsonObject entry = submitted.toObject();
             for (Field &field : fields_) {
@@ -1055,6 +1114,7 @@ void MaterialEditorDialog::saveMaterial() {
         previewTerrain(true);
         refreshOwners();
         emit materialSaved(path_);
+        completeSave();
     });
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ContentBridge.h"
+#include "KitSaveParticipant.h"
 
 #include <QDialog>
 #include <QHash>
@@ -39,7 +40,7 @@ class LandscapeToolOptions;
 class TerrainLayerPanel;
 class TerrainTextureThumbnail;
 
-class RegionDialog final : public QDialog {
+class RegionDialog final : public QDialog, public KitSaveParticipant {
 public:
     enum class Mode { Scene, RegionMap };
 
@@ -55,6 +56,12 @@ public:
     void regionMaterialSaved(const QString &path);
     QList<QWidget *> previewTools() const { return previewTools_; }
     bool allowClose(QWidget *closingWindow = nullptr);
+    std::function<void()> saveAllRequested;
+    void syncSaveState();
+    bool hasUnsavedChanges() const override;
+    bool isSaving() const override;
+    void saveChanges(SaveResult done) override;
+    void discardChanges() override;
     bool suspendForAssignment(const QString &level);
     void resumeAfterAssignment(const QString &level);
     void previewTerrainMaterial(const QJsonObject &context, const QString &path, const QString &revision,
@@ -91,6 +98,9 @@ private:
     bool historyChangePending() const;
     void applySculptState(qint64 sequence, const QJsonObject &state);
     void finishTerrainSave(const QJsonObject &response);
+    void advanceSceneSave();
+    void completeSave(bool ok, const QString &message = {});
+    void requestSaveAll();
     void sendSculptCommand(const QString &command);
     void queueBrush();
     void loadCatalogues();
@@ -98,12 +108,14 @@ private:
     void openLevel();
     void receiveLevel(const QJsonObject &response, bool saveOperation);
     void saveRegions();
+    void publishRegions();
     void startMapBrush();
     void updateMapHint();
     void updateRegionIndicator();
     bool hasPendingStroke() const;
     void applyBrushAreas(const QJsonArray &polygons, int selected, bool fromScene);
     void setRegionStatus(const QString &message);
+    void showRegionPreviewResult(const QJsonObject &result);
     void selectArea(const QString &id);
     void rebuildAreas(int selected, int part = 0);
     void chooseMergeAreas();
@@ -181,6 +193,29 @@ private:
     QJsonArray sentDraftRecords_;
     qint64 sentDraftId_ = -1;
     QTimer regionDraftDelay_;
+    QComboBox *ruleView_ = nullptr;
+    QSlider *ruleOpacity_ = nullptr;
+    QLabel *ruleInfo_ = nullptr;
+    QPointer<QLabel> itemPreviewStatus_;
+    bool startItemPreview_ = false;
+    void updateItemPreviewStatus(const QString &message);
+    QTimer refinement_, mapPoll_, mapDelay_;
+    std::unique_ptr<QTemporaryDir> mapSession_;
+    QProcess mapWorker_;
+    QString mapLevel_, pendingField_;
+    QJsonValue pendingValue_;
+    QJsonObject mapRequest_, lastInspect_;
+    qint64 mapSequence_ = 0;
+    int termIndex_ = -1;
+    bool refined_ = false;
+    bool comparing_ = false;
+    void stopMapWorker();
+    void sendMapRequest();
+    void pollMapWorker();
+    void refreshRulePreview();
+    void configureRuleTools();
+    QJsonObject failedRule_;
+    void releaseComparison();
     qint64 draftRequestId_ = -1;
     QSet<QString> updatedTextureSets_;
     bool pendingRegionToggle_ = false;
@@ -188,6 +223,7 @@ private:
     qint64 regionRevision_ = 0;
     qint64 regionBrushRevision_ = 0;
     qint64 regionSequence_ = 0;
+    qint64 cornerSequence_ = 0;
     qint64 regionPickSequence_ = -1;
     qint64 regionOpenSequence_ = 0;
     bool regionPending_ = false;
@@ -218,7 +254,8 @@ private:
     QJsonObject pendingBrush_;
     QQueue<QJsonObject> pendingCommands_;
     QString sculptCommand_;
-    QPointer<QWidget> closeAfterSave_;
+    SaveResult saveCompletion_;
+    QString propCommand_;
     qint64 saveShortcut_ = 0;
     qint64 historyShortcut_ = 0;
     qint64 propSequence_ = -1;
@@ -254,6 +291,7 @@ private:
     QJsonArray materialCatalog_;
     bool temporaryBrush_ = false;
     bool propDragging_ = false;
+    bool propBrushing_ = false;
     QString brushOverlayMode_ = QStringLiteral("compact");
     bool overlayModePending_ = false;
     LandscapeToolOptions *heightOptions_ = nullptr;
@@ -273,6 +311,9 @@ private:
     QPushButton *terrainSave_ = nullptr;
     QPushButton *terrainDiscard_ = nullptr;
     QString previewAction_;
+    QByteArray unsentPreview_;
+    int sendAttempts_ = 0;
+    bool sendPreviewPayload();
     QByteArray diagnostics_;
     quintptr previewWindow_ = 0;
     qint64 requestId_ = 0;
@@ -337,6 +378,7 @@ private:
     QDoubleSpinBox *minHeight_ = nullptr;
     QDoubleSpinBox *maxHeight_ = nullptr;
     QLabel *status_ = nullptr;
+    QLabel *regionPreviewWarning_ = nullptr;
     QLabel *mapStatus_ = nullptr;
     QPushButton *add_ = nullptr;
     QPushButton *remove_ = nullptr;

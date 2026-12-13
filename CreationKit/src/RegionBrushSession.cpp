@@ -51,8 +51,8 @@ void RegionBrushSession::warmUp() {
                                   "res://CreationKit/bridge/region_map_brush.gd", "--", directory_.path()});
 }
 
-void RegionBrushSession::paint(const QJsonArray &polygons, int index, const QJsonArray &stroke, double radius, bool erase, int limit) {
-    queue_.enqueue({{"stroke", stroke}, {"radius", radius}, {"erase", erase}, {"limit", limit}});
+void RegionBrushSession::paint(const QJsonArray &polygons, int index, const QJsonArray &stroke, double radius, bool erase, int limit, const QJsonArray &bounds) {
+    queue_.enqueue({{"stroke", stroke}, {"radius", radius}, {"erase", erase}, {"limit", limit}, {"bounds", bounds}});
     if (queue_.size() == 1) {
         polygons_ = polygons;
         index_ = index;

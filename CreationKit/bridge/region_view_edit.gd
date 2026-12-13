@@ -46,6 +46,9 @@ var _worlds: Array[StreamingWorld]
 func _init(level: String, worlds: Array[StreamingWorld], camera: Camera3D, props: Props) -> void:
 	_level = level
 	_worlds = worlds
+	for world in worlds:
+		var box := Rect2(Vector2(world.position.x,world.position.z),Vector2(world.get_world_size()))
+		_brush.terrain_bounds = _brush.terrain_bounds.merge(box) if _brush.terrain_bounds.has_area() else box
 	_camera = camera
 	_props = props
 	_overlay = Overlay.new(worlds)
@@ -204,6 +207,10 @@ func configure(request: Dictionary) -> Dictionary:
 
 func painting() -> bool:
 	return _painting
+
+
+func is_dragging() -> bool:
+	return _dragging
 
 
 func busy() -> bool:
@@ -432,14 +439,6 @@ func handle_input(event: InputEvent, navigating: bool) -> bool:
 					cancel()
 				else:
 					_notify({"command": "undo" if event.keycode == KEY_Z else "redo"})
-			return true
-		# While the region brush owns input, Ctrl+S belongs to Save Regions.
-		if event.ctrl_pressed and event.keycode == KEY_S:
-			if not event.echo:
-				if _dragging:
-					_feedback("Finish the stroke before saving regions.")
-				else:
-					_notify({"command": "save"})
 			return true
 		if event.keycode == KEY_H:
 			return true

@@ -32,7 +32,10 @@ var _enabled := false
 var _dragging := false
 var _stroke_paint := false
 var _no_target_chosen := false
+const GENERATED := "@generated:"
+const RESTORE := "@restore"
 var _paint_target := ""
+var _sampled_neighbors: Dictionary[String, Material] = {}
 var _height_tool := "raise"
 var _paint_tool := "paint"
 var _height_settings := {}
@@ -107,6 +110,7 @@ func select(world: StreamingWorld, cell: Vector2i) -> Dictionary:
 	if terrain != _terrain or global_cell != _cell:
 		restore_material()
 	_terrain = terrain
+	_sampled_neighbors.clear()
 	_cell = global_cell
 	_cache_landscape()
 	_sync_overlay()
@@ -276,7 +280,32 @@ func _collect_materials(palette: Dictionary) -> Dictionary[String, Material]:
 			material = profile.base_material
 		if material != null:
 			materials[key] = material
+	var assigned := {}
+	for key in materials:
+		if key != "base":
+			assigned[materials[key].resource_path] = true
+	var generated: Dictionary = _terrain.call("kit_generated_targets") if _terrain.has_method("kit_generated_targets") else {}
+	generated.merge(_sampled_neighbors)
+	for path: String in generated:
+		if not assigned.has(path) and generated[path] is Material:
+			materials[GENERATED + path] = generated[path]
+	if materials.has("base"):
+		materials[RESTORE] = materials.base
 	return materials
+
+
+func _target_for_path(path: String) -> String:
+	if not path.is_empty():
+		for key in _materials:
+			if key not in ["base", RESTORE] and (key == GENERATED + path or _materials[key].resource_path == path):
+				return key
+	return ""
+
+
+func refresh_generated_targets() -> void:
+	if _terrain != null and not _dragging:
+		_sampled_neighbors.clear()
+		_refresh_targets()
 
 
 # Resolve texture paths only when assignments can change. Dragging, drawing,
@@ -287,17 +316,27 @@ func _cache_landscape() -> void:
 		_palette["profiles"] = _profiles
 	_layers = _terrain.call("kit_layers_status") if _terrain.has_method("kit_layers_status") else {}
 	_overlay.set_layers(_layers)
+	var previous := _materials.get(_paint_target) as Material
+	var previous_path := _paint_target.trim_prefix(GENERATED) if _paint_target.begins_with(GENERATED) else (
+			previous.resource_path if previous and _paint_target not in ["base", RESTORE] else "")
 	_materials = _collect_materials(_palette)
+	# Auto-assignment and Undo switch between a generated row and a palette row.
+	if not _materials.has(_paint_target):
+		_paint_target = _target_for_path(previous_path)
 	_material_titles.clear()
 	_targets = []
 	if not _materials.has(_paint_target):
 		_paint_target = ""
 		if not _no_target_chosen:
 			for key in _materials:
-				if key != "base":
+				if key not in ["base", RESTORE]:
 					_paint_target = key
 					break
 	for key in _materials:
+		if key == RESTORE:
+			_material_titles[key] = "Restore"
+			_targets.append({"key": key, "name": "Restore", "texture": "", "material": ""})
+			continue
 		var material := _materials[key]
 		var title := material.resource_name.strip_edges()
 		if title.is_empty():
@@ -308,8 +347,9 @@ func _cache_landscape() -> void:
 			var source: Variant = MaterialStore._texture_value(material.albedo_texture)
 			if source is String and not source.is_empty() and FileAccess.file_exists(source):
 				texture = ProjectSettings.globalize_path(source)
-		_material_titles[key] = title
-		_targets.append({"key": key, "name": title, "texture": texture, "material": material.resource_path})
+		_material_titles[key] = "Base · " + title if key == "base" else title
+		_targets.append({"key": key, "name": title, "texture": texture,
+				"material": key.trim_prefix(GENERATED) if key.begins_with(GENERATED) else material.resource_path})
 
 
 func landscape_state() -> Dictionary:
@@ -375,6 +415,10 @@ func sculpt(request: Dictionary) -> Dictionary:
 				return opened
 		if is_dragging() and (height_tool != _height_tool or paint_tool != _paint_tool or target != _paint_target):
 			cancel_stroke()
+		if target.begins_with("@") and paint_tool != "paint":
+			paint_tool = "paint"
+			request = request.duplicate()
+			request["paint_settings"] = _paint_profiles.get("paint", {})
 		_height_tool = height_tool
 		_paint_tool = paint_tool
 		_height_settings = request.get("height_settings", _height_profiles.get(height_tool, {})).duplicate()
@@ -447,7 +491,8 @@ func _command(action: String) -> Dictionary:
 		Publication.notify_saved(_level.scene_file_path)
 		_cache_landscape()
 		_sync_overlay()
-	if action in ["undo", "redo", "discard"] and state.get("ok", false):
+	if state.get("ok", false) and (action in ["undo", "redo", "discard"] or (
+			action == "end" and _stroke_paint and _paint_target.begins_with(GENERATED))):
 		_refresh_targets()
 	_selection = bool(state.get("has_selection", _selection))
 	state["enabled"] = _enabled
@@ -564,6 +609,9 @@ func _mouse_button(event: InputEventMouseButton) -> bool:
 	_stroke_paint = _active_paint()
 	if _stroke_paint and _paint_target.is_empty():
 		# Never fall through to height sculpting with an unassigned material.
+		return true
+	if _stroke_paint and _paint_target.begins_with(GENERATED) and _original != null:
+		_report_brush_error("Finish the live material preview before painting a new generated target.")
 		return true
 	_dragging = _sample(event, _stroke_paint, true)
 	if not _dragging and not _partitions:
@@ -698,6 +746,8 @@ func _choose(choice: Dictionary) -> void:
 			if choice.key == "biomes":
 				open_regions.emit()
 				return
+			if _paint_target.begins_with("@") and choice.key != "paint":
+				_paint_target = "base" if _materials.has("base") else ""
 			_paint_tool = choice.key
 			_paint_settings = _paint_profiles.get(_paint_tool, {})
 			_paint_latched = true
@@ -705,6 +755,9 @@ func _choose(choice: Dictionary) -> void:
 			if not _materials.has(choice.key):
 				return
 			_paint_target = choice.key
+			if _paint_target.begins_with("@"):
+				_paint_tool = "paint"
+				_paint_settings = _paint_profiles.get("paint", {})
 			_no_target_chosen = false
 			_paint_latched = true
 	_announce_brush()
@@ -719,10 +772,36 @@ func _pick_target() -> void:
 		if hit is Vector3:
 			region = _partitions.terrain_at(hit)
 	var key := str(region.call("pick_paint_target", origin, direction, _radius))
-	if not key.is_empty() and key != _paint_target and _materials.has(key):
+	if key.is_empty():
+		return
+	if key.begins_with(GENERATED):
+		var path := key.trim_prefix(GENERATED)
+		if region != _terrain:
+			var generated: Dictionary = region.call("kit_generated_targets")
+			if generated.get(path) is Material:
+				_sampled_neighbors[path] = generated[path]
+		_cache_landscape()
+		key = _target_for_path(path)
+	elif region != _terrain and key != "base":
+		var other := region.get_paint_target_material(key)
+		if other == null:
+			return
+		key = _target_for_path(other.resource_path)
+	if _materials.has(key):
 		_paint_target = key
 		_no_target_chosen = false
+		_paint_tool = "paint"
+		_paint_settings = _paint_profiles.get("paint", {})
+		_paint_latched = not _tab_down
 		_announce_brush()
+
+
+func _native_target() -> String:
+	if _paint_target == RESTORE:
+		return "base"
+	if _paint_target == "base" and _paint_tool == "paint":
+		return "@base"
+	return _paint_target
 
 
 func _sample(event: InputEventMouse, paint: bool, begin: bool) -> bool:
@@ -733,7 +812,7 @@ func _sample(event: InputEventMouse, paint: bool, begin: bool) -> bool:
 	var direction := _camera.project_ray_normal(_cursor)
 	if _partitions:
 		var success := _partitions.sample(origin, direction, _radius, _strength, event.shift_pressed, delta, begin,
-				_paint_target if paint else "", _falloff, _opacity,
+				_native_target() if paint else "", _falloff, _opacity,
 				_paint_tool if paint else _height_tool, _paint_settings if paint else _height_settings)
 		if not success and not _partitions.failure().is_empty():
 			var state := _partitions.command("status")
@@ -744,7 +823,7 @@ func _sample(event: InputEventMouse, paint: bool, begin: bool) -> bool:
 		return success
 	if paint:
 		return _terrain.call("paint_sample", origin, direction, _radius, _strength,
-				event.shift_pressed, delta, begin, StringName(_paint_target), _falloff, _opacity,
+				event.shift_pressed, delta, begin, StringName(_native_target()), _falloff, _opacity,
 				StringName(_paint_tool), _paint_settings)
 	var accepted: bool = _terrain.call("sculpt_sample", origin, direction, _radius, _strength,
 			event.shift_pressed, delta, begin, _falloff, StringName(_height_tool), _height_settings)

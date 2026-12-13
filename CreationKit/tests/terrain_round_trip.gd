@@ -593,7 +593,11 @@ func _controls(preview: TerrainPreview, camera: Camera3D, terrain: Terrain) -> b
 	_key(preview, KEY_V, true)
 	if not preview._radial:
 		return false
-	motion.position = preview._radial._center + Vector2.DOWN * 94.0 * preview._radial._scale
+	# Base, the manual material and Restore occupy three equal sectors.
+	if preview._radial._rows[0].size() != 3 or preview._radial._rows[0][2].key != "@restore":
+		printerr("Restore must stay separate from the base material.")
+		return false
+	motion.position = preview._radial._center + Vector2.UP.rotated(TAU / 3.0) * 94.0 * preview._radial._scale
 	preview.handle_input(motion)
 	_key(preview, KEY_V, false)
 	if preview.landscape_state().target != "layer_1":

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <utility>
 
 namespace {
@@ -446,10 +447,13 @@ void RegionMap::paintRegions(QPainter &painter) const {
         const auto border = contrast(outline);
         if (active && !falloff_.isEmpty()) {
             const auto edge = transform.map(falloff_);
+            painter.save();
+            painter.setClipRect(transform.mapRect(world_), Qt::IntersectClip);
             painter.strokePath(edge, QPen(border, 3.0, Qt::DashLine));
             QPen dash(outline, 1.5, Qt::DashLine);
             dash.setDashPattern({8, 4});
             painter.strokePath(edge, dash);
+            painter.restore();
         }
         const auto bounds = transform.mapRect(joined ? region.joined.boundingRect() : region.bounds);
         if (!bounds.intersects(rect())) {
@@ -466,9 +470,12 @@ void RegionMap::paintRegions(QPainter &painter) const {
         };
         QColor fill = region.fill;
         fill.setAlpha(region.enabled ? (active ? 100 : 75) : 32);
+        painter.save();
+        painter.setClipRect(transform.mapRect(world_), Qt::IntersectClip);
         painter.setBrush(fill);
         painter.setPen(QPen(border, active ? 6.0 : 3.5));
         draw();
+        painter.restore();
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(outline, active ? 3.5 : 1.5, region.enabled ? Qt::SolidLine : Qt::DashLine));
         draw();
@@ -626,6 +633,7 @@ void RegionMap::paintEvent(QPaintEvent *) {
     }
     paintTerrain(painter);
     paintRegions(painter);
+    paintDiagnostics(painter);
     paintBrush(painter);
     if (!isDrawing() && !brushDragging()) {
         paintScale(painter);
@@ -752,6 +760,32 @@ void RegionMap::redoPoint() {
     }
 }
 
+QJsonArray RegionMap::fitToTerrain(const QJsonArray &group) const {
+    QPainterPath terrain;
+    terrain.addRect(world_);
+    QJsonArray result;
+    for (const auto &part : group) {
+        const auto polygon = decodePoints(part.toArray());
+        if (world_.contains(polygon.boundingRect())) {
+            result.append(part);
+            continue;
+        }
+        QPainterPath path;
+        path.addPolygon(polygon);
+        path.closeSubpath();
+        const auto pieces = path.intersected(terrain).toSubpathPolygons();
+        if (pieces.isEmpty()) return {};
+        for (auto piece : pieces) {
+            if (piece.isClosed()) piece.removeLast();
+            if (!simpleBoundary(piece)) return {};
+            QJsonArray points;
+            for (const auto &p : std::as_const(piece)) points.append(QJsonArray{p.x(),p.y()});
+            result.append(points);
+        }
+    }
+    return result;
+}
+
 void RegionMap::finishDraft() {
     if (!isDrawing()) {
         return;
@@ -821,7 +855,9 @@ int RegionMap::edgeAt(const QPointF &position) const {
 }
 
 QPointF RegionMap::draftPoint(const QPointF &position) const {
-    const auto point = screenToWorld(position);
+    auto point = screenToWorld(position);
+    point.setX(qBound(world_.left(),point.x(),world_.right()));
+    point.setY(qBound(world_.top(),point.y(),world_.bottom()));
     if (precision_) {
         return point;
     }
@@ -902,10 +938,9 @@ QString RegionMap::sampleRegion(const QPointF &point) const {
 }
 
 void RegionMap::appendBrushPoint(const QPointF &position, bool final) {
-    const auto point = screenToWorld(position);
-    if (!world_.contains(point)) {
-        return;
-    }
+    auto point = screenToWorld(position);
+    point.setX(qBound(world_.left(),point.x(),world_.right()));
+    point.setY(qBound(world_.top(),point.y(),world_.bottom()));
     // The shared brush sweeps a capsule between samples, even across a fast drag.
     const double distance = QLineF(point, stroke_.points.last()).length();
     if (distance > 0 && (final || distance * pixelsPerMetre() >= 1.5)) {
@@ -929,6 +964,28 @@ void RegionMap::finishBrushStroke() {
 }
 
 void RegionMap::mousePressEvent(QMouseEvent *event) {
+    if (cornerPicked && !brush_ && !isDrawing() && event->button() == Qt::LeftButton && event->modifiers() == Qt::ShiftModifier) {
+        double best = 12.0;
+        QPointF nearest;
+        const auto points = cornerPoints();
+        for (const auto &point : points) {
+            const double distance = QLineF(worldToScreen(point),event->position()).length();
+            if (distance < best) {
+                best = distance;
+                nearest = point;
+            }
+        }
+        if (!points.isEmpty()) {
+            if (best < 12.0) cornerPicked(nearest);
+            return;
+        }
+    }
+    if (inspecting_ && !brush_ && !isDrawing() && event->button() == Qt::LeftButton && !event->modifiers()) {
+        pinned_ = true;
+        inspectAt(screenToWorld(event->position()));
+        if (pinChanged) pinChanged();
+        return;
+    }
     if (world_.isEmpty()) {
         return;
     }
@@ -987,7 +1044,8 @@ void RegionMap::mousePressEvent(QMouseEvent *event) {
     } else {
         const int edge = edgeAt(cursor_);
         if (edge >= 0) {
-            addVertex(projected(point, QLineF(draft_[edge], draft_[(edge + 1) % draft_.size()])), edge + 1);
+            const auto next = projected(point, QLineF(draft_[edge], draft_[(edge + 1) % draft_.size()]));
+            if (world_.contains(next)) addVertex(next, edge + 1);
         }
         update();
     }
@@ -1041,6 +1099,8 @@ void RegionMap::moveGesture(const QPointF &position, Qt::KeyboardModifiers modif
 }
 
 void RegionMap::mouseMoveEvent(QMouseEvent *event) {
+    if (!pinned_ && !diagnostics_.isEmpty() && !event->buttons() && !brush_ && !isDrawing())
+        inspectAt(screenToWorld(event->position()));
     if ((panButton_ != Qt::NoButton && !event->buttons().testFlag(panButton_))
             || (moving_ >= 0 && !event->buttons().testFlag(Qt::LeftButton))) {
         endGesture();
@@ -1102,6 +1162,12 @@ void RegionMap::wheelEvent(QWheelEvent *event) {
 }
 
 void RegionMap::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Escape && pinned_ && !isDrawing() && !brushDragging()) {
+        pinned_ = false;
+        if (pinChanged) pinChanged();
+        update();
+        return;
+    }
     if (event->key() == Qt::Key_Escape && brushDragging()) {
         cancelBrushStroke();
     } else if (event->key() == Qt::Key_Delete && isDrawing() && vertex_ >= 0 && moving_ < 0) {
@@ -1138,6 +1204,7 @@ void RegionMap::keyReleaseEvent(QKeyEvent *event) {
 }
 
 void RegionMap::leaveEvent(QEvent *) {
+    if (!pinned_ && inspected && !diagnostics_.isEmpty()) inspected({});
     if (panButton_ == Qt::NoButton) {
         cursor_ = {-1, -1};
     }
@@ -1149,4 +1216,280 @@ void RegionMap::focusOutEvent(QFocusEvent *event) {
     precision_ = erase_ = false;
     endGesture();
     QWidget::focusOutEvent(event);
+}
+
+void RegionMap::setInspect(bool active) {
+    inspecting_ = active;
+    if (!active && pinned_) { pinned_ = false; if (pinChanged) pinChanged(); }
+    update();
+}
+
+void RegionMap::setDiagnostics(const QJsonArray &parts, const QString &view, double opacity) {
+    diagnostics_.clear();
+    diagnosticView_ = view;
+    opacity_ = opacity;
+    QList<QRgb> ramp;
+    for (int i = 0; i < 256; ++i)
+        ramp.append(qRgb(69 + 186 * i / 255, 31 + 181 * i / 255, 145 - 114 * i / 255));
+    for (const auto &part : parts) {
+        const auto row = part.toObject();
+        const auto b = row["bounds"].toArray();
+        const auto data = QByteArray::fromBase64(row["values"].toString().toLatin1());
+        const int w = row["w"].toInt(), h = row["h"].toInt();
+        if (w <= 0 || h <= 0 || w > 384 || h > 384 || data.size() != w*h || b.size() != 4) continue;
+        QImage field = QImage(reinterpret_cast<const uchar *>(data.constData()), w,h,w,QImage::Format_Indexed8).copy();
+        field.setColorTable(ramp);
+        Diagnostic d{QRectF(b[0].toDouble(),b[1].toDouble(),b[2].toDouble(),b[3].toDouble()),
+            field,row["points"].toArray(),row["reach"].toDouble(),row["child"].toBool(),row["truncated"].toBool(),
+            row["guide"].toObject(), {}, {}, {}, {}, {}};
+        const auto floats = [&](const char *key) {
+            const auto payload = QByteArray::fromBase64(d.guide.value(key).toString().toLatin1());
+            QList<float> values;
+            if (!payload.isEmpty() && payload.size() % sizeof(float) == 0 && payload.size() <= 256 * 1024) {
+                values.resize(payload.size() / sizeof(float));
+                std::memcpy(values.data(), payload.constData(), payload.size());
+            }
+            return values;
+        };
+        const auto lines = [&](const char *key) {
+            const auto coords = floats(key);
+            QList<QLineF> out;
+            for (int i = 0; i + 3 < coords.size(); i += 4)
+                out.append(QLineF(coords[i],coords[i+1],coords[i+2],coords[i+3]));
+            return out;
+        };
+        d.refs = lines("refs");
+        d.outline = lines("outline");
+        d.start = lines("start_lines");
+        d.end = lines("end_lines");
+        d.samples = floats("samples");
+        diagnostics_.append(std::move(d));
+    }
+    if (view.isEmpty()) pinned_ = false;
+    if (pinned_) inspectAt(probe_);
+    update();
+}
+
+void RegionMap::inspectAt(QPointF world) {
+    probe_ = world;
+    if (!inspected) return;
+    QString text = tr("X %1  Z %2 m · ").arg(world.x(),0,'f',2).arg(world.y(),0,'f',2);
+    for (const auto &d : diagnostics_) {
+        if (!d.bounds.contains(world)) continue;
+        double best = 1e20;
+        QJsonArray nearest;
+        for (const auto &v : d.markers) {
+            const auto m = v.toArray();
+            const double dist = QLineF(world,QPointF(m[0].toDouble(),m[1].toDouble())).length();
+            if (dist < best) { best = dist; nearest = m; }
+        }
+        const auto p = world - d.bounds.topLeft();
+        const int x = qBound(0,int(p.x()/d.bounds.width()*d.field.width()),d.field.width()-1);
+        const int y = qBound(0,int(p.y()/d.bounds.height()*d.field.height()),d.field.height()-1);
+        if (!d.child) text += tr("%1% · ").arg(qRound(d.field.pixelIndex(x,y)*100./255));
+        if (!nearest.isEmpty() && best <= qMax(nearest[2].toDouble(),6./pixelsPerMetre()))
+            text += tr("%1 · radius %2 m").arg(nearest[3].toString()).arg(nearest[2].toDouble(),0,'f',2);
+        else if (!nearest.isEmpty())
+            text += tr("Nearest %1candidate %2 m").arg(d.truncated ? tr("sampled ") : QString()).arg(best,0,'f',2);
+        else if (d.child) text += tr("No sampled parent");
+        inspected(text);
+        update();
+        return;
+    }
+    inspected(text + tr("No samples"));
+    update();
+}
+
+void RegionMap::paintDiagnostics(QPainter &painter) const {
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    for (const auto &d : diagnostics_) {
+        if (!d.child || diagnosticView_ == "result") {
+            painter.setOpacity(opacity_);
+            painter.drawImage(QRectF(worldToScreen(d.bounds.topLeft()),worldToScreen(d.bounds.bottomRight())),d.field);
+            painter.setOpacity(1);
+        }
+        QPointF parent;
+        double best = 1e20;
+        if (d.child) {
+            for (const auto &v : d.markers) {
+                const auto m = v.toArray();
+                const QPointF at(m[5].toDouble(),m[6].toDouble());
+                const double dist = QLineF(at,pinned_ ? probe_ : centre_).length();
+                if (dist < best) { parent = at; best = dist; }
+            }
+            if (best == 1e20) continue;
+            painter.setPen(QPen(Qt::cyan,2,Qt::DashLine));
+            const double r = d.reach*pixelsPerMetre();
+            painter.drawEllipse(worldToScreen(parent),r,r);
+            painter.drawEllipse(worldToScreen(parent),4,4);
+        }
+        for (const auto &v : d.markers) {
+            const auto m = v.toArray();
+            const bool accepted = m[3].toString() == "Accepted";
+            if (!accepted && diagnosticView_ == "result") continue;
+            const auto at = worldToScreen({m[0].toDouble(),m[1].toDouble()});
+            const double radius = m[2].toDouble()*pixelsPerMetre();
+            const bool sample = d.child && parent == QPointF(m[5].toDouble(),m[6].toDouble());
+            QColor color = accepted ? QColor(50,245,245) : QColor(255,154,90);
+            if (d.child && diagnosticView_ != "result")
+                color = QColor::fromRgb(d.field.color(qBound(0,qRound(255*m[diagnosticView_ == "selected" ? 7 : 4].toDouble()),255)));
+            painter.setPen(QPen(color,sample ? 2 : 1));
+            if (sample || (!d.child && radius >= 5)) painter.drawEllipse(at,radius,radius);
+            if (accepted) painter.drawEllipse(at,2.0,2.0);
+            else {
+                painter.drawLine(at-QPointF(2,2),at+QPointF(2,2));
+                painter.drawLine(at-QPointF(2,-2),at+QPointF(2,-2));
+            }
+        }
+    }
+    if (!diagnostics_.isEmpty() && !isDrawing() && !brush_ && diagnosticView_ != "result" && !diagnostics_.first().guide.isEmpty()) {
+        paintGuide(painter);
+    } else if (!diagnostics_.isEmpty() && !isDrawing() && !brush_) {
+        const QRect legend(12,12,148,27);
+        painter.fillRect(legend,QColor(15,18,28,220));
+        const auto &palette = diagnostics_.first().field;
+        QLinearGradient scale(52,0,108,0);
+        scale.setColorAt(0,QColor::fromRgb(palette.color(0)));
+        scale.setColorAt(1,QColor::fromRgb(palette.color(255)));
+        painter.fillRect(QRect(52,21,56,9),scale);
+        painter.setPen(Qt::white);
+        painter.drawText(21,30,tr("0%"));
+        painter.drawText(114,30,tr("100%"));
+    }
+    if (pinned_) {
+        painter.setPen(QPen(Qt::white,2));
+        painter.drawEllipse(worldToScreen(probe_),7,7);
+    }
+    painter.restore();
+}
+
+QList<QPointF> RegionMap::cornerPoints() const {
+    QList<QPointF> points;
+    if (diagnostics_.isEmpty() || diagnostics_.first().guide["function"] != "GetDistanceToRegionCorner") return points;
+    for (const auto &ref : diagnostics_.first().refs) points.append(ref.p1());
+    std::sort(points.begin(), points.end(), [](QPointF a, QPointF b) {
+        return a.x() == b.x() ? a.y() < b.y() : a.x() < b.x();
+    });
+    return points;
+}
+
+void RegionMap::paintGuide(QPainter &p) const {
+    const QPointF target = pinned_ || cursor_.x() >= 0 ? probe_ : centre_;
+    const Diagnostic *active = &diagnostics_.first();
+    const QColor start(58,245,247), end(255,255,255);
+    auto line = [&](QLineF l, QColor color, double width = 1.5) {
+        QLineF screen(worldToScreen(l.p1()),worldToScreen(l.p2()));
+        p.setPen(QPen(QColor(13,19,32,175),width+2));
+        p.drawLine(screen);
+        p.setPen(QPen(color,width));
+        p.drawLine(screen);
+    };
+    for (const auto &part : diagnostics_) {
+        if (part.bounds.contains(target)) active = &part;
+        for (const auto &segment : part.start) line(segment,start);
+        for (const auto &segment : part.end) line(segment,end);
+    }
+    const auto &d = *active;
+    const auto &g = d.guide;
+    const QString fn = g["function"].toString();
+    const bool corner = fn == "GetDistanceToRegionCorner";
+    const bool nearby = fn == "GetDistanceToObject";
+    const bool parent = fn == "GetDistanceToParent";
+    const bool inside = fn == "IsInsideRegion";
+    const auto origin = g["origin"].toArray();
+    const bool fixed = origin.size() == 2;
+    QPointF source, sample = target;
+    double best = std::numeric_limits<double>::infinity();
+    const auto consider = [&](QPointF q) {
+        const double distance = QLineF(q,target).length();
+        if (distance < best) { best = distance; source = q; }
+    };
+    int crossings = 0;
+    for (const auto &edge : d.outline) line(edge,QColor(255,178,77));
+    for (const QLineF &ref : d.refs) {
+        const auto a = ref.p1(), b = ref.p2(), delta = b-a;
+        if (corner || nearby) {
+            const auto screen = worldToScreen(a);
+            if (rect().contains(screen.toPoint())) {
+                p.setPen(QPen(Qt::white,1.5));
+                p.setBrush(ink);
+                p.drawEllipse(screen,4,4);
+                p.setBrush(Qt::NoBrush);
+            }
+            if (!fixed) consider(a);
+        } else {
+            line(ref,QColor(255,178,77));
+            const double length = QPointF::dotProduct(delta,delta);
+            if (length > 0) consider(a + delta*qBound(0.,QPointF::dotProduct(target-a,delta)/length,1.));
+            if ((a.y()>target.y()) != (b.y()>target.y()) &&
+                target.x() < a.x()+(target.y()-a.y())*delta.x()/delta.y()) ++crossings;
+        }
+    }
+    if (fixed) consider({origin[0].toDouble(),origin[1].toDouble()});
+    if (parent) {
+        for (const auto &part : diagnostics_) for (const auto &entry : part.markers) {
+            const auto m = entry.toArray();
+            if (m.size() < 7 || !m[5].isDouble()) continue;
+            const QPointF child(m[0].toDouble(),m[1].toDouble());
+            const double dist = QLineF(child,target).length();
+            if (dist < best) { best = dist; sample = child; source = {m[5].toDouble(),m[6].toDouble()}; }
+        }
+    }
+    const auto ring = [&](QPointF center, double radius, QColor color) {
+        const double r = radius*pixelsPerMetre();
+        if (r <= 0) return;
+        p.setPen(QPen(ink,4));
+        p.drawEllipse(worldToScreen(center),r,r);
+        p.setPen(QPen(color,1.7));
+        p.drawEllipse(worldToScreen(center),r,r);
+    };
+    QString reading;
+    if (nearby) ring(target,g["arg"].toDouble(),QColor(255,165,68));
+    if (inside) reading = crossings%2 ? tr("Inside") : tr("Outside");
+    if (std::isfinite(best) && (!nearby || best <= g["arg"].toDouble()) && (!g["truncated"].toBool() || fixed)) {
+        const double distance = QLineF(source,sample).length();
+        if (parent || nearby || corner) {
+            ring(source,g["low"].toDouble(),start);
+            if (g["high"] != g["low"]) ring(source,g["high"].toDouble(),end);
+        }
+        line(QLineF(sample,source),Qt::white,2);
+        p.setBrush(QColor(22,31,44));
+        p.setPen(QPen(start,2));
+        p.drawEllipse(worldToScreen(source),6,6);
+        p.setBrush(Qt::NoBrush);
+        if (!inside) reading = tr("%1 m").arg(distance,0,'f',2);
+        if (corner || parent || nearby) reading += tr(" · X %1 Z %2").arg(source.x(),0,'f',2).arg(source.y(),0,'f',2);
+    } else if (parent || nearby || corner || g["truncated"].toBool()) {
+        reading = g["truncated"].toBool() ? tr("Sampled markers · pin for exact value") : tr("No matching reference");
+    } else if (d.bounds.contains(target) && d.samples.size() == 65*65) {
+        const auto local = target-d.bounds.topLeft();
+        const int x = qBound(0,qRound(64*local.x()/d.bounds.width()),64);
+        const int z = qBound(0,qRound(64*local.y()/d.bounds.height()),64);
+        const auto unit = g["unit"].toString();
+        reading = tr("≈ %1%2").arg(d.samples[z*65+x]*(unit=="%" ? 100. : 1.),0,'f',2).arg(unit);
+        if (fn == "GetNoiseValue") line(QLineF(target,target+QPointF(g["arg"].toDouble(),0)),start,2);
+    }
+    const auto title = (corner ? tr("Region outline corner") : fn) + " · " + g["reference"].toString();
+    const QString text = g["caption"].toString();
+    const int h = p.fontMetrics().height()+4;
+    const int w = qMin(width()-24, qMax(240, qMax(p.fontMetrics().horizontalAdvance(title),p.fontMetrics().horizontalAdvance(text))+26));
+    p.fillRect(QRect(10,10,w,4*h+10),QColor(12,18,30,232));
+    const auto row = [&](int i, const QString &label, QColor color) {
+        p.setPen(color);
+        p.drawText(QRect(20,15+i*h,w-18,h),Qt::AlignVCenter,p.fontMetrics().elidedText(label,Qt::ElideRight,w-20));
+    };
+    row(0,title,corner ? QColor(255,178,77) : Qt::white);
+    const int split = text.indexOf("End ");
+    if (split > 0) {
+        row(1,text.left(split),start);
+        p.setPen(end);
+        const int offset = p.fontMetrics().horizontalAdvance(text.left(split));
+        p.drawText(QRect(20+offset,15+h,w-18-offset,h),Qt::AlignVCenter,text.mid(split));
+    } else {
+        row(1,text,start);
+    }
+    row(2,reading,Qt::white);
+    row(3,diagnosticView_ == "combined" ? tr("Combined · purple 0% → gold 100%") :
+            (g["op"] == "influence" ? tr("Factor · purple 0% → gold 100%") : tr("Purple = fail · Gold = pass")),QColor(255,217,118));
 }

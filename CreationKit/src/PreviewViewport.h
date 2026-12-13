@@ -1,9 +1,15 @@
 #pragma once
 
+#include <QAction>
 #include <QColor>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPalette>
 #include <QProcess>
 #include <QRect>
+#include <QTemporaryDir>
+#include <QTimer>
 #include <QWidget>
 
 #ifdef Q_OS_WIN
@@ -21,6 +27,23 @@ public:
     }
 
     ~PreviewViewport() override { detachNativeWindow(); }
+
+    // Godot receives keyboard focus in the native popup. Reuse the host's
+    // Save All action after polling, never the active preview's export button.
+    void pollProjectSave(const QTemporaryDir &session) {
+        QFile request(session.filePath(QStringLiteral("save_shortcut.json")));
+        if (!request.exists() || !request.open(QIODevice::ReadOnly)) return;
+        const qint64 sequence = QJsonDocument::fromJson(request.readAll()).object().value(QStringLiteral("sequence")).toInteger();
+        request.remove();
+        if (sequence <= 0 || (saveSession_ == session.path() && sequence <= saveSequence_)) return;
+        saveSession_ = session.path();
+        saveSequence_ = sequence;
+        QWidget *owner = this;
+        while (owner->parentWidget()) owner = owner->parentWidget();
+        if (auto *action = owner->findChild<QAction *>(QStringLiteral("projectSaveAll"))) {
+            QTimer::singleShot(0, action, &QAction::trigger);
+        }
+    }
 
     static void keepStartupHidden(QProcess &process) {
 #ifdef Q_OS_WIN
@@ -146,4 +169,6 @@ private:
     QRect nativeBounds_;
 #endif
     bool nativeVisible_ = false;
+    QString saveSession_;
+    qint64 saveSequence_ = 0;
 };

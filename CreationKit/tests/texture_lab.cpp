@@ -168,7 +168,7 @@ int exercise(const QString &project) {
     const QString marked = queued->item(0)->data(Qt::UserRole).toString();
     REQUIRE(QImage(marked) == canvas->annotatedImage().convertToFormat(QImage::Format_ARGB32));
     const QString saved = QDir(project).filePath("textures/generated/texture.png");
-    // Run Ctrl+S with two different-sized results selected. Only the active original is exported.
+    // Run Ctrl+Shift+S with two different-sized results selected. Only the active original is exported.
     QSignalSpy saves(&dialog, &TextureLabDialog::textureSaved);
     QTimer::singleShot(40, &dialog, [] {
         if (auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget())) {
@@ -180,7 +180,7 @@ int exercise(const QString &project) {
             modal->close();
         }
     });
-    QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier);
+    QTest::keyClick(canvas, Qt::Key_S, Qt::ControlModifier | Qt::ShiftModifier);
     REQUIRE(saves.count() == 1 && QFileInfo(saves.first().first().toString()) == QFileInfo(saved));
     REQUIRE(QImage(saved) == original);
     ice->findChild<QAction *>("textureUndoMark")->trigger();
