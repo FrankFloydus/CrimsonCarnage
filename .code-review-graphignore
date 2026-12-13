@@ -1,0 +1,31 @@
+# Index Kit sources, bridge and tests, project scripts, add-ons and tests.
+# Keep asset catalogues, generated trees, user content and guides out.
+/.codex/**
+/.godot/**
+/.github/**
+/branding/**
+/data/**
+/docs/**
+/materials/**
+/models/**
+/native/**
+/scenes/**
+/shaders/**
+/sources/**
+/textures/**
+/vegetation/**
+/world/**
+/CreationKit/build/**
+/CreationKit/bin/**
+/CreationKit/assets/**
+/CreationKit/defaults/**
+/CreationKit/docs/**
+*.uid
+*.import
+*.md
+*.json
+*.tscn
+*.tres
+*.cfg
+*.godot
+*.svg
