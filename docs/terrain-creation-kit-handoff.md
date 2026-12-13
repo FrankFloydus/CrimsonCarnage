@@ -4,7 +4,7 @@
 
 ## Percorso attuale
 
-[Piano attuale P0–P9 e fasi A–C per celle, preview e transizioni](../CreationKit/docs/terrain_status_it.md)
+[Board e comandi](planning/README.md) · [Piano aggiornato e criteri di verifica](planning/backlog.md) · [Archivio P0–P9 e A–C](../CreationKit/docs/terrain_status_it.md)
 
 | Obiettivo | Riferimento |
 | --- | --- |

@@ -1,8 +1,8 @@
 #include "CellView.h"
 
 #include "AuthoringSection.h"
-#include "CellMap.h"
 
+#include <QBitArray>
 #include <QComboBox>
 #include <QFileInfo>
 #include <QHeaderView>
@@ -10,10 +10,12 @@
 #include <QInputDialog>
 #include <QIntValidator>
 #include <QJsonArray>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocale>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QPolygonF>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -22,7 +24,9 @@
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <limits>
+#include <utility>
 
 namespace {
 
@@ -133,9 +137,9 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     go_->setEnabled(false);
     coordinates->addWidget(go_);
     coordinates->addStretch();
-    auto *hint = new QLabel(tr("Double-click a cell to open it in 3D"), cellPage);
-    hint->setWordWrap(true);
-    coordinates->addWidget(hint);
+    selectionCount_ = new QLabel(cellPage);
+    selectionCount_->setToolTip(tr("Selected cells in this worldspace. Double-click a cell to open it in 3D."));
+    coordinates->addWidget(selectionCount_);
     auto *fit = new QPushButton(tr("Fit Map"), cellPage);
     fit->setAutoDefault(false);
     fit->setToolTip(tr("Show the full terrain grid and reset the zoom."));
@@ -144,6 +148,7 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     auto *splitter = new QSplitter(Qt::Horizontal, cellPage);
     splitter->setChildrenCollapsible(false);
     map_ = new CellMap(splitter);
+    map_->changeSelection = [this](CellSelection selection) { applySelection(std::move(selection)); };
     connect(fit, &QPushButton::clicked, map_, &CellMap::fitMap);
     // The map stores stable insertion indices. Sorting the table moves its rows.
     map_->choose = [this](int index, bool open) {
@@ -152,8 +157,7 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
             return;
         }
         const int row = cell->row();
-        cells_->setCurrentCell(row, Cell);
-        cells_->scrollToItem(cells_->item(row, Cell));
+        selectRow(row);
         if (open) {
             focusCell(row);
         }
@@ -171,8 +175,13 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
                         tr("World Z coordinate of the cell centre in metres."), tr("Regions with at least one area intersecting this cell.")},
                        {70, 125, 70, 70, 145}, details);
     cells_->setObjectName(QStringLiteral("streamingCells"));
+    cells_->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    map_->installEventFilter(this);
+    cells_->installEventFilter(this);
+    cells_->viewport()->installEventFilter(this);
     cells_->setContextMenuPolicy(Qt::CustomContextMenu);
-    cells_->setToolTip(tr("Select a cell to inspect its terrain layers. Double-click to open it in the 3D Render Window."));
+    cells_->setToolTip(tr("Shift-click toggles a cell. Shift-drag adds and Alt-drag removes rows. "
+                         "Ctrl+A selects all, Ctrl+I inverts and Esc clears. Double-click to open a cell in 3D."));
     auto *layerPanel = new QWidget(details);
     auto *layerLayout = new QVBoxLayout(layerPanel);
     layerLayout->setContentsMargins(0, 4, 0, 0);
@@ -223,9 +232,12 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     layerDelay_.setSingleShot(true);
     layerDelay_.setInterval(120);
     connect(&layerDelay_, &QTimer::timeout, this, &CellView::readLayers);
+    connect(cells_, &QTableWidget::itemSelectionChanged, this, &CellView::syncFromTable);
     connect(cells_, &QTableWidget::currentCellChanged, this, [this](int row, int, int previous) {
+        // Ctrl+arrows move the keyboard cursor independently of row selection.
+        // Only a selected cell can become the inspector's current cell.
         if (row != previous) {
-            selectCell();
+            promoteSelectedRow(row);
         }
     });
     connect(layers_, &QTableWidget::currentCellChanged, this, [this] {
@@ -265,7 +277,7 @@ void CellView::hideEvent(QHideEvent *event) {
 }
 
 void CellView::showCellMenu(int row, const QPoint &global) {
-    cells_->setCurrentCell(row, Cell);
+    selectRow(row, true);
     QMenu menu(this);
     menu.addAction(tr("Open in 3D Render Window"), this, [this, row] { focusCell(row); });
     if (level_->currentData(hasRegionsRole).toBool()) {
@@ -337,6 +349,10 @@ void CellView::reloadWorlds(const QString &preferred) {
 void CellView::readLevel() {
     const auto path = level_->currentData().toString();
     if (path != loadedLevel_ || path.isEmpty()) {
+        const QSignalBlocker block(cells_);
+        loadedLevel_.clear();
+        tableAnchor_ = -1;
+        selectionCount_->clear();
         mapItems_.clear();
         cells_->setRowCount(0);
         regions_->setRowCount(0);
@@ -371,8 +387,7 @@ void CellView::populate(const QJsonObject &response) {
     }
     revision_ = response.value(QStringLiteral("revision")).toString();
     const QSignalBlocker block(cells_);
-    const QTableWidgetItem *selected = cells_->item(cells_->currentRow(), Cell);
-    const QVariant selectedCell = selected ? selected->data(cellIndexRole) : QVariant();
+    tableAnchor_ = -1;
     mapItems_.clear();
     cells_->setSortingEnabled(false);
     regions_->setSortingEnabled(false);
@@ -433,13 +448,13 @@ void CellView::populate(const QJsonObject &response) {
     const auto size = grid.value(QStringLiteral("cell_size")).toInt();
     if (origin.size() != 2 || extent.size() != 2 || size <= 0) {
         cells_->setSortingEnabled(true);
+        selectionCount_->clear();
         go_->setEnabled(false);
-        selectCell();
         map_->setGrid({}, 0, {}, {}, {}, true);
+        selectCell();
         status_->setText(tr("This level exposes no valid streaming grid."));
         return;
     }
-    int selectedRow = 0;
     for (const auto &value : grid.value(QStringLiteral("authored_cells")).toArray()) {
         const auto cell = value.toArray();
         const int x = cell.at(0).toInt();
@@ -476,9 +491,6 @@ void CellView::populate(const QJsonObject &response) {
         cellItem->setData(cellIndexRole, QPoint(x, z));
         cells_->item(row, Name)->setData(Qt::UserRole, name);
         rows.insert(QPoint(x, z), row);
-        if (selectedCell.isValid() && selectedCell.toPoint() == QPoint(x, z)) {
-            selectedRow = row;
-        }
     }
     cells_->setSortingEnabled(true);
     go_->setEnabled(cells_->rowCount() > 0);
@@ -488,15 +500,177 @@ void CellView::populate(const QJsonObject &response) {
     map_->setGrid(counts, grid.value(QStringLiteral("region_size")).toInt(), png.isEmpty() ? QImage() : QImage::fromData(png, "PNG"),
                   rows, names, loadedLevel_ != path);
     loadedLevel_ = path;
-    if (cells_->rowCount()) {
-        auto *current = mapItems_.at(selectedRow);
-        cells_->setCurrentItem(current);
-        cells_->scrollToItem(current);
+    auto selection = worldSelections_.value(path);
+    if (!worldSelections_.contains(path) && !mapItems_.isEmpty()) {
+        selection.current = mapItems_.first()->data(cellIndexRole).toPoint();
+        selection.cells.insert(selection.current);
     }
-    selectCell();
+    applySelection(std::move(selection), SelectionSource::Refresh);
     status_->setText(tr("%1 × %2 cells   |   %3 m per cell   |   %4 km²   |   %5 regions")
             .arg(counts.width()).arg(counts.height()).arg(size)
             .arg(extent.at(0).toDouble() * extent.at(1).toDouble() / 1e6, 0, 'g', 6).arg(regions_->rowCount()));
+}
+
+void CellView::applySelection(CellSelection selection, SelectionSource source) {
+    // Keep world coordinates across sorts and refreshes. Resolve display rows only
+    // when synchronizing the view, once per gesture rather than once per cell.
+    const QSignalBlocker block(cells_);
+    if (source == SelectionSource::Refresh) {
+        selection.cells.removeIf([this](QPoint p) { return map_->itemIndex(p) < 0; });
+    }
+    if (!selection.cells.contains(selection.current)) {
+        if (selection.cells.isEmpty()) {
+            selection.current = {-1, -1};
+        } else {
+            selection.current = *std::min_element(selection.cells.cbegin(), selection.cells.cend(), [](QPoint a, QPoint b) {
+                return a.y() == b.y() ? a.x() < b.x() : a.y() < b.y();
+            });
+        }
+    }
+    if (source != SelectionSource::Table) {
+        // Resolve stable item identities into a compact mask in display order.
+        QBitArray rows(cells_->rowCount());
+        for (const auto &point : std::as_const(selection.cells)) {
+            rows.setBit(mapItems_.at(map_->itemIndex(point))->row());
+        }
+        QItemSelection ranges;
+        for (int i = 0; i < rows.size();) {
+            if (!rows.testBit(i)) {
+                ++i;
+                continue;
+            }
+            const int start = i++;
+            while (i < rows.size() && rows.testBit(i)) {
+                ++i;
+            }
+            ranges.select(cells_->model()->index(start, Cell), cells_->model()->index(i - 1, cells_->columnCount() - 1));
+        }
+        cells_->selectionModel()->select(ranges, QItemSelectionModel::ClearAndSelect);
+    }
+    const auto *current = mapItems_.value(map_->itemIndex(selection.current));
+    if (current) {
+        if (cells_->currentRow() != current->row()) {
+            cells_->setCurrentCell(current->row(), Cell, QItemSelectionModel::NoUpdate);
+        }
+        if (source != SelectionSource::Table) {
+            cells_->scrollToItem(current);
+        }
+    } else {
+        cells_->selectionModel()->clearCurrentIndex();
+    }
+    const bool changed = selection.current != map_->selection().current;
+    worldSelections_.insert(loadedLevel_, selection);
+    map_->setSelection(selection, source == SelectionSource::Table || source == SelectionSource::Navigate);
+    selectionCount_->setText(tr("%1 / %2 selected").arg(selection.cells.size()).arg(mapItems_.size()));
+    if (changed || source == SelectionSource::Refresh) {
+        selectCell();
+    }
+}
+
+void CellView::selectRow(int row, bool preserve) {
+    const auto *item = cells_->item(row, Cell);
+    if (!item) {
+        return;
+    }
+    const auto point = item->data(cellIndexRole).toPoint();
+    if (preserve && map_->selection().cells.contains(point)) {
+        return;
+    }
+    applySelection({{point}, point}, SelectionSource::Navigate);
+}
+
+void CellView::promoteSelectedRow(int row) {
+    const auto *item = cells_->item(row, Cell);
+    if (!item) {
+        return;
+    }
+    const auto point = item->data(cellIndexRole).toPoint();
+    const auto &selection = map_->selection();
+    if (selection.cells.contains(point) && (selection.current != point || cells_->currentRow() != row)) {
+        applySelection({selection.cells, point}, SelectionSource::Table);
+    }
+}
+
+void CellView::syncFromTable() {
+    CellSelection next;
+    if (const auto *current = cells_->item(cells_->currentRow(), Cell)) {
+        next.current = current->data(cellIndexRole).toPoint();
+    }
+    const auto ranges = cells_->selectionModel()->selection();
+    for (const auto &range : ranges) {
+        if (range.left() == Cell) {
+            for (int row = range.top(); row <= range.bottom(); ++row) {
+                next.cells.insert(cells_->item(row, Cell)->data(cellIndexRole).toPoint());
+            }
+        }
+    }
+    applySelection(std::move(next), SelectionSource::Table);
+}
+
+bool CellView::eventFilter(QObject *watched, QEvent *event) {
+    if ((watched == map_ || watched == cells_) && event->type() == QEvent::KeyPress) {
+        const auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
+            tableAnchor_ = -1;
+            applySelection({});
+            return true;
+        }
+        if (key->modifiers() == Qt::ControlModifier && (key->key() == Qt::Key_A || key->key() == Qt::Key_I)) {
+            const auto &previous = map_->selection();
+            CellSelection next;
+            next.current = previous.current;
+            next.cells.reserve(mapItems_.size());
+            for (const auto *cell : std::as_const(mapItems_)) {
+                const auto point = cell->data(cellIndexRole).toPoint();
+                if (key->key() == Qt::Key_A || !previous.cells.contains(point)) {
+                    next.cells.insert(point);
+                }
+            }
+            applySelection(std::move(next));
+            return true;
+        }
+    }
+    if (watched != cells_->viewport()) {
+        return QDialog::eventFilter(watched, event);
+    }
+    // Native ExtendedSelection uses Shift for a range from the previous click.
+    // Match the map instead, preserving native scrolling and unmodified drags.
+    if (event->type() == QEvent::MouseButtonPress) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        const int row = cells_->rowAt(mouse->pos().y());
+        if (row >= 0 && mouse->button() == Qt::RightButton) {
+            selectRow(row, true);
+            return true;
+        }
+        if (row >= 0 && mouse->button() == Qt::LeftButton && (mouse->modifiers() & (Qt::ShiftModifier | Qt::AltModifier))) {
+            tableAnchor_ = row;
+            tableModifiers_ = mouse->modifiers();
+            return true;
+        }
+    } else if (tableAnchor_ >= 0 && event->type() == QEvent::MouseMove) {
+        return true;
+    } else if (tableAnchor_ >= 0 && event->type() == QEvent::MouseButtonRelease) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        const int anchor = std::exchange(tableAnchor_, -1);
+        const int end = cells_->rowAt(qBound(0, mouse->pos().y(), cells_->viewport()->height() - 1));
+        if (end >= 0 && mouse->button() == Qt::LeftButton) {
+            auto next = map_->selection();
+            for (int row = qMin(anchor, end); row <= qMax(anchor, end); ++row) {
+                const auto point = cells_->item(row, Cell)->data(cellIndexRole).toPoint();
+                if (tableModifiers_.testFlag(Qt::AltModifier) || (anchor == end && next.cells.contains(point))) {
+                    next.cells.remove(point);
+                } else {
+                    next.cells.insert(point);
+                    if (row == end) {
+                        next.current = point;
+                    }
+                }
+            }
+            applySelection(std::move(next), SelectionSource::Navigate);
+        }
+        return true;
+    }
+    return QDialog::eventFilter(watched, event);
 }
 
 void CellView::selectCell() {
@@ -504,26 +678,25 @@ void CellView::selectCell() {
     layerDelay_.stop();
     layers_->setRowCount(0);
     openMaterial_->setEnabled(false);
-    const auto *cell = cells_->item(cells_->currentRow(), Cell);
-    if (!cell) {
+    const auto index = map_->selection().current;
+    if (!map_->selection().cells.contains(index)) {
+        cellX_->clear();
+        cellZ_->clear();
         layerStatus_->setText(tr("Select a cell to see its terrain layers."));
         return;
     }
-    const auto index = cell->data(cellIndexRole).toPoint();
-    map_->selectCell(index);
     cellX_->setText(QString::number(index.x()));
     cellZ_->setText(QString::number(index.y()));
-    layerStatus_->setText(tr("Reading terrain layers for cell %1…").arg(cell->text()));
+    layerStatus_->setText(tr("Reading terrain layers for cell %1, %2…").arg(index.x()).arg(index.y()));
     layerDelay_.start();
 }
 
 void CellView::readLayers() {
-    const auto *cell = cells_->item(cells_->currentRow(), Cell);
-    if (!cell || readingLayers_) {
+    const auto index = map_->selection().current;
+    if (!map_->selection().cells.contains(index) || readingLayers_) {
         return;
     }
     readingLayers_ = true;
-    const auto index = cell->data(cellIndexRole).toPoint();
     layerBridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("cell_layers")},
                                  {QStringLiteral("level"), level_->currentData().toString()},
                                  {QStringLiteral("x"), index.x()}, {QStringLiteral("z"), index.y()}},
@@ -573,6 +746,7 @@ void CellView::openLayer() {
 void CellView::focusCell(int row) {
     const QTableWidgetItem *cell = cells_->item(row, Cell);
     if (cell && locateCell) {
+        promoteSelectedRow(row);
         const QPoint index = cell->data(cellIndexRole).toPoint();
         cellX_->setText(QString::number(index.x()));
         cellZ_->setText(QString::number(index.y()));
@@ -599,8 +773,7 @@ void CellView::goToCell() {
     for (int row = 0; row < cells_->rowCount(); ++row) {
         const auto *cell = cells_->item(row, Cell);
         if (cell->data(cellIndexRole).toPoint() == target) {
-            cells_->setCurrentCell(row, Cell);
-            cells_->scrollToItem(cell);
+            selectRow(row);
             focusCell(row);
             return;
         }

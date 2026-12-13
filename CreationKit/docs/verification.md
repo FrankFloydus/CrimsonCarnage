@@ -58,8 +58,10 @@ For a record change, check catalogue discovery and the initial read, update one 
 | [material_thumbnails](../tests/material_thumbnails.cpp) | Optional shared worker test with the tutorial Arenaria and its expected albedo. For another project set the two resource paths below to a known pair. |
 | [object_thumbnails](../tests/object_thumbnails.cpp) | Exercise the virtualized Object Window with 50,000 synthetic rows. Check which thumbnails are requested on first display and after scrolling. |
 | [region_map](../tests/region_map.cpp) | Relief, polygons, handles, closure, grouped selection, borders between areas, zoom, pan and resize. |
+| [cell_selection](../tests/cell_selection.cpp) | On a 60 × 60 world check 4 → 3,596 → 4, map and table gestures, zoom, sorting, refresh, sparse grids and separate worlds. Selection alone must never open the 3D view. |
 | [terrain_windows](../tests/terrain_windows.cpp) | Cell View, brush controls, props, layer and palette ordering. |
-| [unified_regions](../tests/unified_regions.cpp) | Search across 300 records, linked Texture Set, stable sorting, draft coalescing, differential requests, stale responses, restore, picker, history, close guard and published paths. |
+| [unified_regions](../tests/unified_regions.cpp) | Search across 300 records, linked Texture Set, stable sorting, draft coalescing, differential requests, stale responses, restore, picker, object and seed undo/redo, close guard and published mask and object paths. |
+| [region_object_editor](../tests/region_object_editor.cpp) | Filter and drop published models, build nested rules, change parents, replace an asset under sorting, test fractional density, surface and footprint choices, compact controls and the 32-rule limit. |
 | [region_texture_actions](../tests/region_texture_actions.cpp) | Open and replace a reference under sorting, duplicate names, keyboard navigation, cancellation, stale selection and compact layouts. |
 | [appearance](../tests/appearance.cpp) | Native title bars and icons, Fusion Dark and Windows Light, preview, cancel and persist in isolated settings. |
 | [world_weather_toolbar](../tests/world_weather_toolbar.cpp) | Global and local weather options, forced preset and time controls. |
@@ -93,10 +95,11 @@ $priorScale = $env:QT_SCALE_FACTOR
 $priorPlugins = $env:QT_PLUGIN_PATH
 try {
     $env:QT_PLUGIN_PATH = "$qt\plugins"
-    $suite = @('worldspace_layout','region_map','terrain_windows','unified_regions',
+    $suite = @('worldspace_layout','region_map','terrain_windows','cell_selection','unified_regions',
         'world_weather_toolbar','texture_lab','environment_dialog','object_import',
         'asset_import','texture_lab_storage','kit_icons','prop_drop','preview_viewport',
-        'appearance','region_texture_actions','image_preview','region_map_paint','object_thumbnails')
+        'appearance','region_texture_actions','region_object_editor','image_preview',
+        'region_map_paint','object_thumbnails')
     $testSet = "res://materials/arenaria.tres"
     $testAlbedo = "res://textures/landscape/tutorial/red_sandstone_A.png"
     if ((Test-Path -LiteralPath (Join-Path $project $testSet.Substring(6))) -and
@@ -226,6 +229,39 @@ Invoke-DreadKitFixture -ScriptName region_brush
 Invoke-DreadKitFixture -ScriptName region_overlay_style
 Invoke-DreadKitFixture -ScriptName region_generation
 ```
+
+### Generated region objects
+
+From the workspace root use `.\dread.ps1 check kit-region-round-trip kit-editor-publication` to inspect the plan. Append `--run` to run the two fixtures sequentially when the project editor is closed. The second check starts its own headless editor, checks the publication report and closes the test session. Its runner restores the open tabs, active scene and recent scenes when the only differences in those entries come from the disposable fixture. A concurrent editor session or unexpected change stops that cleanup. Leave an author's open editor untouched. A skipped or blocked run provides no new verification. For a manual reproduction use the fixtures below.
+
+Run the [Qt checks](#qt-layout-checks) for `region_object_editor` and `unified_regions`. Then use the helper above with the custom editor binary.
+
+```powershell
+Invoke-DreadKitFixture -ScriptName region_object_records
+Invoke-DreadKitFixture -ScriptName region_object_generation
+Invoke-DreadKitFixture -ScriptName region_generated_objects
+Invoke-DreadKitFixture -ScriptName region_objects_preview
+Invoke-DreadKitFixture -ScriptName region_objects_round_trip
+```
+
+- [Records](../tests/region_object_records.gd) validates published meshes, scenes, foliage types, Texture Set references, parent indices, numeric ranges and legacy edits using a process-local model root.
+- [Distribution](../tests/region_object_generation.gd) checks reproducible placement, partition boundaries, sparse density, priority, hierarchy, terrain filters, ground footprints and work limits.
+- [Runtime](../tests/region_generated_objects.gd) checks MultiMesh transforms, contact offsets, shadows, game collisions, cell unloading, rebasing and removal. Add `-Steps @('--profile')` to this invocation for a headless update measurement with 32,768 boxes. Measure rendered frame times separately.
+- [Live preview](../tests/region_objects_preview.gd) changes a surface filter to one with no coverage, checks a zero count, adds a footprint and switches to objects alone. Check that editing a child keeps the parent’s original masks and GPU texture array. It exercises discard, supersession by a save and restoration of the published batches. The inherited fixture compares file hashes and manual paint before and after the draft.
+- [Publication and reopen](../tests/region_objects_round_trip.gd) uses two disposable partitions and retains the embedded palm scene in memory across a reload of its parent FoliageType. Verify that the scene keeps exactly one root and one mesh. The native regression lives in `DreadEngine/tests/scene/test_packed_scene.cpp`. Check failure before map replacement, then generation without masks, weather refresh, reload and removal. Verify that generated resources retire and both the manually placed copy of the rock and the manual brush stroke survive.
+
+For a real editor session, run the following variant with the project editor closed. The [editor test](../tests/editor_publication.gd) opens the disposable level before a separate worker publishes the regions. Check for `Editor publication PASS` and the final round trip result. Two deliberate conflict warnings are expected for the level and the material. The test verifies both partitions, the manual rock, FileSystem indexing, material replacement, image import, deletion and recovery after an unsaved edit. The parent owns cleanup.
+
+```powershell
+$env:DREAD_TEST_EDITOR_PUBLICATION = '1'
+try {
+    Invoke-DreadKitFixture -ScriptName region_objects_round_trip
+} finally {
+    Remove-Item Env:DREAD_TEST_EDITOR_PUBLICATION
+}
+```
+
+For a rendered check use the [palm exercise](region_generation_it.md#oggetti-regionali) in a disposable world. Compare branch toggles, **Ctrl+Z** and **Ctrl+Y**, surface filtering and ground footprints in the same camera view. Publish, reopen and check trunk collisions in a separate game process. Disable **Enable Objects**, publish again and confirm that only the generated placements and their footprints disappear.
 
 ### Cross-cell persistence
 

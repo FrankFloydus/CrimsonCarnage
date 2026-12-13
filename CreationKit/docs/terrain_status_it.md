@@ -2,18 +2,18 @@
 
 **13 dicembre 2026 · Terreno e costruzione del mondo**
 
-**Prossimo lavoro approvato · A1–A5 → B1–B4, prima del foliage.** Iniziare da [A1](#a1). P0 accompagna ogni consegna. A e B sono approvate e da implementare. C resta in lista per una fase successiva. Le lettere indicano l'ordine del nuovo lavoro, i numeri P0–P9 mantengono il significato storico.
+> **Archivio del 13 dicembre 2026.** Il [backlog](../../docs/planning/backlog.md) conserva lo stato corrente, le priorità e le prove. Consulta la [guida della board](../../docs/planning/README.md) per riprendere il lavoro. Le voci aperte, le raccomandazioni e i comandi futuri qui sotto descrivono il momento della migrazione.
 
 **Obiettivo di utilizzo.** In un mondo da migliaia di celle, selezionare un villaggio di quattro celle con un rettangolo e premere **I**. Scolpire e dipingere senza che la camera cambi il gruppo caricato. Regolare la transizione neve/ghiaccio, aspettare **Full Quality** e vedere la distribuzione che apparirà in gioco prima di salvare. Uscire dall'isolamento senza perdere la selezione, i dati o il contesto precedente.
 
 [Stato P0–P9](#stato) · [Celle](#celle) · [Preview e falloff](#superfici) · [Foliage, cartografia e mondi](#mondo) · [Acqua, grotte e interni](#ambienti) · [Scala e verifiche](#prove) · [Opzioni successive](#opzioni) · [Comandi disponibili](#regioni-e-cielo)
 
-## Come usare il piano
+## Come leggere questo archivio
 
 - Leggere le istruzioni della workspace, del [gioco](../../AGENTS.md) e del [Kit](../AGENTS.md). Il Kit è dentro il repository del gioco. Il motore è un repository separato. Per la prossima sessione bastano queste istruzioni, la fase corrente e i link di quella fase.
-- Per ogni voce aperta, registrare in questo file esito, prova ripetibile, limiti residui e prossima voce. Spuntarla dopo la verifica. Le suddivisioni di P5–P9 sono proposte operative per il lavoro già in elenco.
+- Conservare qui i riferimenti alle fasi originarie. Registrare esiti e decisioni soltanto nel backlog. Le suddivisioni di P5–P9 erano proposte operative.
 - Per le prove che scrivono dati creare scene temporanee dedicate. **Passo Nord è il mondo dell'autore.** È utilizzabile come riferimento in sola lettura. Non sostituirlo con una scena di test. Non resuscitare i livelli ritirati. L'[handoff degli Slice](../../docs/terrain-creation-kit-handoff.md) è un archivio.
-- Rispettare i tre salvataggi separati. **Save Terrain** pubblica quote, paint manuale e bake. **Save Regions** pubblica insieme regole, confini e maschere su quote salvate. **Save Objects** pubblica i piazzamenti. Sessioni, selezioni e filtri di visibilità restano locali al Kit. [Proprietà e persistenza](architecture.md#ownership-and-persistence)
+- Rispettare i tre salvataggi separati. **Save Terrain** pubblica quote, paint manuale e bake. **Save Regions** pubblica insieme regole, confini, maschere e oggetti generati sulle quote salvate. **Save Objects** pubblica i piazzamenti manuali. Sessioni, selezioni e filtri di visibilità restano locali al Kit. [Proprietà e persistenza](architecture.md#ownership-and-persistence)
 
 <a id="stato"></a>
 ## Stato P0–P9
@@ -25,6 +25,7 @@
 | P2 · Palette | Aggiunta, sostituzione con pesi conservati, ordine e rimozione per partizione. | Verificare palette diverse ai bordi e conservare l'identità dei target. |
 | P3 · Sculpt, Paint, Edit Layers | Strumenti, maschere, livelli e contributi indipendenti. **Edit Mask** è temporanea. **Collapse All** richiede livelli compatibili. | Fusione selettiva dei livelli, verifica degli strumenti e dei filtri sui confini. |
 | P4 e P4.1 · Props | [Posa dalla Object Window](../README.md#props-and-history), ripetizione, allineamento, selezione multipla, gizmo, visibilità, blocco, storia mista e Save Objects. | Integrare i piazzamenti nel caricamento selettivo e provare istanze a cavallo dei bordi. |
+| [P5.1 · Oggetti regionali](#p51) | Regole di distribuzione, figli, filtri per superficie, impronte, anteprima e pubblicazione con **Save Regions**. | Controllare i confini di partizione e i costi su scala P9. |
 | P5 · Foliage | Piante singole come oggetti, tipi e pennelli nel motore. | Portare pennelli, gestione delle istanze e aggiornamento locale nel Kit. |
 | P6 · Cartografia | Cell View con quote, nomi, elenco e materiali. **B** mostra bordi e coordinate X/Z. **R** mostra regioni. | A1–A4, poi strati cartografici per superfici, acqua, vegetazione e insediamenti. |
 | P7 · Mondi | New Worldspace, risoluzioni indipendenti, partizioni, tratti coordinati e rollback. | A3–A5 e B1, continuità dei filtri, gestione di mondi esistenti, importazione quote e recupero. |
@@ -84,7 +85,7 @@ Gli Slice 0–2 hanno stabilito la base, il percorso cella → layer → materia
 <a id="superfici"></a>
 ## B · Preview delle superfici e transizioni fra Texture Set
 
-**Problema riproducibile oggi.** Su Passo Nord, 2 × 2 celle da 125 m, la [bozza](../bridge/region_draft_preview.gd) usa 513 × 513 campioni, circa 48,8 cm fra campioni. Anche a mouse fermo rimane così fino alla pubblicazione. [Save Regions](../bridge/region_generation.gd) usa 2.049 × 2.049, circa 12,2 cm, e aggiorna la scena senza riavviarla. Entrambi leggono le quote salvate. La risoluzione delle immagini Albedo è indipendente da quella dei pesi.
+**Caso di riferimento senza filtri On surface.** Su Passo Nord, 2 × 2 celle da 125 m, la [bozza](../bridge/region_draft_preview.gd) usa 513 × 513 campioni, circa 48,8 cm fra campioni. Anche a mouse fermo rimane così fino alla pubblicazione. [Save Regions](../bridge/region_generation.gd) usa 2.049 × 2.049, circa 12,2 cm, e aggiorna la scena senza riavviarla. Entrambi leggono le quote salvate. La risoluzione delle immagini Albedo è indipendente da quella dei pesi.
 
 Nella [regola Frozen](../../world/passo_nord/regions.tscn) Neve è il parent, Ghiaccio il child, con densità 30%, clustering 65 e pendenza 0–8°. Il [generatore nativo](../../../DreadEngine/modules/crimson_world/crimson_region_generation.cpp) azzera il contributo appena si superano gli 8°. Nella misurazione del 13 dicembre tutti i 2.577 salti di almeno 128/255 tra campioni adiacenti interni alla coppia Neve/Ghiaccio attraversavano questa soglia. La bozza più grossolana accentua il difetto. Aumentare la risoluzione da solo lascia attivo il taglio.
 
@@ -103,7 +104,7 @@ Nella [regola Frozen](../../world/passo_nord/regions.tscn) Neve è il parent, Gh
 - [ ] Passare a **Full Quality** quando tutte le celle richieste mostrano la revisione corrente con le maschere definitive. Alla prima variazione invalidare lo stato. Un lavoro vecchio che termina in ritardo non deve mai sostituire quello nuovo. Mantenere navigazione e input attivi.
 - [ ] Indicare chiaramente se ci sono quote scolpite ancora da pubblicare. Finché si usano le quote salvate, qualificare la qualità rispetto a quelle quote. Dopo **Save Terrain** invalidare e aggiornare le celle dipendenti. **Discard** ripristina le maschere pubblicate senza scrivere sul mondo.
 
-**Vincolo di scala.** Oggi il massimo è 512 intervalli per asse e partizione nella bozza e 4.096 per le maschere pubblicate, più il campione finale. Con otto celle e Paint 1.024 servirebbero 8.192 intervalli per conservare tutto il dettaglio. In B2 confrontare con il risultato effettivamente pubblicabile. In P7 decidere se suddividere le maschere per conservare la densità richiesta anche in partizioni grandi.
+**Vincolo di scala.** Il limite è di 512 intervalli per asse e partizione nella bozza ordinaria e 4.096 per le maschere pubblicate, più il campione finale. P5.1 usa già la griglia di pubblicazione nelle partizioni con regole attive filtrate per superficie. La modalità progressiva B2 resta da implementare. Con otto celle e Paint 1.024 servirebbero 8.192 intervalli per conservare tutto il dettaglio. In B2 confrontare con il risultato effettivamente pubblicabile. In P7 decidere se suddividere le maschere per conservare la densità richiesta anche in partizioni grandi.
 
 ### B3 · Slope Falloff e Height Falloff per regola
 
@@ -138,11 +139,18 @@ Estendere [region_draft_preview.gd](../tests/region_draft_preview.gd) e [region_
 - [ ] **Fusione selettiva degli Edit Layers.** Scegliere i livelli compatibili, mostrare il risultato atteso, impedire perdite di contributi o pesi e preservare quelli esclusi. Confrontare quote e pesi prima, dopo, dopo undo e dopo riapertura. Mantenere separati i concetti di layer, regola di superficie e area geografica.
 - [ ] Valutare in un confronto dedicato la distinzione fra Texture Set e materiale generico, inclusi i materiali di post-processing. Conservare identificatori e riferimenti esistenti. Nessuna migrazione automatica è stata approvata.
 
+<a id="p51"></a>
+### P5.1 · Generazione di oggetti regionali
+
+**Disponibile in World → Regions → Objects.** Il [tutorial con palme ed erba](region_generation_it.md#oggetti-regionali) mostra il filtro sulla sabbia, un figlio vicino a ogni palma e la texture sotto il tronco. La bozza condivide il Seed della regione con Landscape Textures. **Save Regions** pubblica i gruppi per partizione. [Prove ripetibili](verification.md#generated-region-objects) per confronto fra bozza, salvataggio, rimozione e riapertura, inclusa la conservazione dei prop manuali.
+
+**Limiti della prima versione.** Le istanze generate seguono le celle caricate. Si modifica la regola del gruppo. Per una singola istanza spostabile usare P4. Fino a 32 regole per regione e 32.768 istanze per partizione. Il distanziamento di una stessa regola radice considera i candidati oltre il bordo. I controlli fra regole diverse e la ricerca dei figli si fermano al bordo della partizione. Le impronte si attenuano sul bordo. Verificare anche la convivenza con i futuri gruppi isolati di A3–A5.
+
 ### P5 · Foliage nel Kit
 
 1. [ ] **Palette e pennelli.** Inventariare le funzioni del [pannello nativo](../../docs/landscape.md#painting-foliage) e i metodi effettivamente esposti al bridge. Riutilizzare `FoliageType`, i [tipi generati da Plant Variations](../../docs/world_formations.md) e le risorse del progetto. Collegare palette, miniature, varianti, densità per 100 m², distanza minima, pendenza, allineamento, scala e rotazione. Portare Paint, Erase con Shift, Single, Reapply e Fill, distinguendo terreno e mesh.
 2. [ ] **Modifica e salvataggio.** Selezione, trasformazione e cancellazione di istanze e gruppi. Integrare le patch del [sistema nativo](../../../DreadEngine/modules/crimson_world/crimson_terrain_foliage.cpp), undo/redo e `foliage.res` per partizione. Dichiarare il comando di salvataggio prima di esporre lo strumento. Aggiornare solo i gruppi interessati da scolpitura, fori, spostamento o cambio di superficie.
-3. [ ] **Distribuzione da regole, opzionale.** Valutare dopo i pennelli la generazione locale deterministica per seed, materiale e area, con esclusioni e ritocchi manuali separati. Il seed attuale delle Landscape Textures genera la copertura dei materiali. I prop posati a mano mantengono la loro identità.
+3. [ ] **Ritocchi locali, opzionali.** Valutare dopo i pennelli come escludere singole istanze generate da P5.1 e conservare eventuali ritocchi attraverso una rigenerazione. Mantenere separati i dati del pennello Foliage, le regole regionali e i prop manuali.
 
 **Prova di uscita.** Dipingere oltre un bordo, correggere una pianta, scolpire sotto di essa, scaricare e ricaricare il gruppo, annullare, salvare e riaprire in gioco. Confrontare conteggi e trasformazioni, contatto a terra, collisioni, vento, ombre, meteo, costo dei gruppi e passaggio ai LOD. Per la parte procedurale ripetere lo stesso seed e verificare la sopravvivenza dei ritocchi. [Verifica della vegetazione](../../docs/vegetation_pipeline.md#build-and-validate-an-asset)
 
@@ -208,14 +216,15 @@ Il [tutorial Desert e Frozen](region_generation_it.md) parte da otto immagini e 
 | [Gestire aree indipendenti](region_generation_it.md#quando-usare-add-area) | **Add Area** aggiunge una voce al selettore. **Remove Area** elimina tutti i contorni della voce selezionata. Se è l'unica, la svuota. Prima di salvare ridisegna o ridipingi le aree vuote, oppure rimuovile lasciando almeno un'area completa. |
 | [Riunire più aree](region_generation_it.md#riunisci-i-nevai-con-merge-areas) | Seleziona un'area, premi **Merge Areas**, spunta le altre aree da riunire e conferma con **Merge Areas**. Le chiazze restano separate sul terreno e ogni contorno rimane modificabile. **Ctrl+Z** annulla l'intera operazione. |
 | [Provare le regole](region_generation_it.md#7-prova-desert-in-3d) | Modifica pendenza, quota, densità e materiali guardando la bozza 3D, anche con overlay spento. Un clic sulla miniatura mostra l'Albedo con zoom e spostamento. Senza immagine compare la tinta del materiale. Doppio clic sul nome per modificare il Texture Set condiviso, tasto destro → **Replace Texture Set…** per cambiare la sola regola. |
+| [Generare oggetti](region_generation_it.md#oggetti-regionali) | In **Objects** abilita **Enable Objects** e scegli **Add Parent**. **On surface** filtra la distribuzione. **Ground Texture** aggiunge una macchia di materiale sotto ogni istanza. Pubblica con **Save Regions**. |
 | [Dipingere sulla mappa](region_generation_it.md#fai-una-chiazza-di-neve-con-paint-map) | Scegli un'area e attiva **Paint Map**, oppure campionala con **Ctrl + clic destro**. Il sinistro aggiunge, **Shift + sinistro** sottrae. Anche le chiazze staccate e i fori restano nell'area selezionata. Con **Ctrl+Z** e **Ctrl+Y** annulli e ripristini un tratto. **Shift + rotella** regola il raggio. **Ctrl + rotella** cambia la transizione dell'intera regione. |
 | [Dipingere in 3D](region_generation_it.md#9-rifinisci-la-linea-della-neve-direttamente-in-3d) | Premi **R**, campiona un'area con **Ctrl + clic destro** e usa gli stessi gesti della mappa. Per agire sull'area già selezionata scegli **Paint in 3D**. Tieni premuto **F** per scegliere una transizione di 0, 10, 30 o 100 m. Con **Esc** esci e con **R** nascondi i colori. **Edit → Preferences… → 3D Region Overlay** regola opacità, visibilità e spessore dei bordi nel Kit. |
-| [Pubblicare le modifiche](region_generation_it.md#quale-salvataggio-serve) | L'asterisco nel titolo e **Unsaved changes** indicano una bozza. Il Kit avvisa prima di scartarla. Con **Ctrl+S** in **Regions** o **File → Save Regions** in 3D salvi tutte le regioni e generi le maschere nello stesso passaggio. Anche **Ctrl+S** nella vista 3D salva le regioni mentre il loro pennello è attivo. La pittura manuale resta separata. |
+| [Pubblicare le modifiche](region_generation_it.md#quale-salvataggio-serve) | L'asterisco nel titolo e **Unsaved changes** indicano una bozza. Il Kit avvisa prima di scartarla. Con **Ctrl+S** in **Regions** o **File → Save Regions** in 3D salvi tutte le regioni e generi maschere e oggetti nello stesso passaggio. Anche **Ctrl+S** nella vista 3D salva le regioni mentre il loro pennello è attivo. La pittura manuale resta separata. |
 
-**Se hai scolpito**, usa prima **Save Terrain** nella vista 3D, aspetta il bake e poi premi **Save Regions**, anche se le regole sono rimaste uguali. La bozza usa le quote già salvate e fino a 512 intervalli per asse e per partizione. Le maschere definitive arrivano a 4.096.
+**Se hai scolpito**, usa prima **Save Terrain** nella vista 3D, aspetta il bake e poi premi **Save Regions**, anche se le regole sono rimaste uguali. La bozza usa le quote già salvate e, di norma, fino a 512 intervalli per asse e per partizione. Il filtro **On surface** di P5.1 usa la griglia definitiva, fino a 4.096 intervalli.
 
 **Se una zona sembra sparire**, controlla **Priority**. Nelle sovrapposizioni prevale la regione con priorità più alta. La sfumatura di **Transition (m)** si estende verso l'esterno. Prova **Hard 0** per vedere il limite esatto. L'opacità e la larghezza dei bordi nelle preferenze riguardano solo l'overlay.
 
-**Limiti attuali** · Fino a 512 regioni per mondo, 128 contorni per regione compresi i pezzi attorno ai fori, da 3 a 512 vertici per contorno e 16 regole di superficie per regione tra Parent e Child. **Ctrl+F** filtra le regioni per nome. La [prova su due partizioni](verification.md#terrain-and-regions) verifica il salvataggio, la riapertura e le maschere con 512 regioni e con 128 contorni raggruppati. Per il mondo di produzione resta la verifica P9.
+**Limiti attuali** · Fino a 512 regioni per mondo, 128 contorni per regione compresi i pezzi attorno ai fori, da 3 a 512 vertici per contorno. Ogni regione ammette 16 regole di superficie e 32 di oggetti, figli inclusi. **Ctrl+F** filtra le regioni per nome. La [prova su due partizioni](verification.md#terrain-and-regions) verifica il salvataggio, la riapertura e le maschere con 512 regioni e con 128 contorni raggruppati. Per il mondo di produzione resta la verifica P9.
 
 L'[Environment](environments.md) definisce l'aspetto e le impostazioni del mondo. Nella [vista 3D](../README.md#preview-the-worlds-weather) usa **Follow Global**, abilita **Weather Effects** e scegli **World**. Attraversa un confine con la camera e controlla la regione attiva nella barra di stato. Per lavorare senza precipitazioni, disattiva gli effetti.

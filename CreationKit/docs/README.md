@@ -4,7 +4,7 @@
 
 Open these documents through `DreadOrigin/CreationKit/` in the game repository. The Windows junction named `CreationKit` points at the same files, but resolving `..` from that alias can take you outside the game repository.
 
-[Piano di lavoro · P0–P9, isolamento delle celle, preview e falloff fra Texture Set](terrain_status_it.md)
+[Board e comandi](../../docs/planning/README.md) · [Piano e verifiche](../../docs/planning/backlog.md) · [Archivio P0–P9 e A–C](terrain_status_it.md)
 
 ## Use the Kit
 
@@ -14,6 +14,7 @@ Open these documents through `DreadOrigin/CreationKit/` in the game repository. 
 | Build a playable desert and snow pass from PNGs | [Tutorial in Italian with eight original texture maps](region_generation_it.md) | Generate both regions, move their boundary and reopen the hand-painted path in game. |
 | Sculpt, paint or change edit layers | [Controls](../README.md#landscape-editing) and [layers](../README.md#materials-and-edit-layers) | **Save Terrain** completes the bake. Reopen the cell to check the result. |
 | Edit region areas, climate and generated surfaces | [Map, brush and 3D controls](../README.md#regions-and-generated-surfaces) | **Save Regions** publishes the draft and coverage together. After a new terrain bake, use the same command to refresh the surface. |
+| Generate objects near a surface or a parent | [Region object rules](../README.md#generate-objects-in-a-region) and [Italian exercise](region_generation_it.md#oggetti-regionali) | **Save Regions** publishes the placements. [Check streaming and removal](verification.md#generated-region-objects) separately from manual props. |
 | Place a model or individual plant | [Props and history](../README.md#props-and-history) | **Save Objects** persists the placement. Hiding or locking stays local. |
 | Paint foliage or edit caves and rivers | [Landscape in Godot](../../docs/landscape.md#edit-in-godot) and [vegetation](../../vegetation/AGENTS.md) | Inspect the owning scene, terrain data and foliage instances. |
 | Make a texture or inspect its material | [Texture Lab](texture-lab.md) and [material previews](../README.md#inspect-textures-and-materials) | Check the albedo, UV repetition and seams. Inspect **Used By** before changing a shared Texture Set. |

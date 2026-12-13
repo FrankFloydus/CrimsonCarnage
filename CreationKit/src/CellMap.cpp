@@ -6,6 +6,7 @@
 #include <QWheelEvent>
 
 #include <cmath>
+#include <utility>
 
 CellMap::CellMap(QWidget *parent) : QWidget(parent) {
     setObjectName(QStringLiteral("terrainCellMap"));
@@ -13,7 +14,9 @@ CellMap::CellMap(QWidget *parent) : QWidget(parent) {
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAccessibleName(tr("Terrain cell map"));
-    setToolTip(tr("Select a cell to inspect its layers. Double-click or press Enter to open it. "
+    setToolTip(tr("Click or drag a rectangle to select cells. Shift-click toggles a cell. "
+                  "Shift-drag adds and Alt-drag removes. Ctrl+A selects all, Ctrl+I inverts and Esc clears.\n"
+                  "Double-click or press Enter to open the current cell. "
                   "Wheel to zoom, drag with the middle button to pan or press Home to fit. X increases right and Z down."));
 }
 
@@ -25,7 +28,10 @@ void CellMap::setGrid(const QSize &cells, int regionSize, const QImage &relief, 
     rows_ = rows;
     names_ = names;
     relief_ = relief;
-    selected_ = hover_ = {-1, -1};
+    selection_ = {};
+    hover_ = {-1, -1};
+    dragging_ = panning_ = false;
+    unsetCursor();
     if (resetView) {
         fitMap();
     }
@@ -58,14 +64,38 @@ void CellMap::fitMap() {
     update();
 }
 
-void CellMap::selectCell(const QPoint &index) {
-    selected_ = index;
+void CellMap::setSelection(const CellSelection &selection, bool reveal) {
+    dragging_ = false;
+    selection_ = selection;
+    const auto index = selection.current;
     const auto centre = topLeft() + (QPointF(index) + QPointF(0.5, 0.5)) * pitch();
-    if (rows_.contains(index) && !rect().contains(centre.toPoint())) {
+    if (reveal && rows_.contains(index) && !rect().contains(centre.toPoint())) {
         pan_ += QPointF(rect().center()) - centre;
         limitPan();
     }
     update();
+}
+
+QRect CellMap::dragBounds() const {
+    const auto end = cellAt(last_);
+    return QRect(QPoint(qMin(anchor_.x(), end.x()), qMin(anchor_.y(), end.y())),
+                 QPoint(qMax(anchor_.x(), end.x()), qMax(anchor_.y(), end.y())))
+            .intersected(QRect(QPoint(), cells_));
+}
+
+bool CellMap::selectedAt(const QPoint &index, const QRect &bounds) const {
+    const bool selected = selection_.cells.contains(index);
+    if (!dragging_) {
+        return selected;
+    }
+    const bool inside = bounds.contains(index);
+    if (modifiers_.testFlag(Qt::AltModifier)) {
+        return selected && !inside;
+    }
+    if (modifiers_.testFlag(Qt::ShiftModifier) || modifiers_.testFlag(Qt::ControlModifier)) {
+        return inside && anchor_ == cellAt(last_) ? !selected : selected || inside;
+    }
+    return inside;
 }
 
 void CellMap::paintEvent(QPaintEvent *) {
@@ -103,6 +133,7 @@ void CellMap::paintEvent(QPaintEvent *) {
         const qreal top = map.top() + z * step;
         drawLine(z, {map.left(), top}, {map.right(), top});
     }
+    const auto drag = dragging_ ? dragBounds() : QRect();
     const QFontMetrics metrics = painter.fontMetrics();
     for (int z = first.y(); z < end.y(); ++z) {
         for (int x = first.x(); x < end.x(); ++x) {
@@ -111,6 +142,9 @@ void CellMap::paintEvent(QPaintEvent *) {
             if (!rows_.contains(index)) {
                 painter.fillRect(tile, QColor(30, 30, 30, 165));
                 continue;
+            }
+            if (selectedAt(index, drag)) {
+                painter.fillRect(tile, QColor(251, 182, 38, 125));
             }
             if (index == hover_) {
                 painter.fillRect(tile, QColor(255, 255, 255, 48));
@@ -128,9 +162,12 @@ void CellMap::paintEvent(QPaintEvent *) {
             painter.drawText(badge, Qt::AlignCenter, text);
         }
     }
-    if (rows_.contains(selected_)) {
-        const QRectF highlight(map.topLeft() + QPointF(selected_) * step, QSizeF(step, step));
-        painter.fillRect(highlight, QColor(251, 182, 38, 55));
+    if (dragging_ && !drag.isEmpty()) {
+        const QRectF outline(map.topLeft() + QPointF(drag.topLeft()) * step, QSizeF(drag.size()) * step);
+        painter.setPen(QPen(modifiers_.testFlag(Qt::AltModifier) ? QColor(255, 115, 93) : QColor(255, 222, 106), 2));
+        painter.drawRect(outline);
+    } else if (rows_.contains(selection_.current)) {
+        const QRectF highlight(map.topLeft() + QPointF(selection_.current) * step, QSizeF(step, step));
         painter.setPen(QPen(QColor(48, 36, 12, 208), 4));
         painter.drawRect(highlight);
         painter.setPen(QPen(QColor(255, 222, 106), 2));
@@ -156,12 +193,18 @@ void CellMap::pick(const QPoint &index, bool open) {
 }
 
 void CellMap::mousePressEvent(QMouseEvent *event) {
+    if (dragging_ || panning_) {
+        return;
+    }
     last_ = event->position();
     if (event->button() == Qt::MiddleButton) {
         panning_ = true;
         setCursor(Qt::ClosedHandCursor);
     } else if (event->button() == Qt::LeftButton) {
-        pick(cellAt(last_), false);
+        anchor_ = cellAt(last_);
+        modifiers_ = event->modifiers();
+        dragging_ = !rows_.isEmpty();
+        update();
     } else if (event->button() == Qt::RightButton && context) {
         const int row = rows_.value(cellAt(last_), -1);
         if (row >= 0) {
@@ -184,11 +227,30 @@ void CellMap::mouseReleaseEvent(QMouseEvent *event) {
     if (event->button() == Qt::MiddleButton) {
         panning_ = false;
         unsetCursor();
+    } else if (event->button() == Qt::LeftButton && dragging_) {
+        last_ = event->position();
+        const auto end = cellAt(last_);
+        const auto bounds = dragBounds();
+        // Preview only the visible cells during a drag. Commit the whole gesture once.
+        if (changeSelection && !bounds.isEmpty() && (end != anchor_ || rows_.contains(end))) {
+            CellSelection next;
+            for (auto it = rows_.cbegin(); it != rows_.cend(); ++it) {
+                if (selectedAt(it.key(), bounds)) {
+                    next.cells.insert(it.key());
+                }
+            }
+            next.current = next.cells.contains(end) ? end : selection_.current;
+            dragging_ = false;
+            changeSelection(std::move(next));
+        }
+        dragging_ = false;
+        update();
     }
 }
 
 void CellMap::mouseDoubleClickEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
+        dragging_ = false;
         pick(cellAt(event->position()), true);
     }
 }
@@ -212,13 +274,14 @@ void CellMap::leaveEvent(QEvent *) {
 }
 
 void CellMap::keyPressEvent(QKeyEvent *event) {
+    const auto current = selection_.current;
     switch (event->key()) {
-    case Qt::Key_Up:    pick(selected_ + QPoint(0, -1), false); break;
-    case Qt::Key_Down:  pick(selected_ + QPoint(0, 1), false); break;
-    case Qt::Key_Left:  pick(selected_ + QPoint(-1, 0), false); break;
-    case Qt::Key_Right: pick(selected_ + QPoint(1, 0), false); break;
+    case Qt::Key_Up:    pick(current + QPoint(0, -1), false); break;
+    case Qt::Key_Down:  pick(current + QPoint(0, 1), false); break;
+    case Qt::Key_Left:  pick(current + QPoint(-1, 0), false); break;
+    case Qt::Key_Right: pick(current + QPoint(1, 0), false); break;
     case Qt::Key_Enter:
-    case Qt::Key_Return: pick(selected_, true); break;
+    case Qt::Key_Return: pick(current, true); break;
     case Qt::Key_Home: fitMap(); break;
     default: QWidget::keyPressEvent(event); break;
     }

@@ -1,10 +1,10 @@
 #pragma once
 
+#include "CellMap.h"
 #include "ContentBridge.h"
 
 #include <QDialog>
 
-class CellMap;
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -24,11 +24,17 @@ public:
     std::function<void(const QString &, const QString &)> locateRegion;
 
 private:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void readLevel();
     void setLoading(bool loading);
     void showCellMenu(int row, const QPoint &global);
     void populate(const QJsonObject &response);
+    enum class SelectionSource { Map, Table, Navigate, Refresh };
+    void applySelection(CellSelection selection, SelectionSource source = SelectionSource::Map);
+    void selectRow(int row, bool preserve = false);
+    void promoteSelectedRow(int row);
+    void syncFromTable();
     void selectCell();
     void readLayers();
     QJsonObject selectedLayer() const;
@@ -49,9 +55,13 @@ private:
     QLineEdit *cellX_;
     QLineEdit *cellZ_;
     QPushButton *go_;
+    QLabel *selectionCount_;
     CellMap *map_;
     QTableWidget *cells_;
     QList<QTableWidgetItem *> mapItems_;
+    QHash<QString, CellSelection> worldSelections_;
+    int tableAnchor_ = -1;
+    Qt::KeyboardModifiers tableModifiers_;
     QTableWidget *layers_;
     QLabel *layerStatus_;
     QPushButton *openMaterial_;

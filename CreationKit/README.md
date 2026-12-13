@@ -2,7 +2,7 @@
 
 The standalone Windows application edits Dread Origin content definitions. Its source is tracked in the game's `CreationKit/` directory. Open `CreationKit/bin/DreadCreationKit.exe` after building. In the development workspace the established sibling `CreationKit` path resolves to the same directory through a local Windows junction. The app discovers the enclosing Godot project, the tracked bridge, and `DreadEngine.exe` in the project or the surrounding workspace.
 
-[Documentation index](docs/README.md) · [World authoring plan (Italian)](docs/terrain_status_it.md) · [Italian landscape tutorial](docs/region_generation_it.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md) · [Agent instructions](AGENTS.md)
+[Documentation index](docs/README.md) · [Project board (Italian)](../docs/planning/README.md) · [Italian landscape tutorial](docs/region_generation_it.md) · [Architecture](docs/architecture.md) · [Verification](docs/verification.md) · [Agent instructions](AGENTS.md)
 
 ## Create your first world
 
@@ -22,9 +22,9 @@ The Kit writes a playable scene at `res://scenes/levels/<id>.tscn` with a player
 | --- | --- | --- |
 | Texture maps, scale and surface properties | **Save** in the Texture Set | Updates the material wherever it is referenced. |
 | Sculpt, manual paint, palette and Edit Layers | **Save Terrain** | Publishes terrain changes. Wait for the bake before generating from new heights. |
-| Region areas, rules, priorities, transitions and climate | **Save Regions** | Publishes the draft and full-resolution masks together. Use **Ctrl+S** in Regions or **File → Save Regions** in the 3D Render Window. With the region brush active in 3D, **Ctrl+S** also saves regions after the stroke. |
-| New terrain heights with unchanged region rules | **Save Terrain**, then **Save Regions** | Wait for the bake. Save Regions can regenerate coverage even when the region draft has no edits. Manual paint stays on top. |
-| Prop placement and transforms | **Save Objects** | Publishes world references. Visibility and picking locks remain local. |
+| Region areas, rules, priorities, transitions and climate | **Save Regions** | Publishes the draft, full-resolution masks and generated objects together. Use **Ctrl+S** in Regions or **File → Save Regions** in the 3D Render Window. With the region brush active in 3D, **Ctrl+S** also saves regions after the stroke. |
+| New terrain heights with unchanged region rules | **Save Terrain**, then **Save Regions** | Wait for the bake. Save Regions recalculates coverage and placements even when the region draft has no edits. Manual paint stays on top. |
+| Hand-placed props and transforms | **Save Objects** | Publishes manual world references. Visibility and picking locks remain local. |
 
 ## Desktop windows
 
@@ -36,7 +36,7 @@ In a perspective viewport, middle-drag to orbit, Shift + middle-drag to pan, and
 
 - **Object Window** (F2) groups native records under **Audio**, **Miscellaneous**, **World Data**, and **World Objects**. Climate, Environment and Weather are under World Data. Flora, Grass, Static, and Tree are under World Objects. Use the text filter and **Show Edited Forms Only** above the table. Drag the divider to resize the category tree. Double-click the name to edit a record or right-click for creation commands. For textures and materials, click the [Preview thumbnail](#inspect-textures-and-materials) to inspect the image. The Kit restores the last window layout on launch and maximizes on the current monitor for a first session.
 - **3D Render Window** (F3) shows the selected terrain cell. Its **File**, **Edit** and **View** menus leave the viewport clear. **View** opens movable, resizable tool windows and offers **Reset View**. In **View → Preview Environment**, choose **Follow Global** or **Local Override** for weather and time. Individual records, Texture Lab and Mountain Generator keep their own previews.
-- **Cell View** (F4) pairs a shaded height map with the cell list. Click either to inspect the cell. Wheel to zoom, middle-drag to pan and press **Home** to fit the grid. Right-click a cell to name it on worlds with a region map. Double-click a cell or enter grid **X** and **Z** and click **Go To** to open it. Double-click a region to locate it in **Regions**.
+- **Cell View** (F4) pairs a shaded height map with the cell list. Click a cell to inspect it. Drag a rectangle to select several cells. **Shift+click** toggles one cell, **Shift+drag** adds and **Alt+drag** subtracts. On the map or list, **Ctrl+A** selects the world, **Ctrl+I** inverts and **Esc** clears. The count shows selected and total cells. The selection stays with its world while Cell View remains open. Selection alone leaves 3D loading unchanged. Wheel to zoom, middle-drag to pan and press **Home** to fit the grid. Right-click a cell to name it on worlds with a region map. Double-click a cell or enter grid **X** and **Z** and click **Go To** to open it. Double-click a region to locate it in **Regions**.
 
 ### Preview the world's weather
 
@@ -59,7 +59,7 @@ Changes preview immediately in open windows. **OK** saves your preferences acros
 
 [The Italian landscape tutorial](docs/region_generation_it.md) starts with eight albedo PNGs and builds a pass between desert and snow.
 
-Choose **World → Regions** in the main window or **View → Regions…** in the 3D Render Window. Use **Ctrl+F** to filter up to 512 regions by name. In **General**, set the region's priority, map color and transition. These settings apply to all its areas. Enable **Landscape Textures**, **Climate / Weather** or both.
+Choose **World → Regions** in the main window or **View → Regions…** in the 3D Render Window. Use **Ctrl+F** to filter up to 512 regions by name. In **General**, set the region's priority, map color and transition. These settings apply to all its areas. Enable **Landscape Textures**, **Objects** and **Climate / Weather** independently.
 
 #### Draw and edit boundaries
 
@@ -96,11 +96,21 @@ A region can contain up to **128 contours in total**, including the pieces neede
 
 In **Landscape Textures**, click a thumbnail to inspect the albedo. Double-click a rule name or click **Open** to edit the shared Texture Set. To change just the selected rule, right-click → **Replace Texture Set…**, filter by name or path and confirm. Its hierarchy, density, slope and height stay intact.
 
-Open a cell from the same world in 3D. Adjust a slope threshold, density, transition or boundary. Turn off the color overlay to judge the surface directly. The draft uses saved heights at up to 512 intervals per partition axis. Discarding restores the published surface. Later parents take precedence, children replace parts of their parent and manual paint stays on top.
+Open a cell from the same world in 3D. Adjust a slope threshold, density, transition or boundary. Turn off the color overlay to judge the surface directly. The draft reads saved heights. Ordinary drafts use up to 512 intervals per partition axis. A generated object rule with an **On surface** filter uses the publication grid for the affected partition. Discarding restores the published surface. Later parents take precedence, children replace parts of their parent and manual paint stays on top.
 
 Save sculpt changes with **Save Terrain** first. Then use **Save Regions** even if you changed only the terrain heights. It waits for queued map strokes, validates the region draft and publishes the definitions and full-resolution coverage together. The open view receives the new coverage without restarting.
 
 See [how the game reads generated coverage](../docs/landscape.md#generate-landscape-textures).
+
+#### Generate objects in a region
+
+1. Open a cell in 3D, select its region and choose **Objects → Enable Objects**. **Add Parent** finds a published model by name or path. Alternatively, drag a Static or Vegetation record from the Object Window onto empty space in **Generated Objects**.
+2. Set **Radius** in metres and **Density** as a percentage of placement attempts. Increase Radius for fewer, more widely spaced objects. Use **On surface** to limit placement to a generated Texture Set. **Any surface** works without landscape rules. The filter uses the generated weights before manual painting.
+3. Select a row and click **Add Child**, or drop another asset onto it. **Parent radius** limits how far a child can grow from an accepted parent. The generator processes a branch before the next parent. **Up** and **Down** move the branch. Sorting a column only changes the display. **Replace…** keeps the settings and children.
+4. To change the ground beneath each object, open **Ground Texture**, pick a **Texture Set** and adjust **Paint radius**. Inspect the 3D draft with the region overlay off. The preview count covers the world, including unloaded placements. The **Seed** is shared with Landscape Textures. **Ctrl+Z** and **Ctrl+Y** in Regions undo and redo rule edits.
+5. Use **Save Regions** to publish. To remove the generated objects for this region while keeping its rules, clear **Enable Objects** and save again. **Remove** deletes the selected rule and its children. Manual props and painted foliage remain separate.
+
+A region accepts 32 object rules. The generator places scenery in batches. For an individually editable tree or a house with gameplay behavior, use [manual placement](#props-and-history). Foliage brushes remain in Godot. See the [Italian palm and grass exercise](docs/region_generation_it.md#oggetti-regionali).
 
 ## Terrain cells and materials
 
@@ -200,6 +210,8 @@ Use **Sound Descriptor** for a clip or Sound Set with playback, routing and dist
 Double-click **World Objects → Flora, Grass, Tree, or Static** to open the object form with the model rendered on the right. Opening another object while the form is open reuses its native Godot process. Use **Reload Model** to read an edited source scene again in that same viewport. **World Objects → Static** lists meshes and scenes published under the configured model root. Its sidebar displays model and collision information and provides collision visualization and editing for supported native scenes. It shares the time, sun, weather and wind preview controls with **Tools → Mountain Generator**. Mountain Generator exports a scene or mesh and uses Dynamic Sky for weather deposits. Use Godot for foliage brushes and cave and river geometry. Use Terrain Materials and Edit Layers for the terrain palette.
 
 **Show Collision** draws the saved physics shapes in the object viewport. Generate a box, convex hull or triangle-mesh collision, or remove a generated collision. Existing native authored shapes can be disabled and restored. A saved change applies to each scene instance of the model. Imported content inherits collision from its source.
+
+After a successful save, [Creation Kit Sync](docs/architecture.md#editor-refresh) refreshes clean Godot editor tabs and imported assets. If a local edit conflicts, review the warning and resolve that edit. Pending refreshes resume automatically. Reload the level to see updated placements in an already running game.
 
 The app validates and saves native Godot resources through an asynchronous bridge. The save operation compares the revision on disk and stages the resource before replacing the old version. Use **View → Refresh** after authoring records directly in Godot. See the [architecture](docs/architecture.md), the [environment reference](docs/environment-reference.md) and the [authoring rules](AGENTS.md).
 

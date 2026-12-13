@@ -2,6 +2,10 @@
 
 [Documentation map](README.md) · [Window ownership](architecture.md#desktop-windows) · [UI checks](verification.md#windows-and-visibility)
 
+## Cell selection
+
+[Cell View](../src/CellView.cpp) and [Cell Map](../src/CellMap.cpp) share global X/Z coordinates per world. Sorting, refreshing and switching worlds must preserve the selection and current cell while the window stays open. Scope selection keys to the map and list. Keep the inspector on one current cell and reserve 3D navigation for explicit actions. See the [interaction test](../tests/cell_selection.cpp).
+
 ## Forms and tables
 
 Before implementing or reorganizing a window, inspect the matching form in the local Skyrim Creation Kit, including dialog resources where available. Use the [environment reference](environment-reference.md) or [audio comparison](skyrim-audio-audit.md) to separate observed behavior from proposals. Follow verified grouping, order and editing workflow for settings supported by Dread Origin. Place project-specific fields next to related controls.

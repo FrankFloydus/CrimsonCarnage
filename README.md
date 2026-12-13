@@ -2,6 +2,8 @@
 
 Dread Origin is a first-person environment project for authoring terrain, vegetation, water, caves, and dynamic weather. The Creation Kit edits the same native scenes and resources that the game loads. For a guided start, follow the [Italian Desert and Frozen tutorial](CreationKit/docs/region_generation_it.md). It takes you from eight source textures to a playable mountain pass.
 
+[Project board and commands](docs/planning/README.md) · [Tasks and acceptance criteria](docs/planning/backlog.md)
+
 ## Create your first world
 
 The project supports an empty world catalogue. To edit an existing world, launch the Kit, press **F4** for **Cell View**, select your world and continue from step 4.
