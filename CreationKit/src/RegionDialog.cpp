@@ -379,6 +379,22 @@ void RegionDialog::buildUi() {
             }
         });
         buildSculptControls(landscapeWindow_, new QVBoxLayout(landscapeWindow_));
+        connect(layerPanel_, &TerrainLayerPanel::paintTargetRequested, this, [this](const QString &key) {
+            if (!previewReady_ || saving_ || !landscapeAction_ || !landscapeAction_->isEnabled()) return;
+            for (int i = 1; i < targets_->count(); ++i) {
+                if (targets_->item(i)->data(Qt::UserRole).toString() != key) continue;
+                {
+                    // Submit one brush update after the tool, target and tab agree.
+                    const QScopedValueRollback<bool> receiving(populating_, true);
+                    landscapeModes_->setCurrentIndex(1);
+                    targets_->setCurrentRow(i);
+                    paintOptions_->setTool(QStringLiteral("paint"));
+                    updateTexturePreview();
+                }
+                setLandscapeActive(true);
+                return;
+            }
+        });
         landscapeWindow_->installEventFilter(this);
         buildPropControls(tool(tr("Props"), QStringLiteral("propsWindow")));
         previewToolbar_ = tool(tr("Preview Environment"), QStringLiteral("previewEnvironmentWindow"));
@@ -474,6 +490,33 @@ void RegionDialog::buildUi() {
         mapLayout->addLayout(viewToolbar);
     }
     mapLayout->addWidget(environment);
+    if (!regionEditor) {
+        auto *state = PreviewWeatherState::instance();
+        auto *timing = new QComboBox(map);
+        timing->setObjectName(QStringLiteral("worldAccumulationTiming"));
+        timing->addItem(tr("Fast"), false);
+        timing->addItem(tr("Game"), true);
+        timing->setToolTip(tr("Fast speeds up snow, dust and wetness in this 3D view. Game uses the world's accumulation, melting, clearing and drying settings. Enable Weather Effects to see the result."));
+        auto *label = new QLabel(tr("Accumulation"), map);
+        label->setBuddy(timing);
+        label->setToolTip(timing->toolTip());
+        const int labelWidth = qMax(weatherLabel->sizeHint().width(), label->sizeHint().width());
+        weatherLabel->setMinimumWidth(labelWidth);
+        label->setMinimumWidth(labelWidth);
+        auto *row = new QHBoxLayout;
+        row->addWidget(label);
+        row->addWidget(timing, 1);
+        mapLayout->addLayout(row);
+        const auto syncTiming = [state, timing] {
+            const QSignalBlocker block(timing);
+            timing->setCurrentIndex(timing->findData(state->gameAccumulation()));
+        };
+        syncTiming();
+        connect(state, &PreviewWeatherState::worldChanged, timing, syncTiming);
+        connect(timing, &QComboBox::currentIndexChanged, this, [state, timing] {
+            state->setGameAccumulation(timing->currentData().toBool());
+        });
+    }
     if (splitter) {
         regionMap_ = new RegionMap(map);
         regionMap_->setObjectName(QStringLiteral("regionMapViewport"));
@@ -1112,7 +1155,7 @@ void RegionDialog::buildRenderMenus() {
             tool->addAction(action);
         }
     };
-    const auto command = [this, &bind](QMenu *menu, QPushButton *button, const QString &name, const QKeySequence &key = {}) {
+    const auto command = [this, &bind](QMenu *menu, QAbstractButton *button, const QString &name, const QKeySequence &key = {}) {
         auto *action = new QAction(button->text(), this);
         action->setObjectName(name);
         action->setToolTip(button->toolTip());
@@ -1151,9 +1194,9 @@ void RegionDialog::buildRenderMenus() {
     undoAction_ = command(edit, terrainUndo_, QStringLiteral("terrainUndoAction"), QKeySequence::Undo);
     redoAction_ = command(edit, terrainRedo_, QStringLiteral("terrainRedoAction"), QKeySequence(Qt::CTRL | Qt::Key_Y));
     edit->addSeparator();
-    command(edit, worldObjects_->findChild<QPushButton *>(QStringLiteral("propDuplicate")),
+    command(edit, worldObjects_->findChild<QAbstractButton *>(QStringLiteral("propDuplicate")),
             QStringLiteral("propDuplicateAction"), QKeySequence(Qt::CTRL | Qt::Key_D));
-    command(edit, worldObjects_->findChild<QPushButton *>(QStringLiteral("propSnap")),
+    command(edit, worldObjects_->findChild<QAbstractButton *>(QStringLiteral("propSnap")),
             QStringLiteral("propSnapAction"), QKeySequence(Qt::Key_F));
     auto *view = menu(tr("&View"));
     for (auto *tool : previewTools_) {
@@ -2155,7 +2198,7 @@ void RegionDialog::loadCatalogues() {
         for (const QJsonValue &value : response.value(QStringLiteral("records")).toArray()) {
             const QJsonObject record = value.toObject();
             const QString type = record.value(QStringLiteral("type")).toString();
-            if (layerPanel_ && type == QStringLiteral("Texture Set")) {
+            if (layerPanel_ && type == QStringLiteral("Material")) {
                 materialCatalog_.append(QJsonObject{{"path", record.value("path")}, {"name", record.value("name")}});
             }
             const auto addRecord = [&record](QComboBox *picker) {
@@ -2535,7 +2578,7 @@ void RegionDialog::publishRegions() {
             if (row.value("material").toString().isEmpty() ||
                     row.value("slope_min").toDouble() > row.value("slope_max").toDouble() ||
                     row.value("height_min").toDouble() > row.value("height_max").toDouble()) {
-                report(1, tr("Choose a Texture Set and check the slope and height ranges of rule %1.").arg(j + 1));
+                report(1, tr("Choose a Material and check the slope and height ranges of rule %1.").arg(j + 1));
                 textureEditor_->selectRule(j);
                 return;
             }

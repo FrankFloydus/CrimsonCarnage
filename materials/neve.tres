@@ -1,8 +1,0 @@
-[gd_resource type="WeatherMaterial3D" format=3 uid="uid://23hja8nu34jg"]
-
-[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/powder_snow_A.png" id="1_4ubhl"]
-
-[resource]
-resource_name = "Neve"
-albedo_texture = ExtResource("1_4ubhl")
-uv1_scale = Vector3(0.3, 0.3, 0.3)

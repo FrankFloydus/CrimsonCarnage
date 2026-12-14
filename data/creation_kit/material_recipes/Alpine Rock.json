@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "stack": {
+    "mode": "masks",
+    "resolution": 512,
+    "layers": [
+      {
+        "name": "Moss",
+        "material": "res://materials/coatings/moss.tres",
+        "activation": "permanent",
+        "projection": "geometric",
+        "enabled": true,
+        "slope": 90,
+        "opacity": 1,
+        "coverage": 1,
+        "height_max": 0.45,
+        "noise": 0.45,
+        "ao": 0.35
+      },
+      {
+        "name": "Snow Patina",
+        "material": "res://materials/coatings/snow.tres",
+        "activation": "permanent",
+        "projection": "geometric",
+        "enabled": true,
+        "slope": 42,
+        "opacity": 1,
+        "coverage": 1,
+        "patina": 0.25,
+        "softness": 18,
+        "noise": 0.35
+      },
+      {
+        "name": "Wet Surface",
+        "material": "res://materials/coatings/wet.tres",
+        "activation": "wetness",
+        "projection": "geometric",
+        "enabled": true,
+        "slope": 90,
+        "opacity": 1,
+        "coverage": 1,
+        "noise": 0.15
+      },
+      {
+        "name": "Desert Dust",
+        "material": "res://materials/coatings/dust.tres",
+        "activation": "dust",
+        "projection": "geometric",
+        "enabled": true,
+        "slope": 35,
+        "opacity": 1,
+        "coverage": 1,
+        "noise": 0.45
+      },
+      {
+        "name": "Fresh Snow",
+        "material": "res://materials/coatings/snow.tres",
+        "activation": "snow",
+        "projection": "geometric",
+        "enabled": true,
+        "slope": 55,
+        "opacity": 1,
+        "coverage": 1,
+        "noise": 0.25
+      }
+    ]
+  }
+}

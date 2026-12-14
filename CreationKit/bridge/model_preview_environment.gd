@@ -10,16 +10,19 @@ var _celestial_defaults: DynamicSkyCelestialSettings
 var _celestial_override: DynamicSkyCelestialSettings
 var _weather_presets: Dictionary
 var _environment: Dictionary
+var _camera: Camera3D
 var _stage: Node3D
+var _screen_visible := true
 var _studio: Node3D
 var _studio_environment: Environment
 var _studio_key: DirectionalLight3D
 var _studio_angles := Vector2.ZERO
 var _lighting := "weather"
 var _lighting_drag := false
-var _weather_drag := ""
-var _drag_direction := Vector3.ZERO
+var _drag_minutes := 0.0
 var _shadow_range := 120.0
+var _startup_mode: int
+var _startup_coating: Vector3
 
 
 func _collect_weather_presets(directory: String) -> void:
@@ -43,7 +46,8 @@ func catalogue() -> Array[Dictionary]:
 	return result
 
 
-func setup(stage: Node3D) -> bool:
+func setup(stage: Node3D, camera: Camera3D) -> bool:
+	_camera = camera
 	var scene := load(SKY_SCENE) as PackedScene
 	if scene == null:
 		return false
@@ -60,9 +64,9 @@ func setup(stage: Node3D) -> bool:
 	if sky.clock_settings != null:
 		sky.clock_settings = sky.clock_settings.duplicate() as DynamicSkyClockSettings
 		sky.clock_settings.time_speed = 0.0
-	var changes := DynamicSkyMaterialWeatherSettings.new() if sky.material_weather_settings == null else sky.material_weather_settings.duplicate() as DynamicSkyMaterialWeatherSettings
-	changes.maximum_wetness = 0.0
-	changes.simulate_material_changes = false
+	var changes := preload("preview_accumulation.gd").create(sky.material_weather_settings)
+	_startup_mode = changes.startup_coating_mode
+	_startup_coating = changes.startup_coating
 	sky.material_weather_settings = changes
 	if _weather_presets.has(CLEAR_PRESET):
 		sky.start_weather = _weather_presets[CLEAR_PRESET]
@@ -74,6 +78,27 @@ func setup(stage: Node3D) -> bool:
 	_stage = stage
 	_stage.add_child(sky)
 	return true
+
+
+# The binding stores accumulation by geometry ID. A mask edit installs a new
+# mesh under the same uniform preview climate. Seed it from the previous one.
+func prepare_model(previous: Node3D) -> void:
+	var settings := sky.material_weather_settings
+	var seed := _startup_coating
+	var mode := _startup_mode
+	if is_instance_valid(previous) and settings.simulate_material_changes and settings.exposure > 0.0:
+		var meshes := previous.find_children("*", "GeometryInstance3D", true, false)
+		if previous is GeometryInstance3D:
+			meshes.push_front(previous)
+		for mesh in meshes:
+			var state: Variant = mesh.get_instance_shader_parameter(&"dynamic_sky_weather")
+			if state is Vector4:
+				# The engine multiplies an explicit starting coat by exposure on first bind.
+				seed = Vector3(state.x, state.y, state.z) / settings.exposure
+				mode = 2
+				break
+	settings.startup_coating = seed
+	settings.startup_coating_mode = mode
 
 
 func apply_startup(directory: String) -> Dictionary:
@@ -122,8 +147,6 @@ func apply(data: Dictionary) -> Dictionary:
 	var changes_lighting := lighting != _lighting
 	var changes_time: bool = minutes != _environment.get("time", -1)
 	var changes_sun: bool = sun != _environment.get("sun")
-	if changes_time or changes_sun:
-		_weather_drag = ""
 	if changes_lighting:
 		_select_lighting(lighting)
 	_environment["time"] = minutes
@@ -153,43 +176,42 @@ func apply(data: Dictionary) -> Dictionary:
 
 func _apply_celestial() -> void:
 	var manual: Array = _environment.get("sun", [false, 0.0, 0.0])
-	if not manual[0] and _weather_drag.is_empty():
+	if not manual[0]:
 		if sky.celestial_settings != _celestial_defaults:
 			sky.celestial_settings = _celestial_defaults
 		return
 	var settings := _celestial_defaults.duplicate() as DynamicSkyCelestialSettings if _celestial_defaults != null else DynamicSkyCelestialSettings.new()
-	if manual[0] or _weather_drag == "sun":
-		settings.use_manual_sun_direction = true
-		settings.sun_path_yaw = 0.0
-		settings.sun_path_pitch = 0.0
-		settings.sun_vertical_offset = 0.0
-		settings.manual_sun_direction = _drag_direction if _weather_drag == "sun" else _direction(Vector2(manual[1], manual[2]))
-	if _weather_drag == "moon":
-		settings.moon_path = DynamicSkyCelestialSettings.MANUAL
-		settings.moon_path_yaw = 0.0
-		settings.moon_path_pitch = 0.0
-		settings.manual_moon_direction = _drag_direction
+	settings.use_manual_sun_direction = true
+	settings.sun_path_yaw = 0.0
+	settings.sun_path_pitch = 0.0
+	settings.sun_vertical_offset = 0.0
+	settings.manual_sun_direction = _direction(Vector2(manual[1], manual[2]))
 	_celestial_override = settings
 	sky.celestial_settings = _celestial_override
 
 
 func _select_lighting(mode: String) -> void:
-	if mode == "studio":
-		if _studio == null:
-			_create_studio()
-		if sky.get_parent() == _stage:
-			_stage.remove_child(sky)
+	# DynamicSky.exit_rig unbinds material shaders. Keep it in the tree so
+	# both lighting modes can display layers and accept new material drafts.
+	var studio := mode == "studio"
+	if studio and _studio == null:
+		_create_studio()
 		_stage.add_child(_studio)
-	else:
-		if _studio != null and _studio.get_parent() == _stage:
-			_stage.remove_child(_studio)
-		_stage.add_child(sky)
+	_camera.environment = _studio_environment if studio else null
+	sky.visible = not studio
+	# CanvasLayer does not inherit the 3D parent's visibility.
+	var screen := sky.get_node_or_null("ScreenWeather") as CanvasLayer
+	if screen:
+		if studio:
+			_screen_visible = screen.visible
+		screen.visible = false if studio else _screen_visible
+	_studio.visible = studio
+	cancel_drag()
 	_lighting = mode
 
 
 func _create_studio() -> void:
 	_studio = Node3D.new()
-	var world := WorldEnvironment.new()
 	_studio_environment = Environment.new()
 	_studio_environment.background_mode = Environment.BG_COLOR
 	_studio_environment.background_color = Color("#353a40")
@@ -209,8 +231,6 @@ func _create_studio() -> void:
 	var reflection := Sky.new()
 	reflection.sky_material = panorama
 	_studio_environment.sky = reflection
-	world.environment = _studio_environment
-	_studio.add_child(world)
 	_studio_key = _add_studio_light(Vector3(-48.0, -30.0, 0.0), Color("#fff9f0"), 1.65)
 	_studio_key.shadow_enabled = true
 	_studio_key.directional_shadow_max_distance = _shadow_range
@@ -235,38 +255,43 @@ func _set_studio_angles(angles: Vector2) -> void:
 		_studio_environment.sky_rotation = _studio.rotation
 
 
-func handle_input(event: InputEvent) -> bool:
+func cancel_drag() -> void:
+	_lighting_drag = false
+
+
+func handle_input(event: InputEvent, navigating := false) -> bool:
+	# Ownership is chosen once on press. Shift during flight changes speed only.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		if event.pressed and event.shift_pressed:
-			_lighting_drag = true
-			return true
-		if not event.pressed and _lighting_drag:
-			_lighting_drag = false
-			return true
-	if event is InputEventMouseMotion:
-		if not event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
-			_lighting_drag = false
-			return false
-		if event.shift_pressed or _lighting_drag:
-			_lighting_drag = true
-			_rotate_light(Vector2(-event.relative.x, event.relative.y) * 0.5)
-			return true
-	return false
-
-
-func _rotate_light(delta: Vector2) -> void:
+		var previous := _lighting_drag
+		_lighting_drag = event.pressed and event.shift_pressed and not navigating
+		if _lighting_drag:
+			_drag_minutes = time_minutes()
+		return _lighting_drag if event.pressed else previous
+	if not _lighting_drag:
+		return false
+	if event is InputEventKey:
+		if event.pressed and event.keycode == KEY_ESCAPE:
+			cancel_drag()
+		return event.pressed
+	if not event is InputEventMouseMotion:
+		return false
+	if not event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+		cancel_drag()
+		return false
 	if _lighting == "studio":
-		_set_studio_angles(_studio_angles + delta)
-		return
-	var daylight := sky.get_sun_direction().y > -0.02
-	var next := ("sun" if daylight else "moon") if _weather_drag.is_empty() else _weather_drag
-	if _weather_drag != next:
-		_drag_direction = sky.get_sun_direction() if daylight else sky.get_moon_direction()
-	_weather_drag = next
-	var angles := _angles(_drag_direction) + delta
-	angles.y = clampf(angles.y, -85.0, 85.0)
-	_drag_direction = _direction(angles)
-	_apply_celestial()
+		_set_studio_angles(_studio_angles + Vector2(-event.relative.x, event.relative.y) * 0.5)
+	else:
+		# Scrub the actual clock. Dynamic Sky resolves season, latitude, sun and moon.
+		_drag_minutes = fposmod(_drag_minutes + event.relative.x * 2.0 - event.relative.y * 0.25, 1440.0)
+		var minutes := roundi(_drag_minutes) % 1440
+		var manual: Array = _environment.get("sun", [false,135.0,45.0])
+		if manual[0]:
+			manual[0] = false
+			_environment["sun"] = manual
+			_apply_celestial()
+		_environment["time"] = minutes
+		sky.time_of_day = minutes / 60.0
+	return true
 
 
 func _direction(angles: Vector2) -> Vector3:
@@ -285,15 +310,12 @@ func _angles(direction: Vector3) -> Vector2:
 func lighting_snapshot() -> Dictionary:
 	if _lighting == "studio":
 		return {"lighting": "studio", "light_source": "studio", "studio_azimuth": _studio_angles.x, "studio_elevation": _studio_angles.y}
-	var selected := _weather_drag
-	if selected.is_empty():
-		selected = "sun" if sky.get_sun_direction().y > -0.02 else "moon"
-	var angles := _angles(sky.get_sun_direction() if selected == "sun" else sky.get_moon_direction())
-	if selected == "moon":
-		return {"lighting": "weather", "light_source": "moon", "moon_azimuth": angles.x, "moon_elevation": angles.y}
-	var manual: Array = _environment.get("sun", [false])
-	return {"lighting": "weather", "light_source": "sun", "manual_sun": _weather_drag == "sun" or manual[0],
-			"sun_azimuth": angles.x, "sun_elevation": angles.y}
+	var sun_angles := _angles(sky.get_sun_direction())
+	var moon_angles := _angles(sky.get_moon_direction())
+	return {"lighting":"weather", "light_source":"sun" if sky.get_sun_direction().y > -0.02 else "moon",
+			"time_minutes":time_minutes(), "manual_sun":_environment.get("sun",[false])[0],
+			"sun_azimuth":sun_angles.x, "sun_elevation":sun_angles.y,
+			"moon_azimuth":moon_angles.x, "moon_elevation":moon_angles.y}
 
 
 func sun() -> DirectionalLight3D:

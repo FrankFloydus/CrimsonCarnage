@@ -78,6 +78,29 @@ int main(int argc, char **argv) {
     for (auto *dialog : {&scene, &editor}) {
         QCoreApplication::removePostedEvents(dialog, QEvent::MetaCall);
     }
+    auto *timing = scene.previewToolbar_->findChild<QComboBox *>("worldAccumulationTiming");
+    REQUIRE(timing && timing->isEnabled() && timing->currentText() == "Fast");
+    REQUIRE(!scene.previewEnvironment()["game_accumulation"].toBool(true));
+    timing->setCurrentIndex(timing->findData(true));
+    REQUIRE(scene.environmentDirty_ && scene.previewEnvironment()["game_accumulation"].toBool());
+    REQUIRE(QSettings().value("previewWeather/gameAccumulation").toBool());
+    scene.environmentSource_->setCurrentIndex(1);
+    REQUIRE(scene.previewEnvironment()["game_accumulation"].toBool() && timing->isEnabled());
+    if (!screens.isEmpty()) {
+        auto *panel = scene.previewToolbar_;
+        panel->show();
+        for (int width : {panel->minimumSizeHint().width(), 480}) {
+            panel->resize(width, panel->sizeHint().height());
+            QApplication::processEvents();
+            REQUIRE(panel->grab().save(QDir(screens).filePath(QString("accumulation-%1.png").arg(width))));
+        }
+        panel->hide();
+    }
+    timing->setCurrentIndex(timing->findData(false));
+    scene.environmentSource_->setCurrentIndex(0);
+    REQUIRE(!scene.previewEnvironment()["game_accumulation"].toBool(true) && timing->isEnabled());
+    scene.environmentDelay_.stop();
+    scene.environmentDirty_ = false;
     const QString level = "res://scenes/levels/offscreen.tscn";
     const QString sand = "res://materials/sand.tres";
     const QString shale = "res://materials/shale.tres";

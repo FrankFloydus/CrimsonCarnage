@@ -1,5 +1,6 @@
 extends SceneTree
 
+const ModelMaterialSlots := preload("model_material_slots.gd")
 const MaterialStore = preload("material_store.gd")
 const AutoMaterialStore := preload("auto_material_store.gd")
 const MaterialBinaryHeader = preload("material_binary_header.gd")
@@ -205,6 +206,8 @@ static func _failure(message: String) -> Dictionary:
 
 
 func _dispatch(filename: String) -> Dictionary:
+	# This worker exits after one request. Preserve embedded source pixels across re-saves.
+	PortableCompressedTexture2D.set_keep_all_compressed_buffers(true)
 	var file := FileAccess.open(filename, FileAccess.READ)
 	if file == null:
 		return _failure("Cannot open the Creation Kit request.")
@@ -214,8 +217,36 @@ func _dispatch(filename: String) -> Dictionary:
 		return _failure("Expected a JSON request object.")
 
 	match request.get("action"):
+		"layer_material_context":
+			var path := str(request.get("path", ""))
+			if not path.begins_with(ModelMaterialSlots.LAYER_MATERIAL_ROOT + "/") or path.simplify_path() != path:
+				return _failure("Choose a generated layer material.")
+			var material := MaterialStore._load_material(path)
+			if not material or not material.has_meta(&"_dread_layer_model") or not material.has_meta(&"_dread_layer_slot"):
+				return _failure("This material has no preview model or surface.")
+			var model := str(material.get_meta(&"_dread_layer_model"))
+			var slot := str(material.get_meta(&"_dread_layer_slot"))
+			var source := ModelMaterialSlots.new(_replace_staged_file).read(model)
+			if not source.ok:
+				return source
+			for row in source.slots:
+				if row.id == slot and row.layer_material == path:
+					return {"ok": true, "model": model, "slot": slot, "base": row.material_path}
+			return _failure("This material is no longer assigned to the original surface.")
+		"material_batch_item":
+			return preload("material_batch.gd").run(request, _stage_material, _replace_staged_file)
+		"foliage_atlas":
+			return preload("foliage_atlas.gd").publish(request)
+		"model_material_slots_read":
+			return ModelMaterialSlots.new(_replace_staged_file).read(request.get("path"))
+		"model_stack_export":
+			return ModelMaterialSlots.export_maps(request)
+		"model_stack_save":
+			return ModelMaterialSlots.new(_replace_staged_file).save_stack(request)
+		"model_material_slots_save":
+			return ModelMaterialSlots.new(_replace_staged_file).save(request.get("path"), request.get("revision"), request.get("overrides"))
 		"material_read":
-			return MaterialStore.new(_stage_material, _replace_staged_file).read(request.get("path", ""), request.get("albedo", ""))
+			return MaterialStore.new(_stage_material, _replace_staged_file).read(request.get("path", ""), request.get("albedo", ""), request.get("surface", {}))
 		"material_save":
 			return MaterialStore.new(_stage_material, _replace_staged_file).save(request.get("path", ""), request.get("revision", ""), request.get("data"))
 		"environment":
@@ -296,7 +327,7 @@ func _material_kind(path: String) -> String:
 	var type := ResourceLoader.get_resource_type(path)
 	if type.is_empty() or not ClassDB.is_parent_class(type, &"Material"):
 		return ""
-	return "Texture Set" if ClassDB.is_parent_class(type, &"BaseMaterial3D") else "Material"
+	return "Material"
 
 
 func _history_kind(path: String) -> String:
@@ -307,7 +338,7 @@ func _history_kind(path: String) -> String:
 func _duplicate_record(source: Variant, kind: Variant) -> Dictionary:
 	if not source is String or not kind is String:
 		return _failure("Select a project record to duplicate.")
-	var is_material: bool = kind in ["Texture Set", "Material"]
+	var is_material: bool = kind == "Material"
 	if is_material:
 		if not _is_material_record_path(source) or _material_kind(source) != kind:
 			return _failure("The selected source is not an editable material of this type.")
@@ -369,7 +400,7 @@ func _use_info(path: Variant) -> Dictionary:
 	if kind == AutoMaterialStore.TYPE_NAME and not owners.is_empty():
 		protected = true
 	var terrain_owners: Array[Dictionary] = []
-	if kind in ["Texture Set", "Material"]:
+	if kind == "Material":
 		var report := TerrainCatalog.material_owners(path, owners)
 		if not report.ok:
 			return report
@@ -481,7 +512,7 @@ func _validate_imports(paths: Variant, kind: Variant) -> Dictionary:
 			else:
 				var resource_type := ResourceLoader.get_resource_type(path)
 				row = {"type": kind, "name": name, "path": path,
-						"metadata": {"resource_type": resource_type, "format": String(path).get_extension().to_upper(),
+						"metadata": {"resource_type": resource_type, "terrain_compatible": ClassDB.is_parent_class(resource_type, &"BaseMaterial3D"), "format": String(path).get_extension().to_upper(),
 						"image": true, "map": ClassDB.is_parent_class(resource_type, &"Texture2D")}}
 			if row.is_empty():
 				problems.append("Could not read %s." % String(path).get_file())
@@ -641,7 +672,7 @@ func _record_kind(path: String) -> String:
 func _kind_matches_destination(kind: String, path: String) -> bool:
 	if kind == AutoMaterialStore.TYPE_NAME or AutoMaterialStore.is_record_path(path):
 		return kind == AutoMaterialStore.TYPE_NAME and AutoMaterialStore.is_record_path(path)
-	if kind in ["Texture Set", "Material"]:
+	if kind == "Material":
 		return _is_material_record_path(path)
 	if _is_preset_path(path):
 		return kind in ["Weather", "Climate"]
@@ -718,7 +749,7 @@ func _catalog() -> Dictionary:
 		var resource_type: String = entry.type
 		var kind := "Texture"
 		if entry.kind == "material":
-			kind = "Texture Set" if ClassDB.is_parent_class(resource_type, &"BaseMaterial3D") else "Material"
+			kind = "Material"
 		elif path.begins_with("res://data/art/references/"):
 			if not _imported_resource_is_ready(path, "Texture"):
 				continue
@@ -727,7 +758,7 @@ func _catalog() -> Dictionary:
 				not _imported_resource_is_ready(path, "Texture")):
 			continue
 		records.append({"type": kind, "name": path.get_file().get_basename().capitalize(), "path": path,
-			"metadata": {"resource_type": resource_type, "format": path.get_extension().to_upper(),
+			"metadata": {"resource_type": resource_type, "terrain_compatible": ClassDB.is_parent_class(resource_type, &"BaseMaterial3D"), "format": path.get_extension().to_upper(),
 			"image": entry.get("image", false), "map": entry.get("map", false)}})
 	var model_root := PublishedModels.root()
 	if not model_root.is_empty():
@@ -967,7 +998,7 @@ func _restore(path: String, revision: Variant, snapshot: Variant) -> Dictionary:
 		restored_revision = _sha256(bytes)
 		kind = snapshot_kind
 
-	var commit_error := _replace_staged_file(stage_path, path, revision, removing) if kind in ["Texture Set", "Material"] else _commit(stage_path, path, revision, removing)
+	var commit_error := _replace_staged_file(stage_path, path, revision, removing) if kind == "Material" else _commit(stage_path, path, revision, removing)
 	if FileAccess.file_exists(stage_path):
 		DirAccess.remove_absolute(stage_path)
 	if not commit_error.is_empty():

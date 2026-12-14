@@ -136,7 +136,7 @@ static func apply_data(profile: TerrainAutoMaterial, data: Dictionary, demo_base
 	for slot: String in SLOTS:
 		var path: Variant = values[slot]
 		if not path is String or (path.is_empty() and slot == "base" and not demo_base):
-			return "Choose a base texture set and valid material assignments."
+			return "Choose a base material and valid material assignments."
 		var material: BaseMaterial3D = demo_base if slot == "base" else null
 		if not path.is_empty():
 			# During a drag, unchanged slots have already been validated and
@@ -149,7 +149,7 @@ static func apply_data(profile: TerrainAutoMaterial, data: Dictionary, demo_base
 			else:
 				material = null
 			if not material:
-				return "Choose an existing project texture set for %s." % slot.capitalize()
+				return "Choose an existing project material for %s." % slot.capitalize()
 		profile.set(slot + "_material", material)
 	for key: String in COEFFICIENTS:
 		profile.set(key, values[key])

@@ -191,7 +191,7 @@ func _key_input(event: InputEventKey) -> bool:
 func _mouse_button(event: InputEventMouseButton) -> bool:
 	match event.button_index:
 		MOUSE_BUTTON_RIGHT:
-			if event.pressed and event.shift_pressed:
+			if event.pressed and event.shift_pressed and not is_navigating():
 				return false
 			_right_held = event.pressed
 			_update_capture()

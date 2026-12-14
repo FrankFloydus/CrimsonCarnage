@@ -18,6 +18,7 @@ var _camera: Camera3D
 var _navigation: PREVIEW_CAMERA
 var _model: Node3D
 var _surfaces: Array[GeometryInstance3D] = []
+var _linked_slots: Dictionary = {}
 var _primitive_meshes: Dictionary
 var _shape := ""
 var _model_path := ""
@@ -29,7 +30,10 @@ var _channel := "lit"
 var _environment := MODEL_ENVIRONMENT.new()
 var _lighting_input_dirty := false
 var _lighting_revision := 0
-var _draft: Array = []
+var _draft: Dictionary = {}
+var _generated_map := ""
+var _deposit_override := -1
+var _deposit_amount := 0.0
 var _bounds: AABB
 
 
@@ -83,7 +87,7 @@ func _create_stage() -> bool:
 	_navigation = PREVIEW_CAMERA.new()
 	_stage.add_child(_navigation)
 	_navigation.attach(_camera, root)
-	return _environment.setup(_stage)
+	return _environment.setup(_stage, _camera)
 
 func _read_request() -> void:
 	if _lighting_input_dirty:
@@ -120,6 +124,7 @@ func _read_request() -> void:
 			var visible: bool = request.get("visible", true) == true
 			if not _thumbnail_only:
 				if not visible:
+					_environment.cancel_drag()
 					_navigation.cancel_input()
 				# Keep the main viewport intact. The timer still accepts resume and close.
 				RenderingServer.set_render_loop_enabled(visible)
@@ -146,6 +151,13 @@ func _preview(request: Dictionary) -> Dictionary:
 	if not channel is String or not SURFACE_CHANNELS.is_supported(channel):
 		return _failure("Choose a supported material display channel.")
 	var fields: Variant = data.get("fields", [])
+	var deposit: Variant = data.get("deposit_kind", 0)
+	var amount: Variant = data.get("deposit_amount", 0)
+	if not MATERIAL_STORE._numeric(deposit) or not MATERIAL_STORE._numeric(amount) or int(deposit) not in [0, 1, 2, 3]:
+		return _failure("Choose a supported deposit and accumulation amount.")
+	var draft_data: Dictionary = data.duplicate()
+	draft_data.erase("deposit_kind")
+	draft_data.erase("deposit_amount")
 	if not fields is Array:
 		return _failure("Material properties must be a list.")
 	if shape != "model":
@@ -157,12 +169,18 @@ func _preview(request: Dictionary) -> Dictionary:
 		if base == null:
 			return _failure("Could not load the source material.")
 	var material := _material
-	if material == null or key != _base_key or fields != _draft:
-		var draft := MATERIAL_STORE.preview_draft(base, fields)
+	if material == null or key != _base_key or draft_data != _draft:
+		var draft := MATERIAL_STORE.preview_draft(base, fields, draft_data)
 		if not draft.ok:
 			return draft
 		material = draft.material
+		_generated_map = ""
+		var image: Image = draft.get("maps", {}).get(data.get("preview_map", ""))
+		if image:
+			_generated_map = Marshalls.raw_to_base64(image.save_png_to_buffer())
 	var thumbnails := _texture_thumbnails(material, request.get("thumbnail_slots", []))
+	if not _generated_map.is_empty():
+		thumbnails["generated_map"] = _generated_map
 	if _thumbnail_only:
 		return {"ok": true, "thumbnails": thumbnails}
 	if channel == "lit" and material is ShaderMaterial and (material.shader == null or material.shader.get_mode() != Shader.MODE_SPATIAL):
@@ -176,7 +194,7 @@ func _preview(request: Dictionary) -> Dictionary:
 		if model_root.is_empty() or not model_path.begins_with(model_root + "/") or not MATERIAL_STORE._project_path(model_path) or not FileAccess.file_exists(model_path):
 			return {"ok": false, "error": "Choose a model saved in the project's configured model folder.",
 					"thumbnails": thumbnails}
-	if not is_instance_valid(_model) or shape != _shape or model_path != _model_path:
+	if not is_instance_valid(_model) or shape != _shape or model_path != _model_path or (shape == "model" and key != _base_key):
 		var geometry := _geometry(shape, model_path)
 		if not geometry.ok:
 			geometry["thumbnails"] = thumbnails
@@ -187,9 +205,19 @@ func _preview(request: Dictionary) -> Dictionary:
 		if not bounds.has_surface() or not bounds.is_finite():
 			next.free()
 			return {"ok": false, "error": "The selected model has no visible mesh geometry.", "thumbnails": thumbnails}
-		for surface: GeometryInstance3D in surfaces:
-			surface.material_override = display_material
+		_linked_slots.clear()
+		if shape == "model" and not path.is_empty():
+			for instance in surfaces:
+				if instance is MeshInstance3D:
+					for index in instance.mesh.get_surface_count():
+						var assigned: Material = instance.get_active_material(index)
+						var source := preload("mesh_material_stack.gd").source(assigned)
+						if assigned and (assigned.resource_path == path or (source and source.resource_path == path)):
+							_linked_slots.get_or_add(instance, []).append(index)
+		_apply_preview_material(surfaces, display_material)
 		var previous := _model
+		var same_model: bool = shape == _shape and model_path == _model_path and _deposit_override == 0
+		_environment.prepare_model(previous if same_model else null)
 		_stage.add_child(next)
 		_model = next
 		_surfaces = surfaces
@@ -200,18 +228,51 @@ func _preview(request: Dictionary) -> Dictionary:
 		if is_instance_valid(previous):
 			previous.free()
 	elif display_material != _display_material:
-		for surface: GeometryInstance3D in _surfaces:
-			surface.material_override = display_material
+		_apply_preview_material(_surfaces, display_material)
 	_base_key = key
 	_base = base
-	_draft = fields
+	_draft = draft_data
 	_material = material
+	_set_deposit_preview(int(deposit), clampf(float(amount), 0.0, 1.0))
 	_display_material = display_material
 	_channel = channel
 	return {
 		"ok": true, "shape": _shape, "model": _model_path, "mesh_count": _surfaces.size(),
 		"material_type": _material.get_class(), "channel": _channel, "thumbnails": thumbnails,
 	}
+
+
+func _apply_preview_material(surfaces: Array[GeometryInstance3D], draft: Material) -> void:
+	# A linked model retains its other surfaces. An unrelated model is a swatch.
+	if _linked_slots.is_empty():
+		for instance in surfaces:
+			instance.material_override = draft
+	else:
+		for instance: MeshInstance3D in _linked_slots:
+			for index in _linked_slots[instance]:
+				instance.set_surface_override_material(index, draft)
+
+
+func _set_deposit_preview(kind: int, amount: float) -> void:
+	_deposit_override = kind
+	_deposit_amount = amount
+	if kind == 0:
+		if RenderingServer.frame_pre_draw.is_connected(_draw_deposit_preview):
+			RenderingServer.frame_pre_draw.disconnect(_draw_deposit_preview)
+	elif not RenderingServer.frame_pre_draw.is_connected(_draw_deposit_preview):
+		RenderingServer.frame_pre_draw.connect(_draw_deposit_preview)
+
+
+func _draw_deposit_preview() -> void:
+	if _channel != "lit":
+		return
+	var deposit := Vector4(0.0, _deposit_amount if _deposit_override == 1 else 0.0,
+			_deposit_amount if _deposit_override == 2 else 0.0, 0.0)
+	for surface: GeometryInstance3D in _surfaces:
+		for property: Dictionary in surface.get_property_list():
+			if property.name == &"dynamic_sky_weather" or property.name == &"instance_shader_parameters/dynamic_sky_weather":
+				surface.set_instance_shader_parameter(&"dynamic_sky_weather", deposit)
+				break
 
 
 func _texture_thumbnails(material: Material, slots: Variant) -> Dictionary:
@@ -238,6 +299,14 @@ func _texture_thumbnails(material: Material, slots: Variant) -> Dictionary:
 		if scale < 1.0:
 			image.resize(maxi(1, roundi(image.get_width() * scale)), maxi(1, roundi(image.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
 		image.convert(Image.FORMAT_RGBA8)
+		var channel := ["ao_texture", "roughness_texture", "metallic_texture"].find(slot)
+		if channel >= 0 and material.get_meta(&"dread_map_settings", {}).has(slot.get_slice("_", 0)):
+			var pixels := image.get_data()
+			var gray := PackedByteArray()
+			gray.resize(image.get_width() * image.get_height())
+			for i in gray.size():
+				gray[i] = pixels[i * 4 + channel]
+			image = Image.create_from_data(image.get_width(), image.get_height(), false, Image.FORMAT_L8, gray)
 		var data := image.save_png_to_buffer()
 		if not data.is_empty():
 			previews[slot] = Marshalls.raw_to_base64(data)
@@ -289,6 +358,8 @@ func _copy_scene_geometry(source: Node, target: Node3D, surfaces: Array[Geometry
 		transform = source.transform if source.top_level else parent_transform * source.transform
 	if source is MeshInstance3D and source.mesh != null and source.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 		var copy := _add_mesh(target, source.mesh)
+		for index in source.mesh.get_surface_count():
+			copy.set_surface_override_material(index, source.get_active_material(index))
 		copy.transform = transform
 		surfaces.append(copy)
 	elif source is MultiMeshInstance3D and source.multimesh != null and source.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
@@ -404,8 +475,8 @@ func _preview_input(event: InputEvent) -> void:
 	if PREVIEW_CAMERA.forward_project_save(event, _write):
 		root.set_input_as_handled()
 		return
-	if _environment.handle_input(event):
-		_navigation.cancel_input()
+	if _environment.handle_input(event, _navigation.is_navigating()):
+		root.set_input_as_handled()
 		if event is InputEventMouseMotion:
 			_lighting_input_dirty = true
 		return

@@ -1,0 +1,23 @@
+
+[gd_resource type="DreadMaterial3D" load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/plants/leafless_low_scrub/leafless_low_scrub_bark_A.res" id="1_albedo"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/plants/leafless_low_scrub/leafless_low_scrub_bark_N.res" id="2_normal"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/plants/leafless_low_scrub/leafless_low_scrub_bark_ORM.res" id="3_surface"]
+
+[resource]
+resource_name = "Leafless Low Scrub Bark"
+vertex_color_use_as_albedo = false
+roughness = 1.0
+roughness_texture = ExtResource("3_surface")
+roughness_texture_channel = 1
+metallic_specular = 0.28
+albedo_texture = ExtResource("1_albedo")
+normal_enabled = true
+normal_scale = 0.8
+normal_texture = ExtResource("2_normal")
+ao_enabled = true
+ao_texture = ExtResource("3_surface")
+foliage_wind = Vector4(0, 0.641, 0.0015779841, 0.1344)
+metadata/dread_material_type = "Foliage"
+metadata/dread_snow_max_slope = 83.0

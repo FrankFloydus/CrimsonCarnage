@@ -1,0 +1,36 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://world/caves/modules/rock_hugging_stair_stone.gdshader" id="1_gt362"]
+
+[resource]
+resource_name = "Slate and worn limestone"
+render_priority = 0
+shader = ExtResource("1_gt362")
+shader_parameter/rain_contact_mapping = null
+shader_parameter/rain_contact_gain = null
+shader_parameter/dynamic_sky_radial_material_enabled = null
+shader_parameter/dynamic_sky_weather_enabled = null
+shader_parameter/dread_deposit_response = null
+shader_parameter/deposit_snow_has_maps = null
+shader_parameter/deposit_snow_tint = null
+shader_parameter/deposit_snow_optics = null
+shader_parameter/deposit_snow_geometry = null
+shader_parameter/deposit_snow_height_influence = null
+shader_parameter/deposit_dust_has_maps = null
+shader_parameter/deposit_dust_tint = null
+shader_parameter/deposit_dust_optics = null
+shader_parameter/deposit_dust_geometry = null
+shader_parameter/deposit_dust_height_influence = null
+shader_parameter/deposit_wet_has_maps = null
+shader_parameter/deposit_wet_tint = null
+shader_parameter/deposit_wet_optics = null
+shader_parameter/deposit_wet_geometry = null
+shader_parameter/deposit_wet_finish = null
+shader_parameter/deposit_dust_water_absorption = null
+shader_parameter/deposit_puddle_has_coverage = null
+shader_parameter/deposit_puddle_has_normal = null
+shader_parameter/deposit_puddle_tint = null
+shader_parameter/deposit_puddle_optics = null
+shader_parameter/deposit_puddle_placement = null
+shader_parameter/deposit_puddle_ripples = null
+metadata/dread_material_type = "Custom Shader"

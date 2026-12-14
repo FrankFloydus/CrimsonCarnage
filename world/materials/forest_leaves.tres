@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" format=3]
+[gd_resource type="DreadMaterial3D" format=3]
 
 [ext_resource type="Texture2D" path="res://textures/surfaces/forest_leaves_03_diff_1k.jpg" id="1_albedo"]
 
@@ -9,3 +9,4 @@ metallic_specular = 0.0
 resource_name = "Forest Leaf Litter"
 uv1_scale = Vector3(0.4, 0.4, 0.4)
 metadata/crimson_terrain_normal_from_diffuse = true
+metadata/dread_material_type = "Landscape"

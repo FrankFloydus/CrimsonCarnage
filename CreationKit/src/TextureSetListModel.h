@@ -34,7 +34,7 @@ public:
         }
         if (placeholder_ && index.row() == 0) {
             if (role == Qt::DisplayRole || role == Qt::EditRole) {
-                return rows_.isEmpty() ? tr("No Texture Sets available") : tr("Choose a Texture Set…");
+                return rows_.isEmpty() ? tr("No Materials available") : tr("Choose a Material…");
             }
             return role == Qt::UserRole ? QVariant(QString{}) : QVariant{};
         }

@@ -26,6 +26,19 @@
 
 namespace {
 
+void capture(QWidget &widget, const QString &name) {
+    if (!qEnvironmentVariableIsSet("DREAD_CAPTURE_PANELS")) return;
+    const auto size = widget.size();
+    for (int w : {365, 580}) {
+        widget.resize(w, 460);
+        QApplication::processEvents();
+        const auto prefix = qEnvironmentVariable("DREAD_CAPTURE_PANELS") + qEnvironmentVariable("QT_SCALE_FACTOR");
+        widget.grab().save(prefix + "-" + name + "-" + QString::number(w) + ".png");
+    }
+    widget.resize(size);
+    QApplication::processEvents();
+}
+
 void clickColumn(QHeaderView *header, int column) {
     const int x = header->sectionViewportPosition(column) + header->sectionSize(column) / 2;
     QTest::mouseClick(header->viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(x, header->height() / 2));
@@ -98,7 +111,7 @@ bool layerStack() {
                              QJsonObject{{"name", "Ash"}, {"key", "overlay"}, {"blend_mode", 2}}};
     const QJsonArray stack{QJsonObject{{"id", 1}, {"name", "Ash"}, {"visible", true}},
                            QJsonObject{{"id", 2}, {"name", "Snow"}, {"visible", true}}};
-    panel.setState({{"palette", QJsonObject{{"targets", targets}}},
+    panel.setState({{"palette", QJsonObject{{"targets", targets}}}, {"targets", targets},
                     {"layers", QJsonObject{{"enabled", true}, {"active", 2}, {"layers", stack}}}});
     panel.resize(panel.minimumWidth(), 265);
     panel.show();
@@ -113,7 +126,15 @@ bool layerStack() {
     panel.findChild<QToolButton *>("paletteBlendOptions")->click();
     REQUIRE(fits(qobject_cast<QScrollArea *>(tabs->currentWidget())));
     REQUIRE(panel.findChild<QComboBox *>("paletteBlendMode")->currentIndex() == 2);
-    panel.findChild<QPushButton *>("paletteUp")->click();
+    auto *up = panel.findChild<QToolButton *>("paletteUp");
+    REQUIRE(up && !up->icon().isNull() && up->autoRaise() && !up->accessibleName().isEmpty());
+    REQUIRE(panel.findChild<QToolButton *>("paletteCandidate") && panel.findChild<QToolButton *>("paletteThumbnail"));
+    QString paintKey;
+    QObject::connect(&panel, &TerrainLayerPanel::paintTargetRequested, [&](const QString &key) { paintKey = key; });
+    panel.findChild<QToolButton *>("paletteUseForPaint")->click();
+    REQUIRE(paintKey == "overlay" && request.isEmpty());
+    capture(panel, "materials");
+    up->click();
     REQUIRE(request["op"] == "move" && request["key"] == "overlay" && request["index"] == 0);
     request = {};
     tabs->setCurrentIndex(1);
@@ -123,9 +144,10 @@ bool layerStack() {
     REQUIRE(request.isEmpty() && rows->topLevelItem(0)->text(0) == "Ash");
     rows->setCurrentItem(rows->topLevelItem(0));
     REQUIRE(request["op"] == "select" && request["layer_id"] == 1);
-    panel.findChild<QPushButton *>("editLayerUp")->click();
+    panel.findChild<QToolButton *>("editLayerUp")->click();
     REQUIRE(request["op"] == "move" && request["layer_id"] == 1 && request["index"] == 1);
     clickColumn(rows->header(), 0);
+    capture(panel, "layers");
     rows->header()->resizeSection(2, 88);
     panel.hide();
     TerrainLayerPanel reopened(nullptr);
@@ -133,6 +155,25 @@ bool layerStack() {
     reopened.setState({{"layers", QJsonObject{{"enabled", true}, {"active", 2}, {"layers", stack}}}});
     REQUIRE(restored->header()->sectionSize(2) == 88 && restored->header()->sortIndicatorSection() == 0);
     REQUIRE(restored->topLevelItem(0)->text(0) == "Ash");
+    panel.show();
+    tabs->setCurrentIndex(0);
+    auto locked = stack;
+    locked[1] = QJsonObject{{"id", 2}, {"name", "Snow"}, {"visible", true}, {"locked", true}};
+    panel.setState({{"palette", QJsonObject{{"targets", targets}}},
+                    {"layers", QJsonObject{{"enabled", true}, {"active", 2}, {"layers", locked}}}});
+    auto *jump = panel.findChild<QToolButton *>("paletteShowLayer");
+    REQUIRE(jump && jump->isVisible() && palette->isEnabled());
+    request = {};
+    auto *overlay = palette->findItems("Ash", Qt::MatchStartsWith).value(0);
+    REQUIRE(overlay);
+    palette->setCurrentItem(overlay);
+    REQUIRE(!up->isEnabled() && !panel.findChild<QToolButton *>("paletteRemove")->isEnabled());
+    jump->click();
+    REQUIRE(request.isEmpty() && tabs->currentIndex() == 1 && rows->currentItem()->text(0) == "Snow");
+    panel.setState({{"palette", QJsonObject{{"targets", targets}}},
+                    {"layers", QJsonObject{{"enabled", true}, {"active", 2}, {"layers", stack}}}});
+    tabs->setCurrentIndex(0);
+    REQUIRE(up->isEnabled() && !jump->isVisible());
     return true;
 }
 
@@ -165,6 +206,7 @@ bool brushAndProps() {
     REQUIRE(x->isEnabled());
     exact->click();
     x->setValue(7.5);
+    capture(props, "objects");
     exact->click();
     REQUIRE(props.dirty() && !x->isVisible());
     exact->click();

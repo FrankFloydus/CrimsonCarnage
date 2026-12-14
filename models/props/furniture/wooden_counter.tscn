@@ -1,19 +1,14 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="timber"]
-albedo_color = Color(0.28, 0.13, 0.069, 1)
-roughness = 0.92
-
-[sub_resource type="StandardMaterial3D" id="trim"]
-albedo_color = Color(0.425, 0.23, 0.115, 1)
-roughness = 0.92
+[ext_resource type="Material" path="res://materials/props/furniture/wooden_bench_timber.tres" id="mat_0"]
+[ext_resource type="Material" path="res://materials/props/furniture/wooden_bench_trim.tres" id="mat_1"]
 
 [sub_resource type="BoxMesh" id="cabinet_mesh"]
-material = SubResource("timber")
+material = ExtResource("mat_0")
 size = Vector3(0.62, 0.85, 1.52)
 
 [sub_resource type="BoxMesh" id="top_mesh"]
-material = SubResource("trim")
+material = ExtResource("mat_1")
 size = Vector3(0.74, 0.11, 1.6)
 
 [sub_resource type="BoxShape3D" id="cabinet_shape"]

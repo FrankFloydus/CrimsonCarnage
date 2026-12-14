@@ -80,13 +80,12 @@ static func asset_path(node: Node3D) -> String:
 	return ""
 
 
-func make_object(asset: String, parent: Node3D, id: String) -> Node3D:
-	if not available(asset):
-		return null
-	var source := ResourceLoader.load(asset)
+static func make_model(source: Resource, editing := false) -> Node3D:
 	var model: Node3D
 	if source is PackedScene:
-		var instance: Node = source.instantiate()
+		# Packing a runtime instance writes all non-default root properties
+		# (including the current mesh and material) as placement overrides.
+		var instance: Node = source.instantiate(PackedScene.GEN_EDIT_STATE_INSTANCE if editing else PackedScene.GEN_EDIT_STATE_DISABLED)
 		if not instance is Node3D:
 			if instance != null:
 				instance.free()
@@ -105,15 +104,36 @@ func make_object(asset: String, parent: Node3D, id: String) -> Node3D:
 	if not model is MeshInstance3D and model.find_children("*", "MeshInstance3D", true, false).is_empty():
 		model.free()
 		return null
+	model.name = "Model"
+	return model
+
+
+func make_object(asset: String, parent: Node3D, id: String, editing := false) -> Node3D:
+	if not available(asset):
+		return null
+	var model := make_model(ResourceLoader.load(asset), editing)
+	if model == null:
+		return null
 	var wrapper := Node3D.new()
 	wrapper.name = id
 	wrapper.set_meta(MANAGED, true)
 	parent.add_child(wrapper)
 	wrapper.owner = parent
-	model.name = "Model"
 	wrapper.add_child(model)
 	model.owner = parent
 	return wrapper
+
+
+func overridden_instances() -> Dictionary:
+	# A placement edited outside the Kit can deliberately override a model
+	# property. Never replace such a node with a bare instance in the preview.
+	var result := {}
+	if _original:
+		var state := _original.get_state()
+		for i in state.get_node_count():
+			if state.get_node_name(i) == &"Model" and state.get_node_instance(i) and state.get_node_property_count(i) > 0:
+				result[NodePath(str(state.get_node_path(i)).trim_prefix("./"))] = true
+	return result
 
 
 func save(records: Dictionary, regional_edits: Variant = null) -> String:
@@ -123,7 +143,8 @@ func save(records: Dictionary, regional_edits: Variant = null) -> String:
 		regional_edits = container.get_meta(Generated.EDITS, {})
 	# Rebuild from the pristine editable scene. Hidden, ghosted, deleted and
 	# runtime-only preview nodes must never leak into authored object data.
-	var root := _original.instantiate() as Node3D
+	# Retain the source state on nested instances across subsequent saves too.
+	var root := _original.instantiate(PackedScene.GEN_EDIT_STATE_MAIN) as Node3D
 	if root == null:
 		return "Cannot load the original world objects."
 	var reason := _apply_records(root, records)
@@ -179,7 +200,7 @@ func _apply_records(root: Node3D, records: Dictionary) -> String:
 		var record: Dictionary = records[id]
 		var node := root.get_node_or_null(NodePath(id)) as Node3D
 		if node == null:
-			node = make_object(record.asset, root, id)
+			node = make_object(record.asset, root, id, true)
 		if node == null or asset_path(node) != record.asset:
 			return "A model is missing or has changed. Check the base object for " + id + "."
 		node.transform = record.transform

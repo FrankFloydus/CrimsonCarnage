@@ -3,7 +3,7 @@ extends "auto_material_round_trip.gd"
 # --headless --path DreadOrigin --script res://CreationKit/tests/region_generation.gd
 # Append -- many to verify 300/512 regions and 128 disconnected areas in fresh processes.
 # Reuse the cross-partition brush, undo/redo and bake exercise. This fixture uses
-# only plain Texture Sets and does not depend on tutorial images or profiles.
+# only plain Materials and does not depend on tutorial images or profiles.
 const CLIMATE_PATH := PRESETS + "temperate_climate.tres"
 const WEATHER_PATH := PRESETS + "snow.tres"
 const FOOTPRINT := [[-20, -16], [20, -16], [20, 16], [-20, 16]]
@@ -198,7 +198,7 @@ func _publish_islands(key: String) -> bool:
 	for i in 16:
 		draft.textures.append(draft.textures[0].duplicate())
 	overflow = _dispatch(request)
-	if overflow.ok or not overflow.error.contains("16 Texture Sets") or FileAccess.get_sha256(_map_path) != request.revision:
+	if overflow.ok or not overflow.error.contains("16 Materials") or FileAccess.get_sha256(_map_path) != request.revision:
 		printerr("A region still permits only 16 texture rules")
 		return false
 	return _worker("many_reopen", key)
@@ -311,7 +311,7 @@ func _projection(map: Node, island: Array) -> bool:
 func _generate_and_replace() -> bool:
 	var initial := _request("read")
 	if not initial.ok or not initial.texture_sets.any(func(item: Dictionary) -> bool: return item.path == _snow):
-		printerr(initial.get("error", "Missing plain Texture Set in the region catalogue"))
+		printerr(initial.get("error", "Missing plain Material in the region catalogue"))
 		return false
 	var saved := _request("save", initial.revision)
 	if not saved.ok or saved.revision == initial.revision or not saved.generated_paths.is_empty():
@@ -322,7 +322,7 @@ func _generate_and_replace() -> bool:
 	var projected := _projection(map, ISLAND)
 	map.free()
 	if not projected:
-		printerr("One region must produce two matching weather zones and retain its plain Texture Set")
+		printerr("One region must produce two matching weather zones and retain its plain Material")
 		return false
 	for action: String in ["save", "region_generate", "region_publish"]:
 		if _request(action, initial.revision).ok or FileAccess.get_sha256(_map_path) != saved.revision:
@@ -436,7 +436,7 @@ func _exercise_publication(saved: Dictionary, original: Array) -> bool:
 	var replaced := _dispatch(JSON.parse_string(JSON.stringify(request)))
 	if not replaced.ok or _map_commits != before + 3 or replaced.generated_paths.size() != 2 \
 			or replaced.unified_regions[0].textures[0].material != _gravel:
-		printerr("Replacing a Texture Set did not publish its new rule")
+		printerr("Replacing a Material did not publish its new rule")
 		return false
 	for storage: String in replaced.generated_paths:
 		var data := ResourceLoader.load(replaced.generated_paths[storage], "", ResourceLoader.CACHE_MODE_IGNORE)

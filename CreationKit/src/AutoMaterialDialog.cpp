@@ -108,7 +108,7 @@ AutoMaterialDialog::AutoMaterialDialog(const WorkspacePaths &paths, const QJsonO
         });
     }
 
-    auto *textures = group(body, tr("Texture Sets"));
+    auto *textures = group(body, tr("Materials"));
     QMap<QString, int> counts;
     for (const auto &name : materials) {
         ++counts[name.toCaseFolded()];
@@ -126,7 +126,7 @@ AutoMaterialDialog::AutoMaterialDialog(const WorkspacePaths &paths, const QJsonO
         picker->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         picker->setMinimumContentsLength(12);
         picker->lineEdit()->setClearButtonEnabled(true);
-        picker->lineEdit()->setPlaceholderText(tr("Find a texture set…"));
+        picker->lineEdit()->setPlaceholderText(tr("Find a material…"));
         picker->completer()->setCaseSensitivity(Qt::CaseInsensitive);
         picker->completer()->setFilterMode(Qt::MatchContains);
         for (auto it = materials.cbegin(); it != materials.cend(); ++it) {
@@ -137,11 +137,11 @@ AutoMaterialDialog::AutoMaterialDialog(const WorkspacePaths &paths, const QJsonO
             picker->addItem(label, it.key());
         }
         picker->model()->sort(0);
-        picker->insertItem(0, key == "base" ? tr("Select a texture set…") : tr("None"), QString());
+        picker->insertItem(0, key == "base" ? tr("Select a material…") : tr("None"), QString());
         line->addWidget(picker, 1);
         auto *preview = new QPushButton(tr("Preview…"), row);
         preview->setAutoDefault(false);
-        preview->setToolTip(tr("Open the selected texture set in the material editor and inspect it in 3D."));
+        preview->setToolTip(tr("Open the selected material in the material editor and inspect it in 3D."));
         line->addWidget(preview);
         row->setToolTip(tip);
         row->setFocusProxy(picker);
@@ -178,7 +178,7 @@ AutoMaterialDialog::AutoMaterialDialog(const WorkspacePaths &paths, const QJsonO
         box->setObjectName("auto_" + key);
         box->setAccessibleName(label);
         const auto *picker = pickers_.value(role);
-        box->setToolTip(picker ? tip + tr(" Select a %1 texture set to enable this rule.").arg(picker->accessibleName()) : tip);
+        box->setToolTip(picker ? tip + tr(" Select a %1 material to enable this rule.").arg(picker->accessibleName()) : tip);
         box->setDecimals(range.step < 0.1 ? 2 : 1);
         box->setSingleStep(range.step);
         box->setKeyboardTracking(false);
@@ -320,7 +320,7 @@ AutoMaterialDialog::AutoMaterialDialog(const WorkspacePaths &paths, const QJsonO
     auto *reset = buttons->button(QDialogButtonBox::Reset);
     reset->setText(tr("Reset Defaults"));
     reset->setAutoDefault(false);
-    reset->setToolTip(tr("Clear the texture sets and restore the default rules in this draft. The name and file are kept."));
+    reset->setToolTip(tr("Clear the materials and restore the default rules in this draft. The name and file are kept."));
     buttons->button(QDialogButtonBox::Close)->setToolTip(tr("Close this form. Discarding changes restores the last saved material in the 3D Render Window."));
     layout->addWidget(buttons);
     connect(buttons, &QDialogButtonBox::accepted, this, &AutoMaterialDialog::accept);
@@ -392,7 +392,7 @@ void AutoMaterialDialog::queuePreview() {
         const int index = selected(it.value());
         if (index < 0 && !it.value()->currentText().trimmed().isEmpty()) {
             previewPaused_ = true;
-            notice_->setText(tr("Preview paused. Choose a texture set for %1.").arg(it.value()->accessibleName()));
+            notice_->setText(tr("Preview paused. Choose a material for %1.").arg(it.value()->accessibleName()));
             return;
         }
     }
@@ -402,7 +402,7 @@ void AutoMaterialDialog::queuePreview() {
     demo_->setAutoMaterial(data);
     if (data.value("base").toString().isEmpty()) {
         previewPaused_ = true;
-        notice_->setText(tr("Choose a Base texture set to save."));
+        notice_->setText(tr("Choose a Base material to save."));
         return;
     }
     if (!livePreview_->isChecked()) {
@@ -508,10 +508,10 @@ void AutoMaterialDialog::accept() {
         auto *box = it.value();
         const int index = selected(box);
         if (it.key() == "base" && index <= 0) {
-            return warn(box, tr("Choose a Base texture set."));
+            return warn(box, tr("Choose a Base material."));
         }
         if (index < 0 && !box->currentText().trimmed().isEmpty()) {
-            return warn(box, tr("Choose a matching texture set for %1 or select None.").arg(box->accessibleName()));
+            return warn(box, tr("Choose a matching material for %1 or select None.").arg(box->accessibleName()));
         }
     }
     pending_ = materialData();

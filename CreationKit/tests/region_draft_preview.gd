@@ -156,7 +156,7 @@ func _exercise(worlds: Array[StreamingWorld], terrains: Array[Terrain]) -> bool:
 		return false
 	var updated := _preview.with_material_updates(_preview._draft[west])
 	if updated == _preview._draft[west] or _preview.with_material_updates(updated) != updated:
-		printerr("A saved Texture Set was not refreshed independently of manual paint.")
+		printerr("A saved Material was not refreshed independently of manual paint.")
 		return false
 	var second := left.get_shader_parameter("terrain_region_weights") as Texture2DArray
 	_preview.terrain_saved()

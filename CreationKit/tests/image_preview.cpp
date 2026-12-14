@@ -8,10 +8,13 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QLabel>
+#include <QFontDatabase>
 #include <QPointer>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QWheelEvent>
+#include <QToolButton>
+#include "Appearance.h"
 #include <QtTest/QTest>
 
 #define REQUIRE(c) do { if (!(c)) { qCritical() << "FAIL" << __LINE__ << #c; return 1; } } while (false)
@@ -19,6 +22,11 @@
 int main(int argc, char **argv) {
     qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
+    Appearance::apply(app);
+    if (qEnvironmentVariableIsSet("DREAD_CAPTURE_CHANNELS")) {
+        QFontDatabase::addApplicationFont("C:/Windows/Fonts/segoeui.ttf");
+        app.setFont(QFont("Segoe UI", 9));
+    }
     QTemporaryDir project;
     REQUIRE(project.isValid());
     QImage source(1024, 512, QImage::Format_RGB32);
@@ -43,6 +51,7 @@ int main(int argc, char **argv) {
     auto *details = window->findChild<QLabel *>("imageInspectorDimensions");
     auto *status = window->findChild<QLabel *>("imageInspectorStatus");
     REQUIRE(canvas && fit && actual && repeat && details && status);
+    REQUIRE(window->findChild<QCheckBox *>("imageChannelG"));
     REQUIRE(QTest::qWaitFor([&] { return fit->isEnabled(); }));
     REQUIRE(canvas->annotatedImage().size() == source.size() && details->text().contains("1024"));
     window->resize(window->minimumSize());
@@ -113,6 +122,40 @@ int main(int argc, char **argv) {
         return rendered.copy((rendered.width() - 256) / 2, (rendered.height() - 256) / 2, 256, 256);
     };
     const auto original = frame();
+    auto *red = material.findChild<QCheckBox *>("imageChannelR");
+    auto *green = material.findChild<QCheckBox *>("imageChannelG");
+    auto *blue = material.findChild<QCheckBox *>("imageChannelB");
+    auto *alpha = material.findChild<QCheckBox *>("imageChannelA");
+    auto *reset = material.findChild<QToolButton *>("imageChannelsReset");
+    REQUIRE(red && green && blue && alpha && reset && !reset->isEnabled());
+    red->click();
+    REQUIRE(frame().pixel(17, 92) == qRgb(0, 92, 109));
+    blue->click();
+    REQUIRE(frame().pixel(17, 92) == qRgb(92, 92, 92));
+    REQUIRE(map->annotatedImage() == pattern && qFuzzyCompare(map->zoomPercent(),100.0));
+    if (qEnvironmentVariableIsSet("DREAD_CAPTURE_CHANNELS")) {
+        const auto prefix = qEnvironmentVariable("DREAD_CAPTURE_CHANNELS") + qEnvironmentVariable("QT_SCALE_FACTOR");
+        for (int w : {340, 620}) {
+            material.resize(w, 340);
+            app.processEvents();
+            REQUIRE(material.grab().save(prefix + "-" + QString::number(w) + ".png"));
+        }
+    }
+    reset->click();
+    REQUIRE(frame() == original);
+    QImage rgba(256,256,QImage::Format_ARGB32);
+    rgba.fill(qRgba(17,92,109,64));
+    material.setImage(rgba,"PNG");
+    map->actualSize();
+    QTest::mouseClick(alpha, Qt::LeftButton, Qt::ControlModifier);
+    REQUIRE(!red->isChecked() && alpha->isChecked() && frame().pixel(17,92) == qRgb(64,64,64));
+    QTest::mouseClick(green, Qt::LeftButton, Qt::ControlModifier);
+    REQUIRE(!alpha->isChecked() && frame().pixel(17,92) == qRgb(92,92,92));
+    REQUIRE(map->annotatedImage() == rgba);
+    QTest::mouseClick(green, Qt::LeftButton, Qt::ControlModifier);
+    REQUIRE(!reset->isEnabled());
+    material.setImage(pattern, "PNG");
+    map->actualSize();
     REQUIRE(original.pixel(17, 92) == pattern.pixel(17, 92));
     material.setUvTransform({2, 1}, {});
     const auto repeated = frame();

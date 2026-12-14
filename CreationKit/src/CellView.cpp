@@ -198,7 +198,7 @@ CellView::CellView(const WorkspacePaths &paths, QWidget *parent, const QString &
     openMaterial_->setObjectName(QStringLiteral("openTerrainMaterial"));
     openMaterial_->setAutoDefault(false);
     openMaterial_->setEnabled(false);
-    openMaterial_->setToolTip(tr("Edit the shared Texture Set on this target. Change generated assignments in Regions."));
+    openMaterial_->setToolTip(tr("Edit the shared Material on this target. Change generated assignments in Regions."));
     auto *materialActions = new QHBoxLayout;
     materialActions->addWidget(layerStatus_, 1);
     materialActions->addWidget(openMaterial_);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDoubleSpinBox>
 #include <QHBoxLayout>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -23,6 +24,7 @@ QWidget *authoringSlider(NumberBox *number, QWidget *parent, const AuthoringSlid
     auto *layout = new QHBoxLayout(control);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(5);
+    number->setButtonSymbols(QAbstractSpinBox::NoButtons);
     number->setFixedWidth(range.inputWidth);
 
     const double interval = range.maximum - range.minimum;
@@ -70,3 +72,60 @@ QWidget *authoringSlider(NumberBox *number, QWidget *parent, const AuthoringSlid
     QObject::connect(number, &NumberBox::valueChanged, slider, setPosition);
     return control;
 }
+
+// Ranges may change with units or come from shaders with no range hint.
+// A symmetric logarithmic scale keeps zero and small values reachable.
+class TuningControl final : public QWidget {
+public:
+    explicit TuningControl(QDoubleSpinBox *field, int width = 78, double logUnit = 0.0)
+        : QWidget(field->parentWidget()), number(field), slider(new QSlider(Qt::Horizontal, this)), logUnit_(logUnit) {
+        auto *row = new QHBoxLayout(this);
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(5);
+        number->setButtonSymbols(QAbstractSpinBox::NoButtons);
+        number->setFixedWidth(width);
+        slider->setMinimumWidth(55);
+        slider->setAccessibleName(number->accessibleName());
+        if (!number->objectName().isEmpty()) slider->setObjectName(number->objectName() + "_slider");
+        row->addWidget(slider, 1);
+        row->addWidget(number);
+        setFocusProxy(slider);
+        sync();
+        connect(number, &QDoubleSpinBox::valueChanged, this, [this] { sync(); });
+        connect(slider, &QSlider::sliderReleased, this, [this] { sync(); });
+        connect(slider, &QSlider::valueChanged, this, [this](int tick) {
+            const double a = number->minimum(), b = number->maximum();
+            if (tick == 0 || tick == slider->maximum()) {
+                number->setValue(tick == 0 ? a : b);
+                return;
+            }
+            const double t = double(tick) / slider->maximum();
+            const double value = wide() ? unit() * std::sinh(position(a) * (1 - t) + position(b) * t) : a + (b - a) * t;
+            const double step = number->singleStep();
+            number->setValue(wide() ? std::round(value / step) * step : a + std::round((value - a) / step) * step);
+        });
+    }
+
+    void sync() {
+        const QSignalBlocker block(slider);
+        setToolTip(number->toolTip());
+        slider->setToolTip(toolTip());
+        const double a = number->minimum(), b = number->maximum(), v = number->value();
+        const int steps = logUnit_ > 0 ? 1000 : wide() ? 20000 : int(qBound(1., std::ceil((b - a) / number->singleStep() - 1e-9), 1000000.));
+        slider->setRange(0, steps);
+        slider->setPageStep(qMax(1, steps / 20));
+        if (!slider->isSliderDown()) {
+            const double t = b <= a ? 0 : wide() ? (position(v) - position(a)) / (position(b) - position(a)) : (v - a) / (b - a);
+            slider->setValue(qRound(steps * t));
+        }
+    }
+
+    QDoubleSpinBox *const number;
+    QSlider *const slider;
+
+private:
+    const double logUnit_;
+    double unit() const { return logUnit_ > 0 ? logUnit_ : 1.; }
+    double position(double value) const { return std::asinh(value / unit()); }
+    bool wide() const { return logUnit_ > 0 || number->maximum() - number->minimum() > 10000.; }
+};

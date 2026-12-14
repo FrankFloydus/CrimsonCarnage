@@ -1,0 +1,6 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[resource]
+albedo_color = Color(0.36, 0.315, 0.262, 1)
+roughness = 0.95
+metadata/dread_material_type = "Standard"

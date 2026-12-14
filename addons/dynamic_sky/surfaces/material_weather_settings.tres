@@ -3,7 +3,7 @@
 [ext_resource type="Resource" uid="uid://b1kj52vu5qbdc" path="res://addons/dynamic_sky/surfaces/deposits/deposit_catalog.tres" id="2_catalog"]
 
 [resource]
-maximum_wetness = 0.0
+maximum_wetness = 1.0
 resource_local_to_scene = true
 resource_name = "Material Weather Response"
 deposit_catalog = ExtResource("2_catalog")

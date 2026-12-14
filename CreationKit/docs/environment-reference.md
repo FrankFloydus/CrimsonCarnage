@@ -12,13 +12,15 @@ The base Static form (dialog 140) groups the model with model display flags, a d
 
 ## Weather, climate and regions
 
+See the [Skyrim SE weather transition study](skyrim-weather-transitions.md) for the local executable's transition logic, precipitation thresholds, return trips and limits of the static analysis.
+
 | Skyrim record | Behavior represented in the data |
 | --- | --- |
 | `WTHR` | An individual weather preset holds cloud layers, precipitation, lighting and other visual parameters. [Weather schema](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L10293) |
 | `CLMT` | A climate lists `WTHR` entries with chances and optional condition globals. It also holds sunrise and sunset timing and sky asset references. Worldspaces can reference a climate and inherit climate data from a parent worldspace. [Climate schema](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L4277-L4288) · [Worldspace schema](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L10397-L10411) |
 | `REGN` | A region belongs to a worldspace, with one or more areas defined by X/Y polygon points and an edge-falloff field. A weather region stores weighted `WTHR` references. A region data entry includes an override flag and a priority field. [Area schema](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsCommon.pas#L9328-L9342) · [Region schema](https://github.com/TES5Edit/TES5Edit/blob/dev-4.1.6/Core/wbDefinitionsTES5.pas#L9631-L9716) |
 
-Skyrim mod authors edit weather and climate as records and edit worldspace region polygons through **World → Regions**. Papyrus exposes a weather lookup for the occupied region or climate. The stored edge-falloff field establishes that areas can carry falloff data. The Skyrim SE runtime interpolation curve, overlap precedence and precise mapping of edge distance to weather selection remain unverified. Crimson's runtime falloff comes from its own `DynamicSkyWeatherZone` implementation. [Skyrim Region Editor workflow](https://www.gamesas.com/how-put-weathers-into-climatesregions-t288119.html) · [Skyrim Papyrus weather lookup](https://papyrus.bellcube.dev/skyrimse/script/weather/function/findweather/)
+Skyrim mod authors edit weather and climate as records and edit worldspace region polygons through **World → Regions**. Papyrus exposes a weather lookup for the occupied region or climate. The stored edge-falloff field establishes that areas can carry falloff data. The Skyrim SE spatial falloff curve, overlap precedence and precise mapping of edge distance to region selection remain unverified. Crimson's runtime falloff comes from its own `DynamicSkyWeatherZone` implementation. [Skyrim Region Editor workflow](https://www.gamesas.com/how-put-weathers-into-climatesregions-t288119.html) · [Skyrim Papyrus weather lookup](https://papyrus.bellcube.dev/skyrimse/script/weather/function/findweather/)
 
 ## Level, lighting and audio data
 

@@ -27,7 +27,7 @@ func _run() -> void:
 	var mesh := BoxMesh.new()
 	mesh.material = original
 	var preset := Finish.generate({"texture_set": POWDER})
-	_check(preset != null and preset.normal_texture != null and preset.albedo_texture != null, "Missing Texture Set maps")
+	_check(preset != null and preset.normal_texture != null and preset.albedo_texture != null, "Missing Material maps")
 	_check(load("res://world/materials/mountains/snow_profiles/rock_snow.tres") is SnowProjection, "Legacy projection failed")
 	for profile in Finish.PROFILES:
 		var variant := Finish.generate({"profile": profile, "texture_set": surface}, 1)
@@ -45,12 +45,13 @@ func _run() -> void:
 	_check(material != null and material.authored_snow_projection is DirectionalMaterial and material.weather_enabled, "Coating missing")
 	_check(mesh.material == original and original.authored_snow_projection == null, "Source mutated")
 	var sky := (load("res://addons/dynamic_sky/dynamic_sky.tscn") as PackedScene).instantiate() as DynamicSky
-	_check(sky.material_weather_settings.enabled and sky.material_weather_settings.maximum_wetness == 0.0, "Expected solid deposits only")
+	_check(sky.material_weather_settings.enabled and sky.material_weather_settings.maximum_wetness == 1.0, "Wetness disabled in shared settings")
 	if not "--render" in OS.get_cmdline_user_args():
 		sky.free()
 	else:
 		var camera := Camera3D.new()
 		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.keep_aspect = Camera3D.KEEP_WIDTH
 		camera.size = 3.0
 		camera.position = Vector3(0, 4, 0)
 		camera.rotation.x = -PI / 2
@@ -90,7 +91,7 @@ func _run() -> void:
 		for node in level.get_children():
 			if node is MultiMeshInstance3D:
 				var state: Variant = node.get_instance_shader_parameter(&"dynamic_sky_weather")
-				_check(state is Vector4 and state.x == 0.0 and state[component[weather]] > 0,
+				_check(state is Vector4 and state[component[weather]] > 0 and (weather != "rain" or state.x > 0.0),
 						"Unexpected coating under %s: %s" % [weather, state])
 		var image := root.get_texture().get_image()
 		var left := image.get_pixel(image.get_width() / 4, image.get_height() / 2)

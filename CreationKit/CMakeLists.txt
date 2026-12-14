@@ -36,6 +36,10 @@ qt_add_executable(DreadCreationKit WIN32
     src/WeatherPreviewPane.cpp
     src/GeneratorDialog.h
     src/GeneratorDialog.cpp
+    src/MaterialStackPane.h
+    src/MaterialStackPane.cpp
+    src/MaterialRecipes.cpp
+    src/MaterialRecipes.h
     src/RegionDialog.h
     src/RegionDialog.cpp
     src/TerrainTextureThumbnail.h
@@ -103,7 +107,16 @@ qt_add_resources(DreadCreationKit "dread_branding"
 set_target_properties(DreadCreationKit PROPERTIES AUTOMOC ON)
 target_compile_features(DreadCreationKit PRIVATE cxx_std_17)
 target_link_libraries(DreadCreationKit PRIVATE Qt6::Widgets Qt6::Svg)
+if(MSVC)
+    target_compile_options(DreadCreationKit PRIVATE /utf-8)
+endif()
 if(WIN32)
+    add_custom_target(check_kit_text
+        COMMAND powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass
+                -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ui_text.ps1"
+        VERBATIM
+    )
+    add_dependencies(DreadCreationKit check_kit_text)
     set(DREAD_KIT_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/dread_creation_kit.ico")
     configure_file(assets/dread_creation_kit.rc.in dread_creation_kit.rc @ONLY)
     # Share the same artwork with Windows shortcuts, the Qt windows and the PE resource.

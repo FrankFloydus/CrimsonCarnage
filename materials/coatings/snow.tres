@@ -1,0 +1,18 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/powder_snow_A.png" id="albedo"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/powder_snow/powder_snow_N.png" id="normal"]
+[ext_resource type="Texture2D" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/powder_snow/powder_snow_R.png" id="roughness"]
+
+[resource]
+resource_name = "Coating Snow"
+albedo_color = Color(1.0, 1.0, 1.0, 1)
+roughness = 1
+albedo_texture = ExtResource("albedo")
+normal_texture = ExtResource("normal")
+roughness_texture = ExtResource("roughness")
+normal_enabled = true
+roughness_texture_channel = 0
+uv1_triplanar = true
+uv1_triplanar_sharpness = 4.0
+metadata/dread_material_type = "Standard"

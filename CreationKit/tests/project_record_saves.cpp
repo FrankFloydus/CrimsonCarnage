@@ -3,10 +3,15 @@
 #include "EnvironmentDialog.h"
 #include "GeneratorDialog.h"
 #include "MaterialEditorDialog.h"
+#include "MaterialStackPane.h"
 #include "PreviewViewport.h"
+#include "PreviewEnvironmentPanel.h"
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
+#include <QDir>
+#include <QTabWidget>
 #include <QFile>
 #include <QJsonDocument>
 #include <QLineEdit>
@@ -172,10 +177,84 @@ int main(int argc, char **argv) {
 
     // A changed generator preview must not open a file dialog or generate an asset.
     GeneratorDialog generator(paths, "mountain");
+    auto *lighting = generator.previewSettings_;
+    const int globalTime = PreviewWeatherState::instance()->timeMinutes();
+    lighting->manualSun_->setChecked(true);
+    lighting->applyLightingSnapshot({{"lighting", "weather"}, {"manual_sun", false}, {"time_minutes", 1071}});
+    CHECK(lighting->time_->value() == 1071 && lighting->timeValue_->time() == QTime(17, 51));
+    CHECK(lighting->source_->currentIndex() == 1 && !lighting->manualSun_->isChecked());
+    CHECK(lighting->environment().value("time_minutes").toInt() == 1071);
+    CHECK(PreviewWeatherState::instance()->timeMinutes() == globalTime);
     generator.previewDirty_ = true;
     Result preview;
     generator.saveChanges(preview.callback());
     CHECK(preview.calls == 1 && preview.ok && !generator.hasUnsavedChanges() && generator.runningAction_.isEmpty());
+    generator.modelRoot_ = QStringLiteral("res://models");
+    generator.ready_ = true;
+    generator.loadCatalogue(QJsonArray{QJsonObject{
+        {"id", "alpine-horn"},
+        {"name", "Alpine Horn"},
+        {"defaults", QJsonObject{{"seed", 7}, {"resolution", 32}, {"size", QJsonArray{4.0, 5.0, 6.0}}}}
+    }});
+    generator.job_ = std::make_unique<QTemporaryDir>();
+    CHECK(generator.job_->isValid() && generator.materialStack_->slot() == ".:0");
+    CHECK(generator.generatedPath() == "res://models/environment/mountains/alpine_horn_7.tscn");
+    generator.assetFilename_->setText("test_horn");
+    CHECK(QDir(project.path()).mkpath("models/environment/mountains"));
+    CHECK(QFile(project.filePath("models/environment/mountains/test_horn.tscn")).open(QIODevice::WriteOnly));
+    CHECK(generator.generatedPath() == "res://models/environment/mountains/test_horn_2.tscn");
+    generator.outputFormat_->setCurrentIndex(1);
+    CHECK(generator.generatedPath() == "res://models/environment/mountains/test_horn.res");
+    generator.assetFilename_->setText("../test");
+    CHECK(generator.generatedPath().isEmpty());
+    generator.assetFilename_->setText("test_horn");
+    generator.outputFormat_->setCurrentIndex(0);
+    generator.inspectorTabs_->setCurrentWidget(generator.materialStack_);
+    CHECK(generator.materialStack_->paintToolbar()->parentWidget() == generator.previewToolbar_);
+    CHECK(!generator.materialStack_->paintToolbar()->isHidden());
+    generator.materialStack_->preset_->setCurrentIndex(generator.materialStack_->preset_->findData("fresh_snow"));
+    generator.materialStack_->add_->click();
+    CHECK(generator.materialStack_->dirty() && !generator.hasUnsavedChanges());
+    const auto layers = generator.materialStack_->stack();
+    CHECK(layers.value("layers").toArray().at(0).toObject().value("activation") == "snow");
+    CHECK(generator.mountainLayers(false).value("brush").toObject().value("tool") == "off");
+    generator.inspectorTabs_->setCurrentIndex(0);
+    CHECK(generator.materialStack_->stack() == layers);
+    CHECK(generator.materialStack_->paintToolbar()->isHidden());
+    generator.changeTimer_.stop();
+    generator.previewDirty_ = false;
+    generator.canSave_ = true;
+    generator.updateActions();
+    const auto message = [&](const QString &file) {
+        QFile json(generator.job_->filePath(file));
+        return json.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(json.readAll()).object() : QJsonObject{};
+    };
+    generator.exportMaterialStack();
+    auto request = message("request.json");
+    CHECK(request.value("action") == "mountain_export");
+    CHECK(request.value("layers").toObject().value("stack").toObject() == layers);
+    const auto workerReply = [&](QJsonObject response) {
+        response.insert("id", request.value("id"));
+        QFile reply(generator.job_->filePath("response.json"));
+        const auto bytes = QJsonDocument(response).toJson();
+        if (!reply.open(QIODevice::WriteOnly) || reply.write(bytes) != bytes.size()) return false;
+        reply.close();
+        generator.poll();
+        return true;
+    };
+    CHECK(workerReply(QJsonObject{{"ok", true}, {"folder", "res://textures/generated/test"}}));
+    CHECK(generator.materialStack_->dirty());
+    QString published;
+    generator.assetPublished = [&](const QString &path) { published = path; };
+    generator.saveAsset();
+    request = message("request.json");
+    CHECK(request.value("action") == "save");
+    CHECK(request.value("path") == "res://models/environment/mountains/test_horn_2.tscn");
+    CHECK(request.value("options").toObject().value("seed") == 7);
+    CHECK(request.value("layers").toObject().value("stack").toObject() == layers);
+    CHECK(workerReply(QJsonObject{{"ok", true}, {"path", request.value("path")}}));
+    CHECK(published == request.value("path").toString() && !generator.materialStack_->dirty());
+
     generator.runningAction_ = "save";
     Result exportResult;
     generator.saveChanges(exportResult.callback());

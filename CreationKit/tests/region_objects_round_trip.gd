@@ -269,7 +269,7 @@ func _generate_and_replace() -> bool:
 	var invalid := draft.duplicate(true)
 	invalid.objects[0].directional_material.texture_set = _rock
 	if _write_regions(initial.revision, [invalid], "save").ok:
-		printerr("Accepted a model as a directional Texture Set.")
+		printerr("Accepted a model as a directional Material.")
 		return false
 	var saved := _write_regions(initial.revision, [draft], "save")
 	if not saved.ok or saved.get("generated_object_paths") != {} or not Unified.same(saved.unified_regions, [draft]):

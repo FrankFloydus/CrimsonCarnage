@@ -1,0 +1,25 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_01_ORM.png" id="2_2ti25"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_branch_folds/leafless_low_scrub_01_N.png" id="3_b28aj"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_scrub_cards/leafless_low_scrub_01_shadow_alpha.png" id="4_erdw4"]
+
+[resource]
+resource_name = "Wood and stems"
+transparency = 2
+alpha_scissor_threshold = 0.44
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("4_erdw4")
+metallic_texture = ExtResource("2_2ti25")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_2ti25")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_b28aj")
+ao_enabled = true
+ao_texture = ExtResource("2_2ti25")
+texture_repeat = false
+foliage_wind = Vector4(0, 0.7504, 0.001921024, 0.1344)
+metadata/_gltf_primary_texture_coord = 0
+metadata/dread_material_type = "Foliage"

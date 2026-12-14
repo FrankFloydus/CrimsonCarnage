@@ -112,7 +112,7 @@ MaterialPreviewPane::MaterialPreviewPane(const WorkspacePaths &paths, QWidget *p
     viewport_->setObjectName(QStringLiteral("materialPreviewViewport"));
     viewport_->setMinimumSize(280, 190);
     viewport_->setToolTip(tr("Middle-drag to orbit. Shift+middle-drag pans. Ctrl+middle-drag or scroll zooms. "
-            "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Shift+right-drag rotates the light."));
+            "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Hold Shift before right-drag to scrub local time or rotate the studio light. Press Shift after starting flight to accelerate."));
     layout->addWidget(viewport_, 1);
 
     auto *footer = new QHBoxLayout;
@@ -208,13 +208,13 @@ void MaterialPreviewPane::hideEvent(QHideEvent *event) {
     dispatch();
 }
 
-void MaterialPreviewPane::setMaterial(const QString &path, const QString &revision, const QJsonArray &fields,
+void MaterialPreviewPane::setMaterial(const QString &path, const QString &revision, const QJsonObject &data,
         const QStringList &thumbnails) {
     if (mode_ != Mode::Material) {
         return;
     }
     const QJsonObject request{{QStringLiteral("path"), path}, {QStringLiteral("revision"), revision},
-            {QStringLiteral("data"), QJsonObject{{QStringLiteral("fields"), fields}}},
+            {QStringLiteral("data"), data},
             {QStringLiteral("thumbnail_slots"), QJsonArray::fromStringList(thumbnails)}};
     if (request == material_) {
         return;
@@ -225,7 +225,9 @@ void MaterialPreviewPane::setMaterial(const QString &path, const QString &revisi
     if (!session_ && retry_->isHidden() && !thumbnails.isEmpty()) {
         start(true);
     }
-    debounce_.start();
+    // Continuous map drags need frames before the pointer is released.
+    if (!data.contains("preview_map")) debounce_.start(130);
+    else if (!debounce_.isActive()) debounce_.start(65);
 }
 
 void MaterialPreviewPane::setAutoMaterial(const QJsonObject &data) {

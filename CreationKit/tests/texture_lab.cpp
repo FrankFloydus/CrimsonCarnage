@@ -9,6 +9,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QComboBox>
+#include <QCheckBox>
 #include <QDebug>
 #include <QFileDialog>
 #include <QFontDatabase>
@@ -130,6 +131,13 @@ int exercise(const QString &project) {
     auto *fit = ice->findChild<QPushButton *>("textureFit");
     auto *canvas = ice->findChild<TextureCanvas *>();
     REQUIRE(reachable(fit) && reachable(repeat) && reachable(canvas));
+    auto *green = ice->findChild<QCheckBox *>("imageChannelG");
+    REQUIRE(reachable(green));
+    const auto raw = canvas->annotatedImage();
+    green->click();
+    REQUIRE(!green->isChecked() && canvas->annotatedImage() == raw);
+    REQUIRE(sand->findChild<QCheckBox *>("imageChannelG")->isChecked());
+    green->click();
     repeat->click();
     REQUIRE(!repeat->isChecked());
     const QString iceFile = iceImages->currentData().toString();

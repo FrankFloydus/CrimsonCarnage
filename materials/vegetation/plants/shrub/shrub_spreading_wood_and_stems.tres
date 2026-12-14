@@ -1,0 +1,24 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_A.png" id="1_weih8"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_ORM.png" id="2_dou7e"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_N.png" id="3_y775d"]
+
+[resource]
+resource_name = "Wood and stems"
+albedo_texture = ExtResource("1_weih8")
+metallic_texture = ExtResource("2_dou7e")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_dou7e")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.94
+normal_texture = ExtResource("3_y775d")
+ao_enabled = true
+ao_texture = ExtResource("2_dou7e")
+uv1_scale = Vector3(0.29296875, 0.20552202, 1)
+uv1_offset = Vector3(0.35302734, 0.023925781, 0)
+texture_repeat = false
+foliage_wind = Vector4(0, 1.0943999, 0.0087552, 0.42)
+metadata/_gltf_primary_texture_coord = 0
+metadata/dread_material_type = "Foliage"

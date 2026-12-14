@@ -1,4 +1,5 @@
 #include "ClimateDialog.h"
+#include "RecordTools.h"
 #include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
@@ -448,17 +449,18 @@ QTableWidget *ClimateDialog::addWeatherTable(QVBoxLayout &layout, QWidget *paren
     table->verticalHeader()->setDefaultSectionSize(34);
     table->horizontalHeader()->setToolTip(tr("Click a heading to sort. A third click restores the original order. Drag a divider to resize."));
     table->setMinimumHeight(98);
-    layout.addWidget(table, 1);
-
     auto *controls = new QHBoxLayout;
-    auto *add = new QPushButton(tr("Add Weather"), parent);
-    auto *remove = new QPushButton(tr("Remove"), parent);
+    controls->setSpacing(2);
+    auto *add = recordTool(parent, "AreaAdd", tr("Add Weather to %1").arg(period), name + "Add");
+    auto *remove = recordTool(parent, "AreaRemove", tr("Remove Weather from %1").arg(period), name + "Remove");
     add->setToolTip(tr("Add a new weather preset entry to the probabilities for %1, or drop a Weather record.").arg(period));
     remove->setToolTip(tr("Remove the selected entry from the probabilities for %1.").arg(period));
+    controls->addWidget(new QLabel(tr("Weather presets"), parent));
+    controls->addStretch();
     controls->addWidget(add);
     controls->addWidget(remove);
-    controls->addStretch();
     layout.addLayout(controls);
+    layout.addWidget(table, 1);
 
     const auto append = [this, table, monthly](const QString &path) {
         const int row = table->rowCount();
@@ -472,8 +474,8 @@ QTableWidget *ClimateDialog::addWeatherTable(QVBoxLayout &layout, QWidget *paren
     const auto assign = [append](const AssetReferenceDrop::Asset &asset) { append(asset.path); };
     AssetReferenceDrop::install(table->viewport(), acceptsWeather, assign);
     AssetReferenceDrop::install(add, acceptsWeather, assign);
-    connect(add, &QPushButton::clicked, this, [append] { append({}); });
-    connect(remove, &QPushButton::clicked, this, [table] {
+    connect(add, &QToolButton::clicked, this, [append] { append({}); });
+    connect(remove, &QToolButton::clicked, this, [table] {
         if (table->currentRow() >= 0) {
             table->removeRow(table->currentRow());
         }

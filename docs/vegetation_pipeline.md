@@ -25,6 +25,14 @@ Most measured cutout sections are double-sided and depth-writing. The constructi
 | Succulents and cacti | Opaque volume for bodies, ribs and arms. Attach every spine cluster, flower and fruit to the body. | Small attached details where appropriate to the species and viewing distance. |
 | Trees and palms | Opaque trunks, large structure and collision where the model needs it. Branches or fronds follow the species' growth, with the crown anchored to the trunk. | Needles, leaf clusters or leaflets that retain depth and a connected crown. |
 
+## Single-material variations
+
+Use one visible material per plant or tree. Keep dedicated shadow-only meshes separate. **Shrub Compact Atlas** is an editable example with one visible surface, `Plant:0`. It reuses the existing albedo, normal and packed ORM maps with the two source UV transforms applied to the vertices.
+
+The [atlas publisher](../CreationKit/bridge/foliage_atlas.gd) writes a sibling `_atlas.tres` variation and a linked Foliage material. When UV-mapped parts use different maps it packs them into separate padded tiles. The variant inherits the foliage material settings across the visible mesh. Check normal strength, opacity and bark detail, especially where a repeated UV strip has been reduced to fit a tile. The new stack starts empty. Existing per-surface paint, materials, model and placements stay on the original. Repeating the operation on the same saved model reuses its variant and keeps edits to that variant.
+
+Use static, indexed plant parts with UVs and tangents in the same model space. Custom multi-material shaders, differently transformed parts, and incompatible vertex layouts require source preparation. The [regression test](../CreationKit/tests/foliage_atlas.gd) checks shrub, palm and cactus variants with disposable assets.
+
 ## Build and validate an asset
 
 1. Match the silhouette, scale and attachment landmarks to the species. Lay out real support before adding leaf details, and check the ground pivot on flat ground and on a slope.

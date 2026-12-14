@@ -1,8 +1,0 @@
-[gd_resource type="WeatherMaterial3D" format=3 uid="uid://bevm5wqdnt77d"]
-
-[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/glacier_ice_A.png" id="1_83pnd"]
-
-[resource]
-resource_name = "Ghiaccio"
-albedo_texture = ExtResource("1_83pnd")
-uv1_scale = Vector3(0.25, 0.25, 0.25)

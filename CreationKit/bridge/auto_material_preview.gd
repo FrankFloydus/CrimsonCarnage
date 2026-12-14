@@ -68,7 +68,7 @@ func _preview(request: Dictionary) -> Dictionary:
 		return _failure(error)
 	var ground := _sample.get_auto_material_sample(profile)
 	if not ground:
-		return _failure("Cannot prepare the terrain texture sets.")
+		return _failure("Cannot prepare the terrain materials.")
 	if _terrain_mesh.material_override != ground:
 		_terrain_mesh.material_override = ground
 	_profile = profile

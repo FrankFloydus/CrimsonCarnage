@@ -1,0 +1,20 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/bark_A.png" id="1_rs26i"]
+[ext_resource type="Texture2D" path="res://vegetation/_shared/wind_height_weights/coconut_palm_02.tres" id="2_woomt"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/bark_ORM.png" id="3_ym6hf"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/bark_N.png" id="4_tdgol"]
+
+[resource]
+resource_name = "Wood and stems"
+albedo_texture = ExtResource("1_rs26i")
+metallic_texture = ExtResource("3_ym6hf")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("3_ym6hf")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("4_tdgol")
+foliage_wind = Vector4(0, 8.72, 0.029299201, 0.42)
+metadata/_gltf_primary_texture_coord = 0
+metadata/_dynamic_sky_foliage_height_weights = ExtResource("2_woomt")
+metadata/dread_material_type = "Foliage"

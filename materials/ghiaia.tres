@@ -1,8 +1,0 @@
-[gd_resource type="WeatherMaterial3D" format=3 uid="uid://c7sum5tcb1tiy"]
-
-[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/desert_gravel_A.png" id="1_8jycr"]
-
-[resource]
-resource_name = "Ghiaia"
-albedo_texture = ExtResource("1_8jycr")
-uv1_scale = Vector3(0.5, 0.5, 0.5)

@@ -15,6 +15,7 @@ class QPushButton;
 class QShortcut;
 class QSlider;
 class QTimer;
+class QToolButton;
 class QVBoxLayout;
 
 class WorldObjectPanel final : public QWidget {
@@ -46,7 +47,7 @@ private:
     QPushButton *place_;
     QCheckBox *repeat_;
     QCheckBox *align_;
-    QPushButton *brushButtons_[3]{};
+    QToolButton *brushButtons_[3]{};
     QWidget *brushSettings_;
     AuthoringNumberBox *brushRadius_;
     AuthoringNumberBox *brushDensity_;
@@ -55,10 +56,11 @@ private:
     QWidget *editRow_;
     QComboBox *edits_;
     QPushButton *revert_;
-    QPushButton *duplicate_;
-    QPushButton *snap_;
+    QLabel *brushLabel_;
+    QToolButton *duplicate_;
+    QToolButton *snap_;
     QGroupBox *transform_;
-    QPushButton *gizmoButtons_[3]{};
+    QToolButton *gizmoButtons_[3]{};
     AuthoringNumberBox *fields_[7]{};
     QSlider *offsets_[3]{};
     QPushButton *apply_;

@@ -138,7 +138,7 @@ func _generate(falloff: float) -> bool:
 	var result: Dictionary = ClassDB.class_call_static("StreamingWorld", "generate_region_textures", records,
 			bounds, PackedFloat32Array([0, 0, 0, 0]), Vector2i(2, 2), Vector2i(501, 501))
 	if not result.get("ok", false) or result.weights.size() != 1 or result.paths[0] != SANDSTONE:
-		_check(false, result.get("error", "Expected one generated Texture Set"))
+		_check(false, result.get("error", "Expected one generated Material"))
 		return false
 	var generated := Resource.new()
 	generated.set_meta("materials", [load(SANDSTONE)])

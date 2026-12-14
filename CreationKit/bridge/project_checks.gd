@@ -26,7 +26,6 @@ const CATALOGUE_TYPES := {
 	"Vegetation": "FoliageType",
 	"Texture": "Texture",
 	"Image": "Texture2D",
-	"Texture Set": "BaseMaterial3D",
 	"Material": "Material",
 	"Sound Clip": "AudioStream",
 	"Sound Set": "AudioStreamRandomizer",
@@ -256,7 +255,7 @@ func _check_catalogue(catalogue: Dictionary) -> void:
 			if asset == null:
 				_add("error", "Catalogue Integrity", path, "Godot could not load this %s as %s. Verify the file and its import." % [kind, expected])
 			elif asset is TerrainAutoMaterial and not asset.base_material:
-				_add("error", "Catalogue Integrity", path, "The Auto Material needs a base texture set.")
+				_add("error", "Catalogue Integrity", path, "The Auto Material needs a base material.")
 			elif asset is FoliageType and asset.source == null:
 				_add("error", "Catalogue Integrity", path, "The FoliageType needs a source scene or mesh.")
 

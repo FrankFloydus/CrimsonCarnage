@@ -1,0 +1,13 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/plants/shrub/shrub_01_cards_A.png" id="4_0ef5s"]
+
+[resource]
+resource_name = "Foliage"
+transparency = 2
+alpha_scissor_threshold = 0.47
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("4_0ef5s")
+foliage_wind = Vector4(0, 1.2654, 0.0101232, 0.42)
+metadata/dread_material_type = "Foliage"

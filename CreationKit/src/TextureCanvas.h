@@ -19,6 +19,7 @@ class TextureCanvas final : public QWidget {
 public:
     explicit TextureCanvas(QWidget *parent = nullptr);
 
+    QWidget *createChannelBar(QWidget *parent);
     void setImage(const QImage &image);
     void setTiled(bool tiled);
     void setUvTransform(const QPointF &scale, const QPointF &offset, qreal rotation = 0);
@@ -33,6 +34,7 @@ public:
     QImage annotatedImage() const;
 
 signals:
+    void imageAvailable(bool available);
     void marksChanged(bool hasMarks);
     void zoomChanged(qreal percent);
 
@@ -68,7 +70,10 @@ private:
     void paintMarks(QPainter &painter, const QRectF &bounds) const;
     void updateCanvasCursor();
 
+    void updateChannelImage();
     QImage image_;
+    QImage channelImage_;
+    int channels_ = 15;
     QList<Stroke> strokes_;
     QPointF origin_;
     QPointF lastPointer_;

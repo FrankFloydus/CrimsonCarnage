@@ -2,7 +2,7 @@
 extends RefCounted
 
 # Test resources must survive a game restart without depending on user-created
-# Texture Sets or Auto Materials. Only the owner process writes and removes them.
+# Materials or Auto Materials. Only the owner process writes and removes them.
 const Profiles := preload("../bridge/auto_material_store.gd")
 const SURFACES := "res://world/materials/"
 const ALBEDOS := [

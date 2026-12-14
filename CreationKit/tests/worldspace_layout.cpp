@@ -66,7 +66,7 @@ bool exercise(const QJsonArray &levels, bool minimum) {
     if (create->isEnabled() || base->currentIndex() >= 0 || !base->currentText().isEmpty()) {
         return false;
     }
-    base->setEditText("Unknown texture set");
+    base->setEditText("Unknown material");
     if (create->isEnabled()) {
         return false;
     }
@@ -143,14 +143,14 @@ int main(int argc, char **argv) {
     const QJsonArray saved{QJsonObject{{"name", "Example"}, {"path", "res://scenes/levels/example.tscn"}}};
     WorldspaceDialog empty({}, {}, {});
     if (empty.findChild<QPushButton *>("createWorldspace")->isEnabled()
-            || !empty.findChild<QLabel *>("worldStatus")->text().contains("Texture Set")) {
-        qCritical() << "Missing first Texture Set guidance";
+            || !empty.findChild<QLabel *>("worldStatus")->text().contains("Material")) {
+        qCritical() << "Missing first Material guidance";
         return 1;
     }
     empty.setTextureSets({QJsonObject{{"name", "First"}, {"path", "res://materials/first.tres"}}});
     auto *first = empty.findChild<QComboBox *>("worldBaseMaterial");
     if (!first->isEnabled() || first->currentIndex() != -1 || first->count() != 1) {
-        qCritical() << "First Texture Set not available after refresh";
+        qCritical() << "First Material not available after refresh";
         return 1;
     }
     for (const auto &levels : {QJsonArray{}, saved}) {

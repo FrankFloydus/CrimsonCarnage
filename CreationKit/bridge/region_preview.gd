@@ -35,6 +35,7 @@ var _region_snapshot := []
 var _open_regions := 0
 var _authoring: TerrainPreview
 var _props: PropPreview
+var _asset_changes := preload("preview_asset_changes.gd").new()
 var _history: ViewHistory
 var _stroke_cursor := 0
 var _prop_revision := 0
@@ -436,6 +437,10 @@ func _poll() -> void:
 			_write("save_shortcut.json", {"sequence": _save_shortcut})
 	_navigation.keep_above_ground()
 	_update_streaming_focus()
+	if _props and not _props.is_dragging() and not _authoring.is_dragging() and not _region_edit.is_dragging():
+		var changes := _asset_changes.poll()
+		if not changes.is_empty():
+			_props.refresh_assets(changes)
 	if _weather and RenderingServer.is_render_loop_enabled():
 		var info := _weather.status(_camera)
 		if not info.is_empty():

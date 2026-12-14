@@ -15,7 +15,9 @@ var _region_revision := 0
 var _weather_revisions := {}
 var _level_climate: DynamicSkyClimate
 var _particles: DynamicSkyParticleSettings
-var _materials: DynamicSkyMaterialWeatherSettings
+var _game_materials: DynamicSkyMaterialWeatherSettings
+var _fast_materials: DynamicSkyMaterialWeatherSettings
+var _game_accumulation := false
 var _hidden_materials := DynamicSkyMaterialWeatherSettings.new()
 var _hidden_particles := DynamicSkyParticleSettings.new()
 var _calm := DynamicSkyWeather.new()
@@ -42,6 +44,7 @@ func prepare(level: Node3D, sky: DynamicSky, initial: Dictionary) -> void:
 	_environment_revision = int(initial.get("environment_revision", 0))
 	_region_revision = int(initial.get("region_revision", 0))
 	_weather_revisions = initial.get("weather_revisions", {})
+	_game_accumulation = bool(initial.get("game_accumulation", false))
 	_prepare_configuration(sky.configuration)
 	var audio := sky.get_node_or_null("WeatherAudio")
 	if audio:
@@ -69,7 +72,9 @@ func _prepare_configuration(configuration: DynamicSkyConfiguration) -> void:
 	source.set("wind_shake_enabled", false)
 	_level_climate = source.get("climate") as DynamicSkyClimate
 	_particles = source.get("particle_settings") as DynamicSkyParticleSettings
-	_materials = source.get("material_weather_settings") as DynamicSkyMaterialWeatherSettings
+	_game_materials = source.get("material_weather_settings") as DynamicSkyMaterialWeatherSettings
+	_fast_materials = preload("preview_accumulation.gd").create(_game_materials)
+	source.set("material_weather_settings", _game_materials if _game_accumulation else _fast_materials)
 	if configuration:
 		_sky.configuration = configuration
 
@@ -199,14 +204,19 @@ func apply(request: Dictionary) -> Dictionary:
 		_sky.time_of_day = level_hour
 	elif request.has("time_minutes") and not (_playing and play and not changed):
 		_sky.time_of_day = clampi(int(request.time_minutes), 0, 1439) / 60.0
+	# Switch the response on the live binding. Reapplying the weather here
+	# would restart the preset even when only the accumulation speed changed.
+	_game_accumulation = bool(request.get("game_accumulation", _game_accumulation))
+	var materials := _game_materials if _game_accumulation else _fast_materials
+	if not effects:
+		materials = _hidden_materials
+	if _sky.material_weather_settings != materials:
+		_sky.material_weather_settings = materials
 	if not _active or changed or effects != _effects or path != _forced:
 		for zone: DynamicSkyWeatherZone in _zone_defaults:
 			zone.enabled = world and _zone_defaults[zone]
 		_sky.climate = _level_climate if world else null
 		_sky.particle_settings = _particles if effects else _hidden_particles
-		# Calm weather still retains settled dust and melts snow gradually.
-		# Disable the binding to restore each surface's original shader parameters.
-		_sky.material_weather_settings = _materials if effects else _hidden_materials
 		var weather := _calm
 		if world:
 			weather = _sky.call("_starting_profile") as DynamicSkyWeather

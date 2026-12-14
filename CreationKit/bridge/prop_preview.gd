@@ -31,10 +31,24 @@ class Placement:
 	func _init(node: Node3D) -> void:
 		root = node
 		original_mode = node.process_mode
+		_collect_meshes(node)
+
+	func _collect_meshes(node: Node3D) -> void:
+		meshes.clear()
 		if node is MeshInstance3D:
 			meshes.append(node)
 		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			meshes.append(mesh)
+
+	func replace_model(model: Node3D) -> void:
+		var hidden := not root.visible
+		var was_ghost := ghost
+		set_hidden(hidden, false)
+		root.get_node("Model").free()
+		root.add_child(model)
+		model.owner = root.get_parent()
+		_collect_meshes(root)
+		set_hidden(hidden, was_ghost)
 
 	func set_hidden(hidden: bool, as_ghost := false, ghost_transparency := 0.7) -> void:
 		if as_ghost != ghost:
@@ -287,6 +301,41 @@ func _records() -> Dictionary:
 		if not prop.regional and not prop.asset.is_empty() and not prop.removed:
 			records[str(prop.root.name)] = {"asset": prop.asset, "transform": prop.root.transform}
 	return records
+
+
+func refresh_assets(changes: Dictionary) -> void:
+	# A layer save publishes both the model and its generated materials.
+	# Refresh dependencies first, including the case where the path is reused.
+	for path: String in changes:
+		if ResourceLoader.get_cached_ref(path) is Material and FileAccess.file_exists(path):
+			ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	var models := {}
+	for prop: Placement in _placements.values():
+		if not prop.regional and changes.has(prop.asset):
+			models[prop.asset] = null
+	if _ghost and changes.has(_ghost.asset):
+		models[_ghost.asset] = null
+	for path: String in changes:
+		if (models.has(path) or ResourceLoader.has_cached(path)) and _store.available(path):
+			models[path] = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_REPLACE)
+	if models.is_empty():
+		return
+	if _ghost and models.get(_ghost.asset):
+		_clear_ghost()
+	var overrides := _store.overridden_instances()
+	var replaced := false
+	for prop: Placement in _placements.values():
+		if prop.regional or not models.get(prop.asset):
+			continue
+		if overrides.has(_store.container.get_path_to(prop.root.get_node("Model"))):
+			continue
+		var model := ObjectStore.make_model(models[prop.asset])
+		if model != null:
+			prop.replace_model(model)
+			replaced = true
+	if replaced:
+		_index_colliders()
+		redraw_requested.emit()
 
 
 func _ensure_generated(id: String) -> void:

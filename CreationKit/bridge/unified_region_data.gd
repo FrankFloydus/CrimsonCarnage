@@ -87,27 +87,27 @@ static func _conditions(raw: Dictionary, row: Dictionary, label: String, cache: 
 			if term.get("function") == "GetLandscapeTextureWeight":
 				var path: Variant = term.get("args",{}).get("texture")
 				if not path is String or not _material(path,cache):
-					return label + ": choose a valid Texture Set in Conditions."
+					return label + ": choose a valid Material in Conditions."
 	return ""
 
 
 static func _textures(title: String, values: Variant, reading: bool, cache: Dictionary) -> Dictionary:
 	if not values is Array or values.size() > MAX_TEXTURES:
-		return _failure("%s can have at most %d Texture Sets." % [title, MAX_TEXTURES])
+		return _failure("%s can have at most %d Materials." % [title, MAX_TEXTURES])
 	var encoded: Array[Dictionary] = []
 	var stored: Array[Dictionary] = []
 	for raw: Variant in values:
 		var label := "%s, texture %d" % [title, encoded.size() + 1]
 		if not raw is Dictionary:
-			return _failure("Invalid Texture Set entry in %s." % title)
+			return _failure("Invalid Material entry in %s." % title)
 		var parent: Variant = raw.get("parent")
 		if not _integer(parent, -1, encoded.size() - 1) or (parent >= 0 and encoded[int(parent)].parent != -1):
 			return _failure("%s needs an earlier parent texture or no parent." % label)
 		var path: Variant = _path(raw.get("material")) if reading else raw.get("material")
 		if not path is String or path.is_empty():
-			return _failure("%s needs a saved Texture Set." % label)
+			return _failure("%s needs a saved Material." % label)
 		if not _material(path, cache):
-			return _failure("%s needs a valid project Texture Set." % label)
+			return _failure("%s needs a valid project Material." % label)
 		if not _range(raw.get("density"), 0, 100) or not _range(raw.get("clustering"), 0, 100):
 			return _failure("%s needs density and clustering between 0 and 100 percent." % label)
 		if not _range(raw.get("slope_min"), 0, 90) or not _range(raw.get("slope_max"), raw.slope_min, 90):
@@ -196,7 +196,7 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 		for key: String in ["surface", "ground"]:
 			var path: Variant = _path(raw.get(key)) if reading else raw.get(key, "")
 			if not path is String or (not path.is_empty() and not _material(path, textures)):
-				return _failure("%s needs a valid Texture Set for %s." % [label, key])
+				return _failure("%s needs a valid Material for %s." % [label, key])
 			row[key] = path
 		if raw.has("directional_material"):
 			if not raw.directional_material is Dictionary:
@@ -205,7 +205,7 @@ static func prepare_objects(title: String, values: Variant, reading := false, mo
 			if reading:
 				settings.texture_set = _path(settings.get("texture_set"))
 			if not settings.get("texture_set") is String or not _material(settings.texture_set, textures):
-				return _failure(label + ": choose a valid directional Texture Set.")
+				return _failure(label + ": choose a valid directional Material.")
 			var reason := Directional.validate(settings)
 			if not reason.is_empty():
 				return _failure(label + ": " + reason)
@@ -298,7 +298,7 @@ static func prepare(values: Variant, ids: Dictionary, store: Object, reading: bo
 		if not palette.ok:
 			return palette
 		if row.terrain_enabled and palette.rows.is_empty():
-			return _failure("Add at least one Texture Set or turn off landscape generation for %s." % title)
+			return _failure("Add at least one Material or turn off landscape generation for %s." % title)
 		if not row.objects_enabled is bool:
 			return _failure("%s needs a valid object generation setting." % title)
 		var objects := prepare_objects(title, row.objects, reading, models, textures)

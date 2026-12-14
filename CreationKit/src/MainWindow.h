@@ -87,8 +87,18 @@ private:
     void openProject();
     void browseImport(AssetImport::Kind kind);
     void importLocalFiles(AssetImport::Kind kind, const QStringList &files, bool fromLab = false);
+    void focusPublishedRecord(const QString &type, const QString &path, const QString &name);
     void showImported(const QJsonArray &records, const QStringList &created);
     void runLabImport();
+    void runMaterialBatch(const QStringList &paths, const QString &mode);
+    void updateObjectCount();
+    struct CategoryView {
+        QString filter;
+        QString current;
+        QStringList selected;
+        int scroll = 0;
+    };
+    QHash<QString, CategoryView> categoryViews_;
     void showRecordMenu(int row, const QPoint &globalPosition);
     void duplicateRecord(const Record &record);
     void inspectRecordUse(const Record &record, bool deleting = false);
@@ -102,7 +112,8 @@ private:
     bool closeGeneratorWindows();
     void inspectImage(const Record &record);
     void useTextureReference(const QString &resourcePath);
-    void editTextureSet(const QString &materialPath = {}, const QString &albedoPath = {});
+    void editTextureSet(const QString &materialPath = {}, const QString &albedoPath = {},
+            const QString &model = {}, const QString &kind = {}, const QString &surface = {});
     bool closeMaterialEditors();
     QString editedFormsSettingsKey() const;
     void readEditedForms();

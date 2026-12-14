@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" format=3]
+[gd_resource type="DreadMaterial3D" format=3]
 
 [ext_resource type="Texture2D" path="res://textures/surfaces/river_gravel_A.png" id="1_albedo"]
 [ext_resource type="Texture2D" path="res://textures/surfaces/river_gravel_N.png" id="2_normal"]
@@ -12,3 +12,4 @@ normal_enabled = true
 normal_texture = ExtResource("2_normal")
 normal_scale = 0.65
 uv1_scale = Vector3(0.29, 0.29, 0.29)
+metadata/dread_material_type = "Landscape"

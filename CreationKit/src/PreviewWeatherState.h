@@ -31,6 +31,7 @@ public:
     QString weatherPath() const { return weather_.isEmpty() ? clearWeatherPath() : weather_; }
     const QString &worldWeatherPath() const { return weather_; }
     bool effectsEnabled() const { return effects_; }
+    bool gameAccumulation() const { return gameAccumulation_; }
     bool playing() const { return playing_; }
     int timeMinutes() const { return minutes_; }
     const QJsonArray &weatherCatalogue() const { return catalogue_; }
@@ -48,6 +49,14 @@ public:
         if (effects_ != enabled) {
             effects_ = enabled;
             QSettings().setValue(QStringLiteral("previewWeather/worldEffects"), effects_);
+            emit worldChanged();
+        }
+    }
+
+    void setGameAccumulation(bool enabled) {
+        if (gameAccumulation_ != enabled) {
+            gameAccumulation_ = enabled;
+            QSettings().setValue(QStringLiteral("previewWeather/gameAccumulation"), enabled);
             emit worldChanged();
         }
     }
@@ -112,6 +121,7 @@ public:
 
     QJsonObject worldEnvironment(const QString &level, QJsonObject request) const {
         request.insert(QStringLiteral("weather_effects"), effects_);
+        request.insert(QStringLiteral("game_accumulation"), gameAccumulation_);
         request.insert(QStringLiteral("play_time"), playing_ && request.value(QStringLiteral("follow_global")).toBool(true));
         request.insert(QStringLiteral("region_revision"), regionRevisions_.value(level));
         request.insert(QStringLiteral("weather_revisions"), weatherRevisions_);
@@ -170,6 +180,7 @@ private:
         const QString path = settings.value(QStringLiteral("previewWeather/worldWeather")).toString();
         weather_ = isWeatherPath(path) ? path : QString{};
         effects_ = settings.value(QStringLiteral("previewWeather/worldEffects"), true).toBool();
+        gameAccumulation_ = settings.value(QStringLiteral("previewWeather/gameAccumulation"), false).toBool();
         minutes_ = qBound(0, settings.value(QStringLiteral("previewWeather/timeMinutes"), 660).toInt(), 1439);
     }
 
@@ -186,6 +197,7 @@ private:
     QString weather_;
     int minutes_ = 660;
     bool effects_ = true;
+    bool gameAccumulation_ = false;
     bool playing_ = false;
     QJsonArray catalogue_;
     QHash<QString, int> regionRevisions_;

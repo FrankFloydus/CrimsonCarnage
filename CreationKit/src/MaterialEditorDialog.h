@@ -12,15 +12,21 @@
 
 #include <functional>
 
+class GeneratorDialog;
 class ImagePreview;
 class MaterialPreviewPane;
 class QButtonGroup;
 class QCloseEvent;
+class QComboBox;
 class QFormLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
+class QSlider;
 class QTabWidget;
+class QStackedWidget;
+class QSplitter;
+class QScrollArea;
 class QToolButton;
 class QTreeWidget;
 class QVBoxLayout;
@@ -37,14 +43,16 @@ public:
 
     MaterialEditorDialog(const WorkspacePaths &paths, QStringList textures, const QString &materialPath,
             const QString &albedoPath, QWidget *parent = nullptr);
+    void previewOnModel(const QString &path);
+    GeneratorDialog *openSurface(const QString &model, const QString &kind, const QString &surface);
     void setTerrainContext(const QJsonObject &context);
     bool hasUnsavedChanges() const override;
-    bool isSaving() const override { return saving_; }
+    bool isSaving() const override { return saving_ || rebuilding_; }
     void saveChanges(SaveResult done) override;
     void discardChanges() override;
 
 signals:
-    void materialSaved(const QString &resourcePath);
+    void materialSaved(const QString &resourcePath, const QString &before);
     void terrainCellRequested(const QJsonObject &context);
     void terrainPreviewRequested(const QJsonObject &context, const QString &path, const QString &revision,
             const QJsonArray &fields, bool saved);
@@ -67,6 +75,7 @@ private:
         QJsonValue value = QJsonValue::Undefined;
         QImage image;
         QString placeholder;
+        bool generated = false;
         bool nativePending = false;
         bool nativePreview = false;
     };
@@ -82,12 +91,45 @@ private:
     void previewTerrain(bool saved);
     QJsonArray editedFields(QString *invalidKey = nullptr) const;
     void showRecord(const QJsonObject &response);
+    void showSurface(const QJsonObject &data, const QJsonObject &edits = {});
+    void selectSurface(const QString &type, const QString &shader);
+    void browseShader();
+    QJsonObject surfaceDraft() const;
     void refreshOwners();
     void showOwners(const QJsonObject &response);
     void previewSelectedOwner();
     void saveMaterial();
     void completeSave(const QString &error = {});
 
+    void setupStackEditor();
+    void saveWorkspace();
+    void saveBase(SaveResult done);
+    bool baseDirty() const;
+    QList<SaveResult> workspaceResults_;
+    void editMap(const QString &key);
+    void showMapControls();
+    void finishMap(bool apply);
+    void updateMapLabels();
+    QJsonObject maps_, savedMaps_, mapBefore_;
+    QString editingMap_;
+    QStackedWidget *properties_ = nullptr;
+    QScrollArea *generatorControls_ = nullptr;
+    QSplitter *studio_ = nullptr;
+    ImagePreview *generated_ = nullptr;
+    QWidget *stackHeader_ = nullptr;
+    QWidget *footer_ = nullptr;
+    bool rebuilding_ = false;
+    void switchBaseSurface(const QString &id);
+    void syncBaseSurface();
+    QFormLayout *baseIdentity_ = nullptr;
+    QComboBox *baseSurface_ = nullptr;
+    void finishBaseSwitch(const QString &id, const QString &path, const QJsonObject &response);
+    QString surfaceModel_;
+    QString baseId_;
+    bool readingBase_ = false;
+    QWidget *basePage_ = nullptr;
+    QTabWidget *materialPages_ = nullptr;
+    GeneratorDialog *procedural_ = nullptr;
     const WorkspacePaths paths_;
     QStringList textures_;
     ContentBridge bridge_;
@@ -126,7 +168,19 @@ private:
     QPushButton *previewOwner_ = nullptr;
     bool readingUsage_ = false;
     bool usageRefreshPending_ = false;
-    QLabel *type_ = nullptr;
+    QComboBox *type_ = nullptr;
+    QLabel *shaderPath_ = nullptr;
+    QLabel *weatherSupport_ = nullptr;
+    QWidget *shaderRow_ = nullptr;
+    QPushButton *chooseShader_ = nullptr;
+    QComboBox *previewDeposit_ = nullptr;
+    QSlider *previewAmount_ = nullptr;
+    QString previewModel_;
+    QString currentType_;
+    QString currentShader_;
+    QString originalType_;
+    QString originalShader_;
+    QHash<QString, QJsonObject> surfaceDrafts_;
     QLabel *status_ = nullptr;
     QPushButton *save_ = nullptr;
     QPushButton *close_ = nullptr;

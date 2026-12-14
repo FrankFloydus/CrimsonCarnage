@@ -1,0 +1,16 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://textures/vegetation/flora/cactus_petals_accents_A.png" id="3_0mr6m"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/flora/cactus_petals_accents_N.png" id="4_bq2x2"]
+
+[resource]
+resource_name = "Petals and accents"
+cull_mode = 2
+albedo_texture = ExtResource("3_0mr6m")
+roughness = 0.87
+normal_enabled = true
+normal_texture = ExtResource("4_bq2x2")
+texture_repeat = false
+foliage_wind = Vector4(0, 3.27275, 0.00052364, 0.0084)
+metadata/_gltf_primary_texture_coord = 0
+metadata/dread_material_type = "Foliage"

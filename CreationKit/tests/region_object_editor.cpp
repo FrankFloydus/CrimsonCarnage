@@ -98,7 +98,7 @@ int main(int argc, char **argv) {
     editor.setRegion(region);
     CHECK(surface->model() == model);
     CHECK(!drop(tree->viewport(), {8, 8}, "res://missing.tscn"));
-    CHECK(!drop(tree->viewport(), {8, 8}, "res://rock.tscn", "Texture Set"));
+    CHECK(!drop(tree->viewport(), {8, 8}, "res://rock.tscn", "Material"));
     CHECK(drop(tree->viewport(), {8, 8}, "res://rock.tscn"));
     CHECK(enabled->isChecked() && rule(0).value("parent") == -1 && commits == 1);
     CHECK(!field("ParentRadius")->isVisible() && rule(0).value("radius") == 4);
@@ -113,7 +113,7 @@ int main(int argc, char **argv) {
     CHECK(parent->count() == 2 && parent->currentData().toInt() == 0);
     field("Density")->setValue(0.1);
     CHECK(commits == 4 && rule(1).value("density") == 0.1);
-    CHECK(drop(surface, {6, 6}, "res://snow.tres", "Texture Set"));
+    CHECK(drop(surface, {6, 6}, "res://snow.tres", "Material"));
     CHECK(rule(1).value("surface") == "res://snow.tres" && commits == 5);
     for (const auto &name : {"Limits", "Variation", "Footprint"}) {
         auto *toggle = editor.findChild<QToolButton *>("regionObject" + QString(name));
@@ -311,7 +311,7 @@ int main(int argc, char **argv) {
     editor.setConditionCatalog(QJsonArray{QJsonObject{
         {"id", "GetLandscapeTextureWeight"}, {"type", "number"}, {"unit", "%"},
         {"object_only", true}, {"aliases", "surface coverage"}, {"contexts", QJsonArray{"Terrain Generation"}},
-        {"parameters", QJsonArray{QJsonObject{{"id", "texture"}, {"type", "texture"}, {"label", "Texture Set"}}}}
+        {"parameters", QJsonArray{QJsonObject{{"id", "texture"}, {"type", "texture"}, {"label", "Material"}}}}
     }});
     auto thumbnailMaterials = materials;
     auto gravel = materials.at(0).toObject();
@@ -347,7 +347,7 @@ int main(int argc, char **argv) {
     const auto otherRule = rule(1);
     directional->click();
     CHECK(coating().isEmpty() && !coverage->isEnabled() && directionalTexture->currentText() == "None");
-    CHECK(drop(directionalTexture, {6, 6}, "res://snow.tres", "Texture Set"));
+    CHECK(drop(directionalTexture, {6, 6}, "res://snow.tres", "Material"));
     CHECK(commits == beforeCoating + 1 && coating().value("texture_set") == "res://snow.tres");
     CHECK(coating().value("profile") == "snow" && coating().value("coverage") == 0.75
         && coating().value("variation") == 0.20);

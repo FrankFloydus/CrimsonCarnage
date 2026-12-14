@@ -1,5 +1,6 @@
 #include "TerrainLayerPanel.h"
 
+#include "Appearance.h"
 #include "AuthoringNumberBox.h"
 #include "AuthoringSection.h"
 #include "AuthoringSlider.h"
@@ -19,18 +20,20 @@
 #include <QPushButton>
 #include <QScopedValueRollback>
 #include <QTabWidget>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 
-QPushButton *button(QHBoxLayout *row, const QString &name, const QString &label, const QString &tip) {
-    auto *control = new QPushButton(label);
+QToolButton *button(QHBoxLayout *row, const QString &name, const QString &icon, const QString &label, const QString &tip) {
+    auto *control = new QToolButton;
     control->setObjectName(name);
-    control->setAutoDefault(false);
-    control->setMinimumWidth(control->fontMetrics().horizontalAdvance(label) + 18);
-    control->setSizePolicy(QSizePolicy::MinimumExpanding, QSizePolicy::Fixed);
-    control->setToolTip(tip);
+    Appearance::iconButton(control, icon, label);
+    control->setText(label);
+    control->setToolTip(label + "\n" + tip);
     row->addWidget(control);
     return control;
 }
@@ -160,7 +163,19 @@ TerrainLayerPanel::TerrainLayerPanel(QWidget *parent) : QWidget(parent) {
     status_ = new QLabel(this);
     status_->setWordWrap(true);
     status_->setTextFormat(Qt::PlainText);
-    layout->addWidget(status_);
+    auto *feedback = new QHBoxLayout;
+    feedback->addWidget(status_, 1);
+    showLayer_ = button(feedback, "paletteShowLayer", "BoundaryEdit", tr("Show Active Layer"),
+            tr("Open Edit Layers to inspect the layer blocking paint."));
+    connect(showLayer_, &QToolButton::clicked, this, [this] {
+        tabs_->setCurrentIndex(1);
+        rows_->setFocus();
+        if (rows_->currentItem()) rows_->scrollToItem(rows_->currentItem());
+    });
+    connect(tabs_, &QTabWidget::currentChanged, this, [this](int index) {
+        showLayer_->setVisible(paletteBlocked_ && index == 0);
+    });
+    layout->addLayout(feedback);
     for (auto *tree : {targets_, rows_}) {
         restoreAuthoringColumns(tree->objectName(), tree->header());
     }
@@ -175,7 +190,7 @@ void TerrainLayerPanel::hideEvent(QHideEvent *event) {
 }
 
 void TerrainLayerPanel::sendPalette(const QString &action, QJsonObject fields) {
-    if (updating_) {
+    if (updating_ || paletteBlocked_) {
         return;
     }
     fields.insert("command", "palette");
@@ -206,40 +221,63 @@ void TerrainLayerPanel::sendLayer(const QString &op, QJsonObject fields) {
 QWidget *TerrainLayerPanel::buildPalette() {
     auto *page = new QWidget(tabs_);
     auto *layout = new QVBoxLayout(page);
-    auto *choice = new QHBoxLayout;
-    layout->addLayout(choice, 1);
-    targets_ = table(page, "paletteTargets", {tr("Paint Target"), tr("Blend")},
-                     tr("Choose a target to change its assignment and rules. Choose the brush texture in Landscape Edit Settings."));
-    choice->addWidget(targets_, 1);
-    auto *preview = new QVBoxLayout;
-    preview->addWidget(new QLabel(tr("Selected Texture"), page));
-    thumbnail_ = new TerrainTextureThumbnail(page);
-    thumbnail_->setObjectName("paletteThumbnail");
-    preview->addWidget(thumbnail_);
-    preview->addStretch();
-    choice->addLayout(preview);
     auto *order = new QHBoxLayout;
+    order->setSpacing(2);
     layout->addLayout(order);
-    earlier_ = button(order, "paletteUp", tr("Up"), tr("Move this target earlier in the palette. Painted weights stay with their target."));
-    later_ = button(order, "paletteDown", tr("Down"), tr("Move this target later in the palette without changing its coverage."));
-    remove_ = button(order, "paletteRemove", tr("Remove"), tr("Remove this paint target from the terrain. The base is required. The material asset is kept."));
-    connect(earlier_, &QPushButton::clicked, this, [this] {
+    order->addWidget(new QLabel(tr("Paint Targets"), page));
+    order->addStretch();
+    targets_ = table(page, "paletteTargets", {tr("Paint Target"), tr("Blend")},
+                     tr("Choose a target to change its assignment and rules. Use for Paint selects the target in Landscape Edit Settings."));
+    layout->addWidget(targets_, 1);
+    useForPaint_ = button(order, "paletteUseForPaint", "RegionBrush", tr("Use for Paint"),
+            tr("Open Landscape Edit Settings with this target and the Paint brush selected."));
+    connect(useForPaint_, &QToolButton::clicked, this, [this] {
+        if (auto *item = targets_->currentItem()) emit paintTargetRequested(item->data(0, Qt::UserRole).toString());
+    });
+    order->addSpacing(8);
+    earlier_ = button(order, "paletteUp", "MoveEarlier", tr("Up"), tr("Move this target earlier in the palette. Painted weights stay with their target."));
+    later_ = button(order, "paletteDown", "MoveLater", tr("Down"), tr("Move this target later in the palette without changing its coverage."));
+    remove_ = button(order, "paletteRemove", "Delete", tr("Remove"), tr("Remove this paint target from the terrain. The base is required. The material asset is kept."));
+    connect(earlier_, &QToolButton::clicked, this, [this] {
         AuthoringTree::clearSort(targets_);
         sendPalette("move", {{"index", originalRow(targets_) - 1}});
     });
-    connect(later_, &QPushButton::clicked, this, [this] {
+    connect(later_, &QToolButton::clicked, this, [this] {
         AuthoringTree::clearSort(targets_);
         sendPalette("move", {{"index", originalRow(targets_) + 1}});
     });
-    connect(remove_, &QPushButton::clicked, this, [this] { sendPalette("remove"); });
+    connect(remove_, &QToolButton::clicked, this, [this] { sendPalette("remove"); });
 
-    auto *assign = new QHBoxLayout;
-    layout->addLayout(assign);
+    auto *assignment = new QHBoxLayout;
+    layout->addLayout(assignment);
+    const auto swatch = [page, assignment](const QString &name, const QString &title) {
+        auto *column = new QVBoxLayout;
+        column->setSpacing(3);
+        column->addWidget(new QLabel(title, page), 0, Qt::AlignHCenter);
+        auto *preview = new TerrainTextureThumbnail(page);
+        preview->setObjectName(name);
+        preview->setAccessibleName(title);
+        preview->setFixedSize(72, 72);
+        preview->setIconSize(QSize(66, 66));
+        column->addWidget(preview, 0, Qt::AlignHCenter);
+        assignment->addLayout(column);
+        return preview;
+    };
+    thumbnail_ = swatch("paletteThumbnail", tr("Assigned"));
+    candidate_ = swatch("paletteCandidate", tr("Candidate"));
+    auto *selection = new QVBoxLayout;
+    assignment->addLayout(selection, 1);
+    selection->addWidget(new QLabel(tr("Project Material"), page));
     picker_ = picker(page, "palettePicker", tr("Search project materials by name. Choose an unused material to add or replace a target. Empty leaves the palette unchanged."));
     picker_->setAccessibleName(tr("Project material"));
-    assign->addWidget(picker_, 1);
-    add_ = button(assign, "paletteAdd", tr("Add"), tr("Create a paint target with this material. New targets have no painted coverage."));
-    replace_ = button(assign, "paletteReplace", tr("Replace"), tr("Change the material on the selected target, preserving all of its existing paint."));
+    picker_->setMinimumContentsLength(6);
+    selection->addWidget(picker_);
+    auto *assign = new QHBoxLayout;
+    assign->setSpacing(2);
+    selection->addLayout(assign);
+    add_ = button(assign, "paletteAdd", "New", tr("Add"), tr("Create a paint target with this material. New targets have no painted coverage."));
+    replace_ = button(assign, "paletteReplace", "Replace", tr("Replace"), tr("Change the material on the selected target, preserving all of its existing paint."));
+    assign->addStretch();
     connect(picker_, &QComboBox::currentTextChanged, this, [this] { if (!updating_) updateMaterialActions(); });
     const auto assignMaterial = [this](const QString &action) {
         nextMaterial_ = picker_->itemData(match(picker_)).toString();
@@ -247,8 +285,8 @@ QWidget *TerrainLayerPanel::buildPalette() {
             sendPalette(action, {{"material", nextMaterial_}});
         }
     };
-    connect(add_, &QPushButton::clicked, this, [assignMaterial] { assignMaterial("add"); });
-    connect(replace_, &QPushButton::clicked, this, [assignMaterial] { assignMaterial("replace"); });
+    connect(add_, &QToolButton::clicked, this, [assignMaterial] { assignMaterial("add"); });
+    connect(replace_, &QToolButton::clicked, this, [assignMaterial] { assignMaterial("replace"); });
 
     targetSettings_ = new QWidget(page);
     layout->addWidget(authoringSection(targetSettings_, "paletteBlendOptions", tr("Blending and erosion"),
@@ -313,23 +351,26 @@ QWidget *TerrainLayerPanel::buildLayers() {
         }
     });
     auto *actions = new QHBoxLayout;
+    actions->setSpacing(2);
     content->addLayout(actions);
-    auto *create = button(actions, "editLayerCreate", tr("Add Layer"), tr("Create a visible, unlocked additive layer with full sculpt and paint influence."));
-    up_ = button(actions, "editLayerUp", tr("Up"), tr("Move the active layer above its neighbor in the stack. Unlock it first."));
-    down_ = button(actions, "editLayerDown", tr("Down"), tr("Move the active layer below its neighbor in the stack. Unlock it first."));
-    delete_ = button(actions, "editLayerDelete", tr("Delete"), tr("Remove the active layer and its contributions. At least one layer must remain."));
-    collapse_ = button(actions, "editLayerCollapse", tr("Collapse All"), tr("Combine sculpt, paint and visibility into one layer. All layers must be visible, unlocked and additive."));
-    connect(create, &QPushButton::clicked, this, [this] { sendLayer("create"); });
-    connect(up_, &QPushButton::clicked, this, [this] {
+    actions->addWidget(new QLabel(tr("Edit Layers"), stack_));
+    actions->addStretch();
+    auto *create = button(actions, "editLayerCreate", "New", tr("Add Layer"), tr("Create a visible, unlocked additive layer with full sculpt and paint influence."));
+    up_ = button(actions, "editLayerUp", "MoveEarlier", tr("Up"), tr("Move the active layer above its neighbor in the stack. Unlock it first."));
+    down_ = button(actions, "editLayerDown", "MoveLater", tr("Down"), tr("Move the active layer below its neighbor in the stack. Unlock it first."));
+    delete_ = button(actions, "editLayerDelete", "Delete", tr("Delete"), tr("Remove the active layer and its contributions. At least one layer must remain."));
+    collapse_ = button(actions, "editLayerCollapse", "AreaMerge", tr("Collapse All"), tr("Combine sculpt, paint and visibility into one layer. All layers must be visible, unlocked and additive."));
+    connect(create, &QToolButton::clicked, this, [this] { sendLayer("create"); });
+    connect(up_, &QToolButton::clicked, this, [this] {
         AuthoringTree::clearSort(rows_);
         sendLayer("move", {{"index", rows_->topLevelItemCount() - originalRow(rows_)}});
     });
-    connect(down_, &QPushButton::clicked, this, [this] {
+    connect(down_, &QToolButton::clicked, this, [this] {
         AuthoringTree::clearSort(rows_);
         sendLayer("move", {{"index", rows_->topLevelItemCount() - originalRow(rows_) - 2}});
     });
-    connect(delete_, &QPushButton::clicked, this, [this] { sendLayer("delete"); });
-    connect(collapse_, &QPushButton::clicked, this, [this] { sendLayer("collapse"); });
+    connect(delete_, &QToolButton::clicked, this, [this] { sendLayer("delete"); });
+    connect(collapse_, &QToolButton::clicked, this, [this] { sendLayer("collapse"); });
 
     auto *details = new QGroupBox(tr("Active Layer"), stack_);
     content->addWidget(details);
@@ -425,11 +466,19 @@ void TerrainLayerPanel::setState(const QJsonObject &state) {
     }
     const bool blocked = layers_.value("enabled").toBool() &&
                          (layer_.value("locked").toBool() || !layer_.value("visible").toBool() || layer_.value("blend").toInt() == 2);
-    materials_->setEnabled(!palette_.isEmpty() && !blocked);
+    materials_->setEnabled(!palette_.isEmpty());
+    showLayer_->setVisible(blocked && tabs_->currentIndex() == 0);
+    if (paletteBlocked_ != blocked) {
+        paletteBlocked_ = blocked;
+        updateMaterialActions();
+    }
     if (!available) {
         status_->setText(tr("Open a terrain cell to manage its materials and layers."));
     } else if (blocked) {
-        status_->setText(tr("Select a visible, unlocked paint layer in Edit Layers to change materials on this partition."));
+        const auto reason = layer_.value("locked").toBool() ? tr("locked") :
+                !layer_.value("visible").toBool() ? tr("hidden") : tr("a spline layer");
+        status_->setText(tr("Read only. %1 is %2. Select a visible, unlocked paint layer.")
+                .arg(layer_.value("name").toString(tr("The active layer")), reason));
     } else {
         status_->setText(tr("Materials and layers apply to the selected terrain partition. Use Save Terrain to publish changes."));
     }
@@ -483,10 +532,6 @@ void TerrainLayerPanel::updateTarget() {
     const QScopedValueRollback<bool> guard(updating_, true);
     const int row = originalRow(targets_);
     const QJsonObject target = row >= 0 ? palette_.value("targets").toArray().at(row).toObject() : QJsonObject();
-    targetSettings_->setEnabled(!target.isEmpty());
-    earlier_->setEnabled(row > 0);
-    later_->setEnabled(row >= 0 && row + 1 < targets_->topLevelItemCount());
-    remove_->setEnabled(row >= 0 && target.value("key").toString() != "base");
     blend_->setCurrentIndex(target.value("blend_mode").toInt());
     const QString group = target.value("group").toString();
     group_->setCurrentIndex(group_->findText(group));
@@ -500,24 +545,36 @@ void TerrainLayerPanel::updateTarget() {
 
 void TerrainLayerPanel::updateMaterialActions() {
     const int index = match(picker_);
-    add_->setEnabled(index >= 0);
     const int row = originalRow(targets_);
     const auto target = row >= 0 ? palette_.value("targets").toArray().at(row).toObject() : QJsonObject();
-    replace_->setEnabled(index >= 0 && targets_->currentItem());
-    const QString path = index < 0 ? target.value("material").toString() : picker_->itemData(index).toString();
-    const auto title = index < 0 ? target.value("name").toString() : picker_->itemText(index);
-    for (const auto &entry : previews_) {
-        const auto preview = entry.toObject();
-        if (preview.value("material") == path && !preview.value("texture").toString().isEmpty()) {
-            thumbnail_->setTexture(title, preview.value("texture").toString());
-            return;
+    const auto key = target.value("key").toString();
+    const bool canPaint = !key.isEmpty() && std::any_of(previews_.constBegin(), previews_.constEnd(), [&key](const auto &row) {
+        return row.toObject().value("key").toString() == key;
+    });
+    useForPaint_->setEnabled(!paletteBlocked_ && canPaint);
+    add_->setEnabled(!paletteBlocked_ && index >= 0);
+    replace_->setEnabled(!paletteBlocked_ && index >= 0 && targets_->currentItem());
+    targetSettings_->setEnabled(!paletteBlocked_ && !target.isEmpty());
+    earlier_->setEnabled(!paletteBlocked_ && row > 0);
+    later_->setEnabled(!paletteBlocked_ && row >= 0 && row + 1 < targets_->topLevelItemCount());
+    remove_->setEnabled(!paletteBlocked_ && row >= 0 && target.value("key").toString() != "base");
+    const auto preview = [this](TerrainTextureThumbnail *swatch, const QString &title, const QString &path) {
+        for (const auto &entry : previews_) {
+            const auto data = entry.toObject();
+            if (data.value("material") == path && !data.value("texture").toString().isEmpty()) {
+                swatch->setTexture(title, data.value("texture").toString());
+                return;
+            }
         }
-    }
-    thumbnail_->setMaterial(title, path);
+        swatch->setMaterial(title, path);
+    };
+    preview(thumbnail_, target.value("name").toString(), target.value("material").toString());
+    preview(candidate_, picker_->itemText(index), picker_->itemData(index).toString());
 }
 
 void TerrainLayerPanel::setProjectPath(const QString &project) {
     thumbnail_->setProjectPath(project);
+    candidate_->setProjectPath(project);
 }
 
 void TerrainLayerPanel::updateLayers() {

@@ -1,4 +1,11 @@
 #include "TextureCanvas.h"
+#include "Appearance.h"
+
+#include <QApplication>
+#include <QCheckBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QToolButton>
 
 #include <QFocusEvent>
 #include <QKeyEvent>
@@ -63,11 +70,87 @@ TextureCanvas::TextureCanvas(QWidget *parent)
     setAccessibleName(tr("Texture canvas"));
 }
 
+QWidget *TextureCanvas::createChannelBar(QWidget *parent) {
+    auto *bar = new QWidget(parent);
+    bar->setObjectName("imageChannels");
+    bar->setAccessibleName(tr("Preview channels"));
+    auto *row = new QHBoxLayout(bar);
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(8);
+    row->addWidget(new QLabel(tr("Channels"), bar));
+    const QStringList names{tr("Red"), tr("Green"), tr("Blue"), tr("Alpha")};
+    QList<QCheckBox *> boxes;
+    for (int i = 0; i < 4; ++i) {
+        const QString label = QStringLiteral("RGBA").mid(i, 1);
+        auto *box = new QCheckBox(label, bar);
+        box->setObjectName("imageChannel" + label);
+        box->setAccessibleName(names[i]);
+        box->setToolTip(tr("%1 channel. Ctrl+click to isolate in grayscale. Click again with Ctrl to restore all channels.").arg(names[i]));
+        box->setChecked(channels_ & (1 << i));
+        boxes.append(box);
+        row->addWidget(box);
+    }
+    auto *reset = new QToolButton(bar);
+    reset->setObjectName("imageChannelsReset");
+    reset->setIcon(Appearance::recordIcon("Refresh"));
+    reset->setIconSize(QSize(16, 16));
+    reset->setAutoRaise(true);
+    reset->setAccessibleName(tr("Show all channels"));
+    reset->setToolTip(tr("Restore the original RGBA preview."));
+    row->addWidget(reset);
+    row->addStretch();
+    const auto apply = [this, boxes, reset](int mask) {
+        if (!mask) mask = channels_;
+        for (int i = 0; i < 4; ++i) boxes[i]->setChecked(mask & (1 << i));
+        reset->setEnabled(mask != 15);
+        if (mask == channels_) return;
+        channels_ = mask;
+        updateChannelImage();
+        update();
+    };
+    for (int i = 0; i < 4; ++i) {
+        connect(boxes[i], &QCheckBox::clicked, this, [this, apply, bit = 1 << i] {
+            const bool solo = QApplication::keyboardModifiers().testFlag(Qt::ControlModifier);
+            apply(solo ? (channels_ == bit ? 15 : bit) : channels_ ^ bit);
+        });
+    }
+    connect(reset, &QToolButton::clicked, this, [apply] { apply(15); });
+    apply(channels_);
+    bar->setEnabled(!image_.isNull());
+    connect(this, &TextureCanvas::imageAvailable, bar, &QWidget::setEnabled);
+    return bar;
+}
+
+void TextureCanvas::updateChannelImage() {
+    // Only the display copy is filtered. Markup, export and references keep the source.
+    channelImage_ = {};
+    if (image_.isNull() || channels_ == 15) return;
+    const int rgb = channels_ & 7;
+    const bool alpha = channels_ & 8;
+    channelImage_ = image_.convertToFormat(QImage::Format_ARGB32);
+    if (channelImage_.isNull()) return;
+    for (int y = 0; y < channelImage_.height(); ++y) {
+        auto *line = reinterpret_cast<QRgb *>(channelImage_.scanLine(y));
+        for (int x = 0; x < channelImage_.width(); ++x) {
+            const auto pixel = line[x];
+            const int a = alpha && rgb ? qAlpha(pixel) : 255;
+            if (rgb == 0 || rgb == 1 || rgb == 2 || rgb == 4) {
+                const int v = rgb == 1 ? qRed(pixel) : rgb == 2 ? qGreen(pixel) : rgb == 4 ? qBlue(pixel) : qAlpha(pixel);
+                line[x] = qRgba(v, v, v, a);
+            } else {
+                line[x] = qRgba(rgb & 1 ? qRed(pixel) : 0, rgb & 2 ? qGreen(pixel) : 0, rgb & 4 ? qBlue(pixel) : 0, a);
+            }
+        }
+    }
+}
+
 void TextureCanvas::setImage(const QImage &image) {
     image_ = image;
     if (!image_.isNull() && image_.devicePixelRatio() != 1.0) {
         image_.setDevicePixelRatio(1.0);
     }
+    updateChannelImage();
+    emit imageAvailable(!image_.isNull());
     resetInteraction();
     clearMarks();
     fitImage();
@@ -299,7 +382,8 @@ void TextureCanvas::paintEvent(QPaintEvent *) {
     }
     painter.setClipRect(contentsRect());
     const QRectF tile(origin_, QSizeF(image_.size()) * zoom_);
-    if (image_.hasAlphaChannel()) {
+    const QImage &display = channelImage_.isNull() ? image_ : channelImage_;
+    if (display.hasAlphaChannel()) {
         painter.drawTiledPixmap(tiled_ ? QRectF(contentsRect()) : tile, checkerboard());
     }
 
@@ -318,7 +402,7 @@ void TextureCanvas::paintEvent(QPaintEvent *) {
         const auto fraction = [](qreal value) { return value - std::floor(value); };
         QPointF shift(fraction(uvOffset_.x()), fraction(uvOffset_.y()));
         auto scale = uvScale_;
-        auto map = image_;
+        auto map = display;
         if (uvRotation_ != 0) {
             // A rotated line cannot be represented by the single row/column
             // below. Keep the inverse defined within a sub-texel footprint.
@@ -341,7 +425,7 @@ void TextureCanvas::paintEvent(QPaintEvent *) {
                 sample.setHeight(1);
                 scale.setY(1);
             }
-            map = image_.copy(sample);
+            map = display.copy(sample);
         }
         QTransform transform;
         transform.translate(origin_.x(), origin_.y());
@@ -353,9 +437,9 @@ void TextureCanvas::paintEvent(QPaintEvent *) {
         brush.setTransform(transform);
         painter.fillRect(tiled_ ? QRectF(contentsRect()) : tile, brush);
     } else if (tiled_) {
-        repeat(image_);
+        repeat(display);
     } else {
-        painter.drawImage(tile, image_, sourceRect());
+        painter.drawImage(tile, display, sourceRect());
     }
     if (hasMarks()) {
         if (tiled_ && qMin(tile.width(), tile.height()) < 96.0) {

@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" format=3]
+[gd_resource type="DreadMaterial3D" format=3]
 
 [ext_resource type="Texture2D" path="res://textures/surfaces/landscape/mud_forest_diff_1k.jpg" id="1_albedo"]
 [ext_resource type="Texture2D" path="res://textures/surfaces/landscape/mud_forest_nor_gl_1k.png" id="2_normal"]
@@ -15,3 +15,4 @@ resource_name = "Forest Ground"
 uv1_scale = Vector3(0.156, 0.156, 0.156)
 normal_enabled = true
 normal_scale = 1.33
+metadata/dread_material_type = "Landscape"

@@ -1,4 +1,5 @@
 #include "WeatherDialog.h"
+#include "RecordTools.h"
 #include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
@@ -13,6 +14,10 @@
 #include <QCheckBox>
 #include <QColorDialog>
 #include <QComboBox>
+#include <QCompleter>
+#include <QKeyEvent>
+#include <QShortcut>
+#include <QTimer>
 #include <QDialogButtonBox>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -47,6 +52,29 @@
 namespace {
 
 constexpr int modifierColorsRole = Qt::UserRole + 1;
+
+// Do not let an unmatched search trigger the dialog's default Save button.
+class SettingSearch final : public QLineEdit {
+public:
+    using QLineEdit::QLineEdit;
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override {
+        if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+            if (completer() && !text().trimmed().isEmpty() && completer()->setCurrentRow(0)) {
+                emit completer()->activated(completer()->currentCompletion());
+            }
+            event->accept();
+            return;
+        }
+        if (event->key() == Qt::Key_Escape && !text().isEmpty()) {
+            clear();
+            event->accept();
+            return;
+        }
+        QLineEdit::keyPressEvent(event);
+    }
+};
 
 struct FieldEditor {
     QWidget *widget;
@@ -89,29 +117,23 @@ public:
         display_->setReadOnly(true);
         display_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
         display_->setMinimumWidth(75);
-        auto *browse = new QPushButton(WeatherDialog::tr("Browse…"), this);
-        browse->setObjectName(name + QStringLiteral("_browse"));
+        auto *browse = recordTool(this, "Open", WeatherDialog::tr("Browse %1").arg(title), name + "_browse");
         browse->setToolTip(WeatherDialog::tr("Find a clip or Sound Set by name or project path."));
-        browse->setAccessibleName(WeatherDialog::tr("Browse %1").arg(title));
-        auto *inherit = new QPushButton(WeatherDialog::tr("Inherit"), this);
-        inherit->setObjectName(name + QStringLiteral("_inherit"));
-        inherit->setToolTip(WeatherDialog::tr("Clear this override and use the audio inherited from Dynamic Sky."));
-        inherit->setAccessibleName(WeatherDialog::tr("Inherit %1").arg(title));
-        for (auto *button : {browse, inherit}) {
-            button->setAutoDefault(false);
-            button->installEventFilter(this);
-        }
+        inherit_ = recordTool(this, "Undo", WeatherDialog::tr("Inherit %1").arg(title), name + "_inherit");
+        inherit_->setToolTip(WeatherDialog::tr("Clear this override and use the audio inherited from Dynamic Sky."));
+        browse->installEventFilter(this);
+        inherit_->installEventFilter(this);
         display_->installEventFilter(this);
         row->addWidget(display_, 1);
         row->addWidget(browse);
-        row->addWidget(inherit);
+        row->addWidget(inherit_);
         setFocusProxy(display_);
-        connect(browse, &QPushButton::clicked, this, [this] {
+        connect(browse, &QToolButton::clicked, this, [this] {
             if (browse_) {
                 browse_(*this);
             }
         });
-        connect(inherit, &QPushButton::clicked, this, [this] { setPath({}); });
+        connect(inherit_, &QToolButton::clicked, this, [this] { setPath({}); });
         const auto canAssign = [this](const AssetReferenceDrop::Asset &asset) {
             const bool sound = asset.type == QStringLiteral("Sound Clip") || asset.type == QStringLiteral("Sound Descriptor");
             return sound && sounds_ && sounds_->contains(asset.path) && isSoundPath(asset.path);
@@ -175,6 +197,7 @@ protected:
 
 private:
     void refresh() {
+        inherit_->setEnabled(!inherits());
         const QString path = value_.toString();
         const QString name = sounds_ ? sounds_->value(path) : QString();
         if (inherits()) {
@@ -192,6 +215,7 @@ private:
     QJsonValue value_;
     const QString inheritedPath_;
     QLineEdit *display_;
+    QToolButton *inherit_;
     const QMap<QString, QString> *sounds_ = nullptr;
     std::function<void(WeatherSoundBox &)> browse_;
     std::function<void(WeatherSoundBox &)> select_;
@@ -233,13 +257,10 @@ public:
         caption->setBuddy(&sound);
         grid_->addWidget(caption, row, 0);
         grid_->addWidget(&sound, row, 1);
-        auto *play = new QPushButton(WeatherDialog::tr("Play"), this);
-        play->setObjectName(sound.objectName() + QStringLiteral("_play"));
-        play->setAccessibleName(WeatherDialog::tr("Play %1").arg(name));
-        play->setAutoDefault(false);
+        auto *play = recordTool(this, "Play", WeatherDialog::tr("Play %1").arg(name), sound.objectName() + "_play");
         grid_->addWidget(play, row, 2);
         roles_.append({&sound, play});
-        connect(play, &QPushButton::clicked, this, [this, &sound, name] {
+        connect(play, &QToolButton::clicked, this, [this, &sound, name] {
             select(sound, name);
             audition();
         });
@@ -327,7 +348,7 @@ public:
 private:
     struct Role {
         WeatherSoundBox *sound;
-        QPushButton *play;
+        QToolButton *play;
     };
 
     void select(WeatherSoundBox &sound, const QString &description) {
@@ -918,8 +939,7 @@ FieldEditor makeField(const QJsonObject &field, const QString &name, QWidget *pa
         editor->setEditable(false);
         editor->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         editor->setMinimumContentsLength(18);
-        auto *clear = new QPushButton(WeatherDialog::tr("Clear"), container);
-        clear->setAccessibleName(WeatherDialog::tr("Clear %1").arg(title));
+        auto *clear = recordTool(container, "AreaRemove", WeatherDialog::tr("Clear %1").arg(title), name + "_clear");
         clear->setToolTip(WeatherDialog::tr("Clear the sky modifier and its color settings."));
 
         const auto addOption = [editor](const QString &label, const QJsonValue &value, const QJsonObject &colors) {
@@ -956,7 +976,7 @@ FieldEditor makeField(const QJsonObject &field, const QString &name, QWidget *pa
         QObject::connect(editor, &QComboBox::currentIndexChanged, clear, [clear](int index) {
             clear->setEnabled(index > 0);
         });
-        QObject::connect(clear, &QPushButton::clicked, editor, [editor] { editor->setCurrentIndex(0); });
+        QObject::connect(clear, &QToolButton::clicked, editor, [editor] { editor->setCurrentIndex(0); });
         row->addWidget(editor, 1);
         row->addWidget(clear);
         container->setFocusProxy(editor);
@@ -1056,6 +1076,18 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
         });
     }
 
+    auto *find = new SettingSearch(sidebar);
+    find->setObjectName("weatherFindSetting");
+    find->setAccessibleName(tr("Find a setting"));
+    find->setPlaceholderText(tr("Find a setting (Ctrl+F)"));
+    find->setToolTip(tr("Search all weather tabs. Choose a match to jump to it without changing module settings."));
+    find->setClearButtonEnabled(true);
+    sidebarLayout_->addWidget(find);
+    connect(new QShortcut(QKeySequence::Find, this), &QShortcut::activated, find, [find] {
+        find->setFocus(Qt::ShortcutFocusReason);
+        find->selectAll();
+    });
+    QMap<QString, QWidget *> targets;
     tabs_ = new QTabWidget(sidebar);
     tabs_->setObjectName(QStringLiteral("weatherTabs"));
     sidebarLayout_->addWidget(tabs_, 1);
@@ -1164,11 +1196,36 @@ WeatherDialog::WeatherDialog(const QJsonObject &data, bool creating, QWidget *pa
                 form->addRow(caption, editor.widget);
                 bindModuleToggle(group.enabled, *editor.widget);
             }
+            auto match = tr("%1 / %2").arg(title, label);
+            if (targets.contains(match)) match += tr(" (%1)").arg(key);
+            targets.insert(match, editor.widget);
             group.fields.append({definition, std::move(editor.value), std::move(editor.setValue)});
         }
         groups_.append(std::move(group));
     }
 
+    auto *matches = new QCompleter(targets.keys(), find);
+    matches->setCaseSensitivity(Qt::CaseInsensitive);
+    matches->setFilterMode(Qt::MatchContains);
+    find->setCompleter(matches);
+    connect(matches, qOverload<const QString &>(&QCompleter::activated), this, [this, targets](const QString &name) {
+        auto *target = targets.value(name);
+        if (!target) return;
+        for (auto *parent = target->parentWidget(); parent; parent = parent->parentWidget()) {
+            if (auto *section = dynamic_cast<EnvironmentSection *>(parent)) {
+                section->toggle->setChecked(true);
+                if (!target->isEnabled()) target = section->toggle;
+            }
+            if (auto *scroll = qobject_cast<QScrollArea *>(parent); scroll && tabs_->indexOf(scroll) >= 0) {
+                tabs_->setCurrentWidget(scroll);
+                QTimer::singleShot(0, target, [scroll, target] {
+                    scroll->ensureWidgetVisible(target, 10, 32);
+                    target->setFocus(Qt::ShortcutFocusReason);
+                });
+                break;
+            }
+        }
+    });
     if (auto *modifier = tabs_->findChild<QComboBox *>(QStringLiteral("weather_general_sky_modifier"))) {
         connect(modifier, &QComboBox::currentIndexChanged, this, [this, modifier] {
             const QJsonObject colors = modifier->currentData(modifierColorsRole).toJsonObject();

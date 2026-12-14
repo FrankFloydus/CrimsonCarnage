@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://world/test/world_objects.tscn" id="1_w6ugr"]
+[ext_resource type="PackedScene" path="res://world/test/regions.tscn" id="2_yp51f"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_gvtuj"]
+[ext_resource type="PackedScene" path="res://addons/dynamic_sky/dynamic_sky.tscn" id="4_ogogd"]
+[ext_resource type="DynamicSkyWeather" path="res://addons/dynamic_sky/presets/clear.tres" id="5_77o2b"]
+[ext_resource type="Material" path="res://materials/coatings/dust.tres" id="6_0c6a7"]
+
+[node name="test" type="Node3D" unique_id=172558538]
+metadata/worldspace_name = "Test"
+metadata/region_size = 8
+
+[node name="WorldObjects" parent="." unique_id=394124775 instance=ExtResource("1_w6ugr")]
+
+[node name="ClimateRegions" parent="." unique_id=1701194767 instance=ExtResource("2_yp51f")]
+
+[node name="Player" parent="." unique_id=381046656 instance=ExtResource("3_gvtuj")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -62.5, 0.25, -62.5)
+
+[node name="DynamicSky" parent="." unique_id=516336137 instance=ExtResource("4_ogogd")]
+time_of_day = 11.0
+start_weather = ExtResource("5_77o2b")
+
+[node name="Region_0_0" type="StreamingWorld" parent="." unique_id=1559611403]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -125, 0, -125)
+world_size = Vector2i(250, 250)
+load_distance = 125
+show_cell_grid = false
+show_runtime_debug = false
+streaming_source = NodePath("../Player")
+metadata/cell_offset = Vector2i(0, 0)
+
+[node name="Terrain" type="Terrain" parent="Region_0_0" unique_id=1327628389]
+cell_count = Vector2i(2, 2)
+paint_resolution = 1024
+storage_path = "res://data/landscape/test/region_0_0"
+unassigned_ground_grid = true
+show_terrain_overview = true
+paint_layer_materials = Array[Material]([ExtResource("6_0c6a7")])
+sculpt_resolution = 510

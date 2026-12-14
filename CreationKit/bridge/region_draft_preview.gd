@@ -182,7 +182,7 @@ static func _project(records: Array) -> Dictionary:
 		if not paint and not scatter and not references.has(row.get("id","")):
 			continue
 		if paint and (not row.get("textures") is Array or row.textures.is_empty()):
-			return {"ok": false, "error": "Choose a Texture Set to preview."}
+			return {"ok": false, "error": "Choose a Material to preview."}
 		if not row.get("areas", []) is Array:
 			return {"ok": false, "error": "Invalid region areas."}
 		if not Unified._range(row.get("falloff", 0.0), 0.0, Unified.LIMIT):
@@ -521,11 +521,11 @@ static func _finish_generation(job: Dictionary, result: Dictionary, placed: Dict
 	var materials: Array[BaseMaterial3D] = []
 	for path: String in result.paths:
 		if not Materials._material_path(path) or not ClassDB.is_parent_class(ResourceLoader.get_resource_type(path), &"BaseMaterial3D"):
-			job.error = "Invalid Texture Set: " + path.get_file()
+			job.error = "Invalid Material: " + path.get_file()
 			return
 		var surface := ResourceLoader.load(path, "BaseMaterial3D") as BaseMaterial3D
 		if not surface:
-			job.error = "Cannot load Texture Set: " + path.get_file()
+			job.error = "Cannot load Material: " + path.get_file()
 			return
 		materials.append(surface)
 	var paint := Generation.paint_resource(materials, result)
@@ -848,7 +848,7 @@ func tick() -> void:
 	if not _rebind.is_empty():
 		var key: String = _rebind.pop_front()
 		if not _show(key, _draft.get(key, _baseline.get(key))):
-			_fail("Could not reload the landscape or Texture Set.")
+			_fail("Could not reload the landscape or Material.")
 			return
 		_show_objects(key, _object_draft.get(key, _object_baseline.get(key)))
 		if _rebind.is_empty() and not _after_rebind.is_empty():
@@ -1106,7 +1106,7 @@ func material_saved(path: String) -> void:
 
 func _refresh(path: String, fresh: BaseMaterial3D) -> void:
 	if not fresh:
-		_report("Could not load the saved Texture Set.", false)
+		_report("Could not load the saved Material.", false)
 		return
 	_overrides[path] = fresh
 	for key: String in _terrains:

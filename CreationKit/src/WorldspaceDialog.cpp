@@ -260,7 +260,7 @@ WorldspaceDialog::WorldspaceDialog(const WorkspacePaths &paths, const QJsonArray
     base_->completer()->setCaseSensitivity(Qt::CaseInsensitive);
     base_->completer()->setFilterMode(Qt::MatchContains);
     base_->lineEdit()->setClearButtonEnabled(true);
-    base_->setToolTip(tr("Choose the base Texture Set for all cells. Click the image icon to inspect its albedo."));
+    base_->setToolTip(tr("Choose the base Material for all cells. Click the image icon to inspect its albedo."));
     previewBase_ = base_->lineEdit()->addAction(Appearance::recordIcon("Image"), QLineEdit::TrailingPosition);
     previewBase_->setObjectName("worldPreviewBase");
     previewBase_->setText(tr("Preview Base Albedo"));
@@ -297,7 +297,7 @@ WorldspaceDialog::WorldspaceDialog(const WorkspacePaths &paths, const QJsonArray
     });
     materials_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     materials_->setUniformItemSizes(true);
-    layers->addRow(tr("Base Texture Set"), base_);
+    layers->addRow(tr("Base Material"), base_);
     paintCount_ = new QLabel(palette);
     paintCount_->setBuddy(paintFilter_);
     paintCount_->setToolTip(materials_->toolTip());
@@ -432,7 +432,7 @@ void WorldspaceDialog::setTextureSets(const QJsonArray &materials) {
         }
     }
     base_->setCurrentIndex(selected.isEmpty() ? -1 : base_->findData(selected));
-    base_->lineEdit()->setPlaceholderText(materials.isEmpty() ? tr("No Texture Sets available") : tr("Choose a Texture Set…"));
+    base_->lineEdit()->setPlaceholderText(materials.isEmpty() ? tr("No Materials available") : tr("Choose a Material…"));
     base_->setEnabled(!materials.isEmpty());
     paintFilter_->setEnabled(!materials.isEmpty());
     materials_->setEnabled(!materials.isEmpty());
@@ -481,7 +481,7 @@ void WorldspaceDialog::syncMaterialChoices() {
         baseRow_ = next;
         if (auto *item = materials_->item(baseRow_)) {
             item->setFlags(item->flags() & ~Qt::ItemIsEnabled);
-            item->setToolTip(tr("This texture set already covers the entire terrain as the base."));
+            item->setToolTip(tr("This material already covers the entire terrain as the base."));
             item->setCheckState(Qt::Unchecked);
         }
     }
@@ -533,7 +533,7 @@ void WorldspaceDialog::updateSummary() {
     static const QRegularExpression validId(QStringLiteral("^[a-z][a-z0-9_]{0,47}$"));
     QString error;
     if (base_->count() == 0) {
-        error = tr("Create and save a Texture Set in the Object Window first.");
+        error = tr("Create and save a Material in the Object Window first.");
     } else if (name_->text().trimmed().isEmpty()) {
         error = tr("Enter a world name.");
     } else if (!validId.match(id_->text()).hasMatch()) {
@@ -543,7 +543,7 @@ void WorldspaceDialog::updateSummary() {
     } else if (originX_->value() + width > 1000000 || originZ_->value() + depth > 1000000) {
         error = tr("Keep the full world within one million metres of zero on each axis.");
     } else if (baseMaterial().isEmpty()) {
-        error = tr("Choose a base Texture Set from the list.");
+        error = tr("Choose a base Material from the list.");
     } else if (masks.size() > 3) {
         error = tr("Check up to three paint materials in addition to the base.");
     }

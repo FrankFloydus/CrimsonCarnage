@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://ddivshl5p64o8"]
+
+[ext_resource type="FoliageType" path="res://models/vegetation/plants/shrub/variations/shrub_compact.tres" id="1_y4ni4"]
+[ext_resource type="Resource" path="res://world/test/generated/object_adb8dbc96a2724f8dc876d6242b50b11c45b7807feca21cf33b3699e4a7fd652.res" id="2_s2u3g"]
+[ext_resource type="Script" path="res://scripts/world/region_generated_objects.gd" id="3_qyiwj"]
+
+[node name="ClimateRegions" type="Node3D" unique_id=1809069640]
+metadata/_creation_kit_region_map = true
+metadata/_creation_kit_regions = Array[Dictionary]([{
+"areas": Array[PackedVector2Array]([]),
+"climate": null,
+"climate_enabled": false,
+"color": "#eb4c71",
+"enabled": true,
+"falloff": 30.0,
+"id": "05dccb17-2c1e-4d35-ad27-3d21ab6897df",
+"max_height": 1000.0,
+"min_height": -1000.0,
+"name": "TestRegion",
+"objects": Array[Dictionary]([{
+"align": false,
+"asset": ExtResource("1_y4ni4"),
+"clustering": 66.1,
+"density": 69.4,
+"distribution": {
+"irregularity": 0.5,
+"mode": "patches",
+"scale": 18.0,
+"strength": 1.0
+},
+"enabled": true,
+"ground": null,
+"ground_edge_noise": 0.0,
+"ground_falloff": 100.0,
+"ground_noise_scale": 1.0,
+"ground_offset_variance": 0.0,
+"ground_opacity": 100.0,
+"ground_radius": 1.0,
+"ground_radius_variance": 0.0,
+"height_max": 1000000.0,
+"height_min": -1000000.0,
+"parent": -1,
+"parent_radius": 6.0,
+"radius": 0.86,
+"rule_id": "227e1dd9-3165-40ea-8c1f-7b61bfe59926",
+"scale_variance": 15.0,
+"sink": 0.0,
+"sink_variance": 0.0,
+"slope_max": 90.0,
+"slope_min": 0.0,
+"surface": null,
+"yaw": 180.0
+}]),
+"objects_enabled": true,
+"points": PackedVector2Array(-90.08097, -76.75439, -90.75574, -7.253711, -16.869097, -6.241565, -19.568151, -73.38057),
+"priority": 0,
+"seed": 0,
+"terrain_enabled": false,
+"textures": Array[Dictionary]([]),
+"weather": null
+}])
+metadata/terrain_generated_paint = {}
+metadata/terrain_generated_objects = {
+"res://data/landscape/test/region_0_0": ExtResource("2_s2u3g")
+}
+
+[node name="GeneratedObjects" type="Node3D" parent="." unique_id=438144430]
+script = ExtResource("3_qyiwj")

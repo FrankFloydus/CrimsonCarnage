@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "map_settings": {
+    "normal": {
+      "strength": 2.0
+    },
+    "roughness": {
+      "black": 0.04,
+      "white": 0.94,
+      "contrast": 1.25,
+      "gamma": 1.3
+    },
+    "ao": {
+      "strength": 0.55
+    }
+  },
+  "stack": {
+    "layers": [
+      {
+        "name": "Moss",
+        "material": "res://materials/coatings/moss.tres",
+        "activation": "permanent",
+        "projection": "auto",
+        "enabled": true,
+        "slope": 75,
+        "coverage": 1,
+        "opacity": 0.45,
+        "noise": 0.56,
+        "patina": 0,
+        "softness": 16
+      },
+      {
+        "name": "Dust",
+        "material": "res://materials/coatings/dust.tres",
+        "activation": "dust",
+        "projection": "auto",
+        "enabled": true,
+        "slope": 58,
+        "coverage": 1,
+        "opacity": 0.65,
+        "noise": 0.25,
+        "patina": 0,
+        "softness": 16
+      },
+      {
+        "name": "Snow Patina",
+        "material": "res://materials/coatings/snow.tres",
+        "activation": "permanent",
+        "projection": "auto",
+        "enabled": true,
+        "slope": 68,
+        "coverage": 1,
+        "opacity": 0.35,
+        "noise": 0.2,
+        "patina": 0.24,
+        "softness": 16
+      },
+      {
+        "name": "Fresh Snow",
+        "material": "res://materials/coatings/snow.tres",
+        "activation": "snow",
+        "projection": "auto",
+        "enabled": true,
+        "slope": 48,
+        "coverage": 1,
+        "opacity": 0.9,
+        "noise": 0.42,
+        "patina": 0,
+        "softness": 16
+      },
+      {
+        "name": "Wet Surface",
+        "material": "res://materials/coatings/wet.tres",
+        "activation": "wetness",
+        "projection": "auto",
+        "enabled": true,
+        "slope": 72,
+        "coverage": 1,
+        "opacity": 0.75,
+        "noise": 0.16,
+        "patina": 0,
+        "softness": 16
+      }
+    ],
+    "mode": "masks",
+    "resolution": 512
+  }
+}

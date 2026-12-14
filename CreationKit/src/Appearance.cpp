@@ -20,6 +20,7 @@
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QSvgRenderer>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -280,6 +281,16 @@ void Appearance::applyTitleBarTheme(QWidget &widget) {
 #endif
 }
 
+void Appearance::iconButton(QToolButton *button, const QString &name, const QString &label) {
+    button->setAccessibleName(label);
+    button->setToolTip(label);
+    button->setAutoRaise(true);
+    button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    button->setFixedSize(26, 26);
+    button->setIconSize(QSize(16, 16));
+    button->setIcon(recordIcon(name));
+}
+
 QIcon Appearance::recordIcon(const QString &type) {
     struct Glyph {
         const char *stroke;
@@ -312,10 +323,19 @@ QIcon Appearance::recordIcon(const QString &type) {
         {QStringLiteral("Image"), {"#365f9a", "<rect x='3.5' y='4.5' width='17' height='15' rx='1.5' fill='#ebf3fc'/><circle cx='8' cy='9' r='1.3' fill='#365f9a' stroke='none'/><path d='m5.5 17 4-4.5 2.6 2.4 3.4-4.3 3 6.4z' fill='#b9d1ef'/>"}},
         {QStringLiteral("Material"), {"#715592", "<defs><radialGradient id='material' cx='.31' cy='.28' r='.78'><stop stop-color='#faf3ff'/><stop offset='.38' stop-color='#d8c6ec'/><stop offset='1' stop-color='#9379b6'/></radialGradient></defs><circle cx='12' cy='12' r='8.3' fill='url(#material)'/>"}},
         {QStringLiteral("Texture"), {"#287b77", "<rect x='4' y='4' width='16' height='16' rx='1' fill='#e6f4f1'/><path d='M5 5h7v7H5zm7 7h7v7h-7z' fill='#78b3aa' stroke='none'/>"}},
-        {QStringLiteral("Texture Set"), {"#287b77", "<path d='M8 3.5h12.5V16' stroke='#4c8585'/><rect x='3.5' y='7' width='13.5' height='13.5' rx='1' fill='#e6f4f1'/><path d='M4.5 8h5.75v5.75H4.5zm5.75 5.75H16v5.75h-5.75z' fill='#78b3aa' stroke='none'/>"}},
         {QStringLiteral("Regions"), {"#386886", "<path d='M3 5l6-2 6 3 6-2v15l-6 2-6-3-6 2z' fill='#e8f4fd'/><path d='M9 3v15l6 3V6z' fill='#9ed7bf'/><path d='M3 12l6-2 6 3 6-2'/>"}},
         {QStringLiteral("RegionOverlay"), {"#3b6d5e", "<path d='m3 7 9-4 9 4-9 5z' fill='#abe0c2'/><path d='m3 12 9 5 9-5M3 16l9 5 9-5'/>"}},
         {QStringLiteral("AreaAdd"), {"#1f774c", "<circle cx='12' cy='12' r='9' fill='#e7f8eb'/><path d='M7.5 12h9M12 7.5v9' stroke-width='2.6'/>"}},
+        {QStringLiteral("Move"), {"#386886", "<path d='M3 12h18M12 3v18M6 9l-3 3 3 3m12-6 3 3-3 3M9 6l3-3 3 3M9 18l3 3 3-3'/>"}},
+        {QStringLiteral("Rotate"), {"#287b77", "<path d='M5 10a7.5 7.5 0 1 1 1 8M3 5l2 5 5-2'/><circle cx='12' cy='12' r='2' fill='#9ed7bf'/>"}},
+        {QStringLiteral("Scale"), {"#386886", "<path d='M4 10V4h6m4 0h6v6m0 4v6h-6M10 14 20 4'/><rect x='4' y='13' width='7' height='7' fill='#b9d1ef'/>"}},
+        {QStringLiteral("Duplicate"), {"#466181", "<rect x='4' y='3' width='12' height='14' rx='1.5' fill='#b9d1ef'/><rect x='8' y='7' width='12' height='14' rx='1.5' fill='#ebf3fc'/>"}},
+        {QStringLiteral("Snap"), {"#386886", "<path d='M4 4h5v9a3 3 0 0 0 6 0V4h5v9a8 8 0 0 1-16 0z' fill='#acd6ee'/><path d='M4 9h5m6 0h5'/>"}},
+        {QStringLiteral("Delete"), {"#a04639", "<path d='M6 7h12l-1 14H7z' fill='#ffede8'/><path d='M4 7h16M9 7V4h6v3m-5 4v6m4-6v6'/>"}},
+        {QStringLiteral("Replace"), {"#287b77", "<path d='M3 8h17l-4-4m4 4-4 4m5 4H4l4 4m-4-4 4-4'/>"}},
+        {QStringLiteral("Play"), {"#1f774c", "<path d='M6 3l15 9-15 9z' fill='#abe0c2'/>"}},
+        {QStringLiteral("MoveEarlier"), {"#466181", "<path d='M12 19V5m-6 6 6-6 6 6' stroke-width='2.2'/>"}},
+        {QStringLiteral("MoveLater"), {"#466181", "<path d='M12 5v14m-6-6 6 6 6-6' stroke-width='2.2'/>"}},
         {QStringLiteral("AreaMerge"), {"#216581", "<path d='M3 4h10v6h8v10H10v-6H3z' fill='#c9eaf6'/><path d='M10 10h3v4h-3z' fill='#64afce' stroke='none'/><path d='M6 7l3 3m6 4 3 3'/>"}},
         {QStringLiteral("AreaRemove"), {"#a04639", "<circle cx='12' cy='12' r='9' fill='#ffede8'/><path d='M7.5 12h9' stroke-width='2.6'/>"}},
         {QStringLiteral("BoundaryDraw"), {"#89561a", "<path d='M3 21l1.5-6L17 2.5a1 1 0 0 1 1.5 0l3 3a1 1 0 0 1 0 1.5L9 19.5z' fill='#ffda81'/><path d='m14.5 5 4.5 4.5M4.5 15 9 19.5'/><path d='m3 21 2.5-.6-1.9-1.9z' fill='#89561a'/>"}},
@@ -325,6 +345,13 @@ QIcon Appearance::recordIcon(const QString &type) {
         {QStringLiteral("BoundaryCancel"), {"#b43234", "<path d='M5.5 5.5l13 13m0-13-13 13' stroke-width='3'/>"}},
         {QStringLiteral("MapFit"), {"#395f89", "<path d='M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5' stroke-width='2.2'/><rect x='7.5' y='8.5' width='9' height='7' rx='1' fill='#d1e5fa'/>"}},
         {QStringLiteral("RegionColors"), {"#5d547c", "<path d='M12 3a9 9 0 1 0 0 18c1.8 0 2.3-1.4 1.7-2.7-1-2.2.1-3.6 2.3-3.6h1.7c2.4 0 3.8-1.5 3.5-4A9.2 9.2 0 0 0 12 3z' fill='#f4f4f4'/><g stroke='none'><circle cx='7.4' cy='14.2' r='1.8' fill='#257fb5'/><circle cx='8' cy='8.6' r='1.8' fill='#268c52'/><circle cx='13.1' cy='7' r='1.8' fill='#db8c20'/><circle cx='17.2' cy='10.2' r='1.8' fill='#c34443'/></g>"}},
+        {QStringLiteral("Navigate"), {"#395f89", "<path d='M4 3l16.5 10-7 1.1 3.2 6-3.5 1.6-3.1-6-4.3 4z' fill='#d1e5fa'/>"}},
+        {QStringLiteral("MaskErase"), {"#974440", "<path d='m3 14 11-11 7 7-10 10H8z' fill='#fbe2dc'/><path d='m8 9 6-6 7 7-6 6z' fill='#efa094'/><path d='M10 20h11'/>"}},
+        {QStringLiteral("MaskSmooth"), {"#25766a", "<path d='M3 9q4-5 9-1t9-1v7q-4 5-9 1t-9 1z' fill='#abe0c2'/><path d='M3 12.5q4-5 9-1t9-1'/>"}},
+        {QStringLiteral("MaskRound"), {"#5d547c", "<circle cx='12' cy='12' r='8.5' fill='#f1eafb'/><circle cx='12' cy='12' r='5' fill='#b9b2df' stroke='none'/>"}},
+        {QStringLiteral("MaskFill"), {"#89561a", "<path d='M3 13 13 3l7 7-10 10z' fill='#fff0d3'/><path d='M3 13h14l-7 7z' fill='#ffda81'/><path d='m5 3 7 7'/><path d='M20 14q-4 7 0 7t0-7z' fill='#84c5df' stroke='#236a83'/>"}},
+        {QStringLiteral("MaskInvert"), {"#4e528b", "<circle cx='12' cy='12' r='9' fill='#f1eafb'/><path d='M12 3a9 9 0 0 1 0 18z' fill='#4e528b'/>"}},
+        {QStringLiteral("MaskReset"), {"#386886", "<path d='M3 10a9 9 0 1 1 2 8M3 4v6h6'/><path d='m13 8 5 5-5 5-5-5z' fill='#9ed7bf'/>"}},
         {QStringLiteral("RegionBrush"), {"#4e528b", "<path d='M9 12 18.5 3c1.7-1.5 4 1 2.5 2.7L13 16z' fill='#d6d3fa'/><path d='M9 12c-6.5.2-2.5 5.6-6.8 8.3 6.2 1.8 10.1-.4 10.8-4.3z' fill='#84c5df'/><path d='m12 9.3 3.3 3.3'/>"}},
         {QStringLiteral("Landscape"), {"#356947", "<path d='M2 19h20M2 15l4-6 4 5 3-3 5 4' fill='#dcf4ce'/><path d='m12 13 6-10 3 2-7 9-4 2z' fill='#f1d89b'/>"}},
         {QStringLiteral("Grid"), {"#60618a", "<path d='M3 4h18v16H3zM9 4v16m6-16v16M3 12h18'/><path fill='#b9ccf4' d='M9 4h6v8H9z'/>"}},

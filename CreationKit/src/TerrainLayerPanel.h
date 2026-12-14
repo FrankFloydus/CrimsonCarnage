@@ -13,6 +13,7 @@ class QLineEdit;
 class QPushButton;
 class QTabWidget;
 class QTreeWidget;
+class QToolButton;
 
 class TerrainLayerPanel final : public QWidget {
     Q_OBJECT
@@ -25,6 +26,7 @@ public:
 signals:
     void commandRequested(const QJsonObject &request);
     void regionsRequested();
+    void paintTargetRequested(const QString &key);
 
 private:
     void hideEvent(QHideEvent *event) override;
@@ -49,18 +51,22 @@ private:
     bool refreshTargets_ = false;
     bool refreshLayers_ = false;
     bool updating_ = false;
+    bool paletteBlocked_ = false;
+    QToolButton *showLayer_;
+    QToolButton *useForPaint_;
     QTabWidget *tabs_;
     QLabel *status_;
     QWidget *materials_;
 
     QTreeWidget *targets_;
     TerrainTextureThumbnail *thumbnail_;
+    TerrainTextureThumbnail *candidate_;
     QComboBox *picker_;
-    QPushButton *add_;
-    QPushButton *replace_;
-    QPushButton *remove_;
-    QPushButton *earlier_;
-    QPushButton *later_;
+    QToolButton *add_;
+    QToolButton *replace_;
+    QToolButton *remove_;
+    QToolButton *earlier_;
+    QToolButton *later_;
     QWidget *targetSettings_;
     QComboBox *blend_;
     QComboBox *group_;
@@ -70,10 +76,10 @@ private:
     QWidget *stack_;
     QTreeWidget *rows_;
     QCheckBox *combined_;
-    QPushButton *up_;
-    QPushButton *down_;
-    QPushButton *delete_;
-    QPushButton *collapse_;
+    QToolButton *up_;
+    QToolButton *down_;
+    QToolButton *delete_;
+    QToolButton *collapse_;
     QLineEdit *name_;
     QCheckBox *visible_;
     QCheckBox *locked_;

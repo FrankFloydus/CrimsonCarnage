@@ -132,7 +132,8 @@ func _weather_material(source: Material, wind: Vector4, speed: float, lighting: 
 		return source
 	if converted.has(source):
 		return converted[source]
-	var material := WeatherMaterial3D.new()
+	var material := DreadMaterial3D.new()
+	material.set_meta(&"dread_material_type", "Foliage")
 	material.resource_name = source.resource_name
 	for property in source.get_property_list():
 		var property_name: StringName = property.name
@@ -144,8 +145,22 @@ func _weather_material(source: Material, wind: Vector4, speed: float, lighting: 
 	if material.has_method(&"set_foliage_wind"):
 		material.call(&"set_foliage_wind", wind)
 		material.call(&"set_foliage_wind_speed", speed)
-	converted[source] = material
-	return material
+	# Keep authored changes on reimport. The source folder separates families
+	# whose GLTF materials have the same generic surface names.
+	var base := get_source_file().get_basename().replace("res://models/", "res://materials/")
+	var slot := material.resource_name.to_snake_case().validate_filename().replace(" ", "_")
+	if slot.is_empty():
+		slot = "surface_%d" % converted.size()
+	var path := base + "_" + slot + ".tres"
+	if not FileAccess.file_exists(path):
+		var error := DirAccess.make_dir_recursive_absolute(base.get_base_dir())
+		if error == OK:
+			error = ResourceSaver.save(material, path)
+		if error != OK:
+			push_error("Cannot extract plant material %s: %s" % [path, error_string(error)])
+	var linked := load(path) as Material if FileAccess.file_exists(path) else null
+	converted[source] = linked if linked else material
+	return converted[source]
 
 
 func _apply_authored_lods(node: Node, data: Resource) -> bool:

@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" load_steps=2 format=3]
+[gd_resource type="DreadMaterial3D" load_steps=2 format=3]
 
 [ext_resource type="Texture2D" path="res://textures/vegetation/plants/shrub/shrub_01_cards_A.png" id="1_alpha"]
 
@@ -8,3 +8,4 @@ transparency = 2
 alpha_scissor_threshold = 0.47
 cull_mode = 2
 albedo_texture = ExtResource("1_alpha")
+metadata/dread_material_type = "Foliage"

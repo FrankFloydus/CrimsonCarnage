@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AuthoringNumberBox.h"
+#include "Appearance.h"
 #include "PreviewWeatherState.h"
 
 #include <QCheckBox>
@@ -30,7 +31,7 @@ class PreviewEnvironmentPanel final : public QWidget {
 public:
     explicit PreviewEnvironmentPanel(QWidget *parent = nullptr) : QWidget(parent) {
         setObjectName(QStringLiteral("previewEnvironment"));
-        setToolTip(label("Lighting changes apply to the preview session. Shift+right-drag over the view to rotate the light without moving the camera."));
+        setToolTip(label("Lighting changes apply to the preview session. Hold Shift before right-drag to scrub local time without moving the camera. Studio Lighting rotates the light instead."));
         setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
         layout_ = new QVBoxLayout(this);
         layout_->setContentsMargins(0, 0, 0, 0);
@@ -49,7 +50,7 @@ public:
         lighting_ = new QComboBox(this);
         lighting_->setObjectName(QStringLiteral("previewLightingMode"));
         lighting_->setAccessibleName(label("Lighting mode"));
-        lighting_->setToolTip(label("Choose project weather or neutral studio lighting. Shift+right-drag rotates the light."));
+        lighting_->setToolTip(label("Choose project weather or neutral studio lighting. Hold Shift before right-drag to scrub local time or rotate the studio light. Press Shift after starting flight to accelerate."));
         lighting_->addItem(label("Weather System"), QStringLiteral("weather"));
         lighting_->addItem(label("Studio Lighting"), QStringLiteral("studio"));
         quickRow_->addWidget(lighting_);
@@ -90,6 +91,7 @@ public:
         timeValue_->setObjectName(QStringLiteral("previewTimeValue"));
         timeValue_->setDisplayFormat(QStringLiteral("HH:mm"));
         timeValue_->setKeyboardTracking(false);
+        timeValue_->setButtonSymbols(QAbstractSpinBox::NoButtons);
         timeValue_->setToolTip(timeHelp);
         timeValue_->setAccessibleName(label("Preview time"));
         timeRow->setFocusProxy(timeValue_);
@@ -111,7 +113,7 @@ public:
 
         advanced_ = new QToolButton(this);
         advanced_->setObjectName(QStringLiteral("previewEnvironmentOverrides"));
-        advanced_->setAccessibleName(label("Preview lighting controls"));
+        Appearance::iconButton(advanced_,"Environment",label("Preview lighting controls"));
         advanced_->setPopupMode(QToolButton::InstantPopup);
         advanced_->setToolTip(label("Adjust the preview's manual Sun and Wind, or the studio key light."));
         quickRow_->addStretch(1);
@@ -208,6 +210,15 @@ public:
             studioAzimuth_->setValue(snapshot.value(QStringLiteral("studio_azimuth")).toDouble(studioAzimuth_->value()));
             studioElevation_->setValue(snapshot.value(QStringLiteral("studio_elevation")).toDouble(studioElevation_->value()));
         } else if (mode == QStringLiteral("weather")) {
+            const int minutes = snapshot.value(QStringLiteral("time_minutes")).toInt(-1);
+            if (minutes >= 0 && minutes < 1440 && !time_->isSliderDown()) {
+                if (source_->currentIndex() == 0) {
+                    // Scrubbing is a local override. Keep the current global weather.
+                    hasLocalWeather_ = false;
+                    source_->setCurrentIndex(1);
+                }
+                time_->setValue(minutes);
+            }
             manualSun_->setChecked(snapshot.value(QStringLiteral("manual_sun")).toBool(manualSun_->isChecked()));
             sunAzimuth_->setValue(snapshot.value(QStringLiteral("sun_azimuth")).toDouble(sunAzimuth_->value()));
             sunElevation_->setValue(snapshot.value(QStringLiteral("sun_elevation")).toDouble(sunElevation_->value()));
@@ -284,7 +295,7 @@ private:
         const bool studio = lighting_->currentData().toString() == QStringLiteral("studio");
         studioOptions_->setVisible(studio);
         weatherOptions_->setVisible(!studio);
-        advanced_->setText(studio ? label("Studio Light") : label("Sun / Wind"));
+        advanced_->setToolTip(studio ? label("Studio Light") : label("Sun / Wind"));
         weatherControls_->setVisible(!studio && source_->currentIndex() != 0);
         arrangeWeatherFields();
     }

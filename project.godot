@@ -10,8 +10,9 @@ config_version=5
 
 [application]
 
+run/main_scene="res://scenes/levels/test.tscn"
+
 config/name="Dread Origin"
-run/main_scene="res://scenes/levels/passo_nord.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://branding/dread_origin.png"
 

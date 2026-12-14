@@ -75,7 +75,16 @@ void ContentBridge::submit(const WorkspacePaths &paths, const QJsonObject &reque
     const auto action = request.value(QStringLiteral("action")).toString();
     const bool terrainOperation = action == QStringLiteral("create_worldspace") ||
             action == QStringLiteral("region_generate") || action == QStringLiteral("region_publish");
-    timeout_.start(terrainOperation ? 60 * 60 * 1000 : 60000);
+    const bool materialBake = action == "material_batch_item" || action == "foliage_atlas" ||
+            action == QStringLiteral("model_stack_save") || action == QStringLiteral("model_stack_export");
+    if (materialBake) {
+        timeoutMessage_ = tr("Material stack bake timed out after one hour. Reload the model before retrying.");
+    } else if (terrainOperation) {
+        timeoutMessage_ = tr("Terrain operation timed out after one hour. Refresh the world before retrying.");
+    } else {
+        timeoutMessage_ = tr("Godot did not finish the request within one minute.");
+    }
+    timeout_.start(materialBake || terrainOperation ? 60 * 60 * 1000 : 60000);
     process_.start();
 }
 
@@ -86,8 +95,7 @@ void ContentBridge::readResponse(int exitCode, QProcess::ExitStatus exitStatus) 
     const QString diagnostics = QString::fromUtf8(process_.readAllStandardError()).trimmed();
     process_.readAllStandardOutput();
     if (timedOut_) {
-        complete(failure(timeout_.interval() == 60000 ? tr("Godot did not finish the request within one minute.")
-                                                       : tr("Terrain operation timed out after one hour. Refresh the world before retrying.")));
+        complete(failure(timeoutMessage_));
         return;
     }
 

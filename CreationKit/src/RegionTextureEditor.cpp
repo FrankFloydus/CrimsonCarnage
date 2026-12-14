@@ -288,7 +288,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     layout->addWidget(rules_);
     tree_ = new RuleTree(rules_);
     tree_->setObjectName(QStringLiteral("regionTextures"));
-    tree_->setHeaderLabels({tr("Texture Set"), tr("Density")});
+    tree_->setHeaderLabels({tr("Material"), tr("Density")});
     tree_->setIndentation(16);
     tree_->setUniformRowHeights(true);
     tree_->setExpandsOnDoubleClick(false);
@@ -297,7 +297,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     tree_->setMinimumHeight(118);
     tree_->setMaximumHeight(148);
     AuthoringTree::configure(tree_, {242, 95});
-    tree_->setToolTip(tr("Click a thumbnail to preview the albedo. Double-click a name to open its Texture Set. Right-click to replace it or edit the tree. Sorting changes only this view. Up to 16 rules per region."));
+    tree_->setToolTip(tr("Click a thumbnail to preview the albedo. Double-click a name to open its Material. Right-click to replace it or edit the tree. Sorting changes only this view. Up to 16 rules per region."));
     rules->addWidget(tree_);
     auto *actions = new QHBoxLayout;
     actions->setSpacing(3);
@@ -341,14 +341,14 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     material_->completer()->setFilterMode(Qt::MatchContains);
     material_->lineEdit()->setClearButtonEnabled(true);
     material_->lineEdit()->setAcceptDrops(false);
-    material_->setToolTip(tr("Choose a saved Texture Set or drop one here from the Object Window. Each rule needs a texture."));
+    material_->setToolTip(tr("Choose a saved Material or drop one here from the Object Window. Each rule needs a texture."));
     auto *resource = new QHBoxLayout;
     resource->setSpacing(5);
     resource->addWidget(material_, 1);
     open_ = new QPushButton(tr("Open"), details_);
     open_->setObjectName("regionOpenTextureSet");
     open_->setAutoDefault(false);
-    open_->setToolTip(tr("Open this shared Texture Set in the material editor."));
+    open_->setToolTip(tr("Open this shared Material in the material editor."));
     open_->setFixedWidth(open_->fontMetrics().horizontalAdvance(open_->text()) + 20);
     resource->addWidget(open_);
     auto *previewRule = makeRegionRulePreviewButton(details_, "regionTexturePreviewRule",
@@ -357,7 +357,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     connect(previewRule, &QToolButton::clicked, this, [this] {
         if (previewRuleRequested) previewRuleRequested(selectedRuleIndex());
     });
-    auto *materialLabel = new QLabel(tr("Texture Set"), details_);
+    auto *materialLabel = new QLabel(tr("Material"), details_);
     materialLabel->setToolTip(material_->toolTip());
     materialLabel->setBuddy(material_);
     details->addRow(materialLabel, resource);
@@ -365,8 +365,8 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     reference_->setObjectName("regionTextureReference");
     reference_->setReadOnly(true);
     reference_->setFrame(false);
-    reference_->setAccessibleName(tr("Texture Set path"));
-    reference_->setPlaceholderText(tr("Choose a Texture Set or drop one here."));
+    reference_->setAccessibleName(tr("Material path"));
+    reference_->setPlaceholderText(tr("Choose a Material or drop one here."));
     reference_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
     reference_->setAcceptDrops(false);
     details->addRow(reference_);
@@ -382,7 +382,7 @@ RegionTextureEditor::RegionTextureEditor(QWidget *parent) : QWidget(parent) {
     connect(tree_, &QTreeWidget::customContextMenuRequested, this, &RegionTextureEditor::showRuleMenu);
     for (QWidget *target : {static_cast<QWidget *>(material_), static_cast<QWidget *>(reference_)}) {
         AssetReferenceDrop::install(target, [this](const AssetReferenceDrop::Asset &asset) {
-            return asset.type == QStringLiteral("Texture Set") && materialRows_.value(asset.path) > 0;
+            return asset.type == QStringLiteral("Material") && materialRows_.value(asset.path) > 0;
         }, [this](const AssetReferenceDrop::Asset &asset) { material_->setCurrentIndex(materialRows_.value(asset.path)); });
     }
     connect(material_->lineEdit(), &QLineEdit::editingFinished, this, [this] {
@@ -622,8 +622,8 @@ void RegionTextureEditor::updateLabel(QTreeWidgetItem *item, int column) {
         item->setData(0, assetRole, index > 0 ? materials_.at(index - 1).toObject() : QJsonObject{});
         tree_->updateIcon(item);
         item->setToolTip(0, index > 0 ? path + tr("\nClick the thumbnail to preview. Double-click the name to edit. Right-click for more actions.") :
-                                      (path + tr("\nDouble-click to choose a Texture Set.")).trimmed());
-        item->setText(0, path.isEmpty() ? tr("Choose a Texture Set…") :
+                                      (path + tr("\nDouble-click to choose a Material.")).trimmed());
+        item->setText(0, path.isEmpty() ? tr("Choose a Material…") :
                       index > 0 ? material_->itemText(index) : tr("Missing · %1").arg(QFileInfo(path).completeBaseName()));
         const auto metrics = tree_->fontMetrics();
         item->setSizeHint(0, QSize(metrics.horizontalAdvance(item->text(0)) + iconSide + 10, qMax(iconSide, metrics.height()) + 4));
@@ -705,8 +705,8 @@ void RegionTextureEditor::showRuleMenu(const QPoint &point) {
             }
         });
     };
-    action("regionRuleOpen", tr("Open Texture Set"), open_->isEnabled(), [this] { openRule(); });
-    action("regionRuleReplace", tr("Replace Texture Set…"), material_->count() > 1, [this] { showTexturePicker(); });
+    action("regionRuleOpen", tr("Open Material"), open_->isEnabled(), [this] { openRule(); });
+    action("regionRuleReplace", tr("Replace Material…"), material_->count() > 1, [this] { showTexturePicker(); });
     menu->addSeparator();
     action("regionRuleUp", tr("Move Up"), up_->isEnabled(), [this] { moveRule(-1); });
     action("regionRuleDown", tr("Move Down"), down_->isEnabled(), [this] { moveRule(1); });
@@ -727,12 +727,12 @@ void RegionTextureEditor::showTexturePicker() {
     auto *layout = new QVBoxLayout(panel);
     auto *search = new QLineEdit(panel);
     search->setObjectName("regionTextureSearch");
-    search->setPlaceholderText(tr("Filter Texture Sets by name or path"));
+    search->setPlaceholderText(tr("Filter Materials by name or path"));
     search->setClearButtonEnabled(true);
     layout->addWidget(search);
     auto *choices = new QListView(panel);
     choices->setObjectName("regionTextureChoices");
-    choices->setAccessibleName(tr("Texture Sets"));
+    choices->setAccessibleName(tr("Materials"));
     choices->setUniformItemSizes(true);
     choices->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     choices->setTextElideMode(Qt::ElideRight);

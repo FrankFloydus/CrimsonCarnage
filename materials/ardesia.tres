@@ -1,8 +1,0 @@
-[gd_resource type="WeatherMaterial3D" format=3 uid="uid://cfpjfsvsrwgo4"]
-
-[ext_resource type="Texture2D" path="res://textures/landscape/tutorial/slate_cliff_A.png" id="1_3n008"]
-
-[resource]
-resource_name = "Ardesia"
-albedo_texture = ExtResource("1_3n008")
-uv1_scale = Vector3(0.2, 0.2, 0.2)

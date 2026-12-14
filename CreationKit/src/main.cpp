@@ -3,6 +3,8 @@
 
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
+#include <QAbstractSpinBox>
+#include <QSlider>
 #include <QApplication>
 #include <QComboBox>
 #include <QCommandLineParser>
@@ -20,7 +22,7 @@
 
 namespace {
 
-class ClosedComboWheelFilter final : public QObject {
+class AuthoringWheelFilter final : public QObject {
     bool eventFilter(QObject *watched, QEvent *event) override {
         if (event->type() != QEvent::Wheel) {
             return false;
@@ -34,13 +36,20 @@ class ClosedComboWheelFilter final : public QObject {
                 }
             }
         }
-        if (!combo || combo->view()->isVisible()) {
-            return false;
+        QWidget *control = combo;
+        if (combo && combo->view()->isVisible()) return false;
+        if (!combo) {
+            // Scroll long property sheets without changing every control under the pointer.
+            control = qobject_cast<QSlider *>(watched);
+            if (!control) control = qobject_cast<QAbstractSpinBox *>(watched);
+            if (!control || control->hasFocus() || control->isAncestorOf(QApplication::focusWidget())) return false;
         }
+        bool inScrollArea = false;
 
         const auto *wheel = static_cast<QWheelEvent *>(event);
-        for (auto *parent = combo->parentWidget(); parent; parent = parent->parentWidget()) {
+        for (auto *parent = control->parentWidget(); parent; parent = parent->parentWidget()) {
             if (auto *area = qobject_cast<QAbstractScrollArea *>(parent)) {
+                inScrollArea = true;
                 auto *viewport = area->viewport();
                 QWheelEvent scroll(viewport->mapFromGlobal(wheel->globalPosition()), wheel->globalPosition(),
                                    wheel->pixelDelta(), wheel->angleDelta(), wheel->buttons(), wheel->modifiers(),
@@ -56,6 +65,7 @@ class ClosedComboWheelFilter final : public QObject {
                 break;
             }
         }
+        if (!combo && !inScrollArea) return false;
         event->accept();
         return true;
     }
@@ -92,8 +102,8 @@ int main(int argc, char **argv) {
     SetCurrentProcessExplicitAppUserModelID(L"DreadOrigin.CreationKit");
 #endif
     QApplication application(argc, argv);
-    ClosedComboWheelFilter comboWheelFilter;
-    application.installEventFilter(&comboWheelFilter);
+    AuthoringWheelFilter authoringWheelFilter;
+    application.installEventFilter(&authoringWheelFilter);
     QLocale::setDefault(QLocale::c());
     application.setApplicationName(QStringLiteral("Dread Creation Kit"));
     application.setApplicationVersion(QStringLiteral("0.1.0"));

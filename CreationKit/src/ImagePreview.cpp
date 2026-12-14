@@ -152,7 +152,7 @@ ImagePreview::ImagePreview(QWidget *parent, Mode mode) : QWidget(parent) {
     details_->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     details_->setWordWrap(true);
     details_->setToolTip(tr("Decoded pixel dimensions and image format."));
-    tools->addWidget(details_, 1);
+    tools->addStretch();
     layout->addLayout(tools);
 
     view_ = new QStackedWidget(this);
@@ -171,6 +171,10 @@ ImagePreview::ImagePreview(QWidget *parent, Mode mode) : QWidget(parent) {
     if (mode == Mode::MaterialMap) {
         canvas_->setUvTransform({1, 1}, {});
     }
+    auto *channels = new QHBoxLayout;
+    channels->addWidget(canvas_->createChannelBar(this));
+    channels->addWidget(details_, 1);
+    layout->addLayout(channels);
     view_->addWidget(canvas_);
     layout->addWidget(view_, 1);
     connect(fit_, &QAbstractButton::clicked, canvas_, &TextureCanvas::fitImage);

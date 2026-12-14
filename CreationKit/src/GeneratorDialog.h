@@ -16,29 +16,45 @@ class QComboBox;
 class QDoubleSpinBox;
 class QFormLayout;
 class QLabel;
+class QLineEdit;
+class MaterialStackPane;
 class PreviewEnvironmentPanel;
 class PreviewViewport;
 class QPushButton;
 class QSlider;
 class QSpinBox;
+class QTabWidget;
 class QToolButton;
 class QVBoxLayout;
 
 class GeneratorDialog final : public QDialog, public KitSaveParticipant {
 public:
     GeneratorDialog(const WorkspacePaths &paths, const QString &kind, QWidget *parent = nullptr,
-            const QString &assetPath = {});
+            const QString &assetPath = {}, const QString &surface = {});
     ~GeneratorDialog() override;
     void inspectAsset(const QString &kind, const QString &assetPath, const QString &displayName);
+    void refreshModel(const QString &model);
+    void flushPaint() { readStackPaint(); }
+    std::function<void(const QString &)> inspectMask;
     bool previewFailed() const { return failed_; }
-    // A generator preview has no persistent target. Only Save Asset or a
-    // collision command explicitly initiated by the user can publish it.
-    bool hasUnsavedChanges() const override { return false; }
+    bool hasUnsavedChanges() const override;
     bool isSaving() const override;
     void saveChanges(SaveResult done) override;
-    void discardChanges() override {}
+    void discardChanges() override;
     void reject() override;
     std::function<void(const QString &path, const QString &beforeRevision, const QString &afterRevision)> assetSaved;
+    std::function<void()> materialSlotsChanged;
+    QWidget *takeInspector() const;
+    MaterialStackPane *materialStack() const { return materialStack_; }
+    void publishLayers(SaveResult done);
+    void setBaseDraft(const QJsonObject &draft);
+    QJsonObject baseDraft_;
+    std::function<void(const QString &)> surfaceFocused;
+    void listBaseSurfaces(QComboBox &combo) const;
+    void focusMaterialSurface(const QString &id);
+    QString focusedMaterialSurface() const;
+    std::function<void(const QJsonObject &surface, const QString &model, const QString &kind)> openMaterial;
+    std::function<void(const QString &path)> assetPublished;
 
 protected:
     bool event(QEvent *event) override;
@@ -54,7 +70,23 @@ private:
 
     bool isInspection() const;
     void buildInspection(QVBoxLayout &layout);
+    void buildStackPane();
+    QJsonObject mountainLayers(bool editing) const;
+    QString generatedFilename() const;
+    QString generatedPath() const;
+    void checkPaintAfterShapeChange();
     void updateAssetInfo(const QJsonObject &result);
+    void buildMaterialSlots(QVBoxLayout &layout, QWidget *sidebar);
+    void updateMaterialSlots(const QJsonObject &result);
+    void updateMaterialActions();
+    void changeMaterialSlot(const QString &path);
+    void saveMaterialSlots();
+    void saveMaterialStack();
+    void exportMaterialStack();
+    bool stackTabActive() const;
+    void readStackPaint();
+    void queueStackPreview();
+    QJsonObject selectedMaterialSlot() const;
     void updateCollisionState(const QJsonObject &result);
     void saveCollision(const QString &operation);
     void start();
@@ -108,6 +140,20 @@ private:
     int inheritedCollisions_ = 0;
     QString collisionRevision_;
     ContentBridge collisionBridge_;
+    const QString targetSlot_;
+    QJsonArray materialSlots_;
+    QJsonObject materialDraft_;
+    QJsonObject previewGeometry_;
+    QString materialRevision_;
+    bool materialDraftDirty_ = false;
+    bool materialSaving_ = false;
+    bool stackPreviewDirty_ = false;
+    bool brushDirty_ = false;
+    qint64 lastStroke_ = 0;
+    bool stackExporting_ = false;
+    bool shapeChangePrompt_ = false;
+    QTabWidget *inspectorTabs_ = nullptr;
+    MaterialStackPane *materialStack_ = nullptr;
     QList<SaveResult> saveResults_;
 
     PreviewViewport *integratedPreview_ = nullptr;
@@ -117,6 +163,8 @@ private:
     PreviewEnvironmentPanel *previewSettings_ = nullptr;
     QComboBox *previewChannel_ = nullptr;
     QComboBox *preset_ = nullptr;
+    QComboBox *outputFormat_ = nullptr;
+    QLineEdit *assetFilename_ = nullptr;
     QSpinBox *seed_ = nullptr;
     std::array<QDoubleSpinBox *, 3> dimensions_{};
     QToolButton *dimensionLink_ = nullptr;
@@ -135,13 +183,21 @@ private:
     QLabel *assetType_ = nullptr;
     QLabel *assetMeshes_ = nullptr;
     QLabel *assetCollisions_ = nullptr;
+    QComboBox *materialSlot_ = nullptr;
+    QLabel *materialPath_ = nullptr;
+    QLabel *materialStatus_ = nullptr;
+    QPushButton *openMaterial_ = nullptr;
+    QPushButton *assignMaterial_ = nullptr;
+    QPushButton *restoreMaterial_ = nullptr;
+    QPushButton *saveMaterials_ = nullptr;
+    QPushButton *discardMaterials_ = nullptr;
     QLabel *collisionStatus_ = nullptr;
     QCheckBox *showCollision_ = nullptr;
     QComboBox *collisionShape_ = nullptr;
     QPushButton *generateCollision_ = nullptr;
     QPushButton *removeCollision_ = nullptr;
     QPushButton *restoreCollision_ = nullptr;
-    QPushButton *reloadModel_ = nullptr;
-    QPushButton *reset_ = nullptr;
+    QToolButton *reloadModel_ = nullptr;
+    QToolButton *reset_ = nullptr;
     QPushButton *save_ = nullptr;
 };

@@ -2,6 +2,8 @@
 #include "WorldObjectPanel.h"
 
 #include <QApplication>
+#include <QToolButton>
+#include <QLabel>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QCompleter>
@@ -18,7 +20,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     QList<QJsonObject> commands;
     WorldObjectPanel panel(nullptr, [&](const QJsonObject &r) { commands.append(r); });
-    const auto button = [&](const char *name) { return panel.findChild<QPushButton *>(name); };
+    const auto button = [&](const char *name) { return panel.findChild<QAbstractButton *>(name); };
     auto *base = panel.findChild<QComboBox *>("propBaseObject");
     auto *align = panel.findChild<QCheckBox *>("propAlign");
     auto *edits = panel.findChild<QComboBox *>("propGeneratedEdits");
@@ -38,6 +40,10 @@ int main(int argc, char **argv) {
     panel.apply(state);
     panel.show();
     QApplication::processEvents();
+    for (auto *b : {thin, restore, add, button("propGizmoMove"), button("propDuplicate"), button("propSnap")}) {
+        auto *action = qobject_cast<QToolButton *>(b);
+        REQUIRE(action && !action->icon().isNull() && !action->accessibleName().isEmpty() && action->autoRaise());
+    }
     REQUIRE(!edits->isVisible() && !radius->isVisible() && !add->isEnabled());
     REQUIRE(panel.findChild<QGroupBox *>()->title() == "Regional object");
     panel.findChild<QDoubleSpinBox *>("prop_x")->setValue(12.0);
@@ -50,6 +56,7 @@ int main(int argc, char **argv) {
     state["object_brush"] = "exclude";
     state["objects_dirty"] = true;
     panel.apply(state);
+    REQUIRE(panel.findChild<QLabel *>("propBrushModeLabel")->text() == thin->text());
     REQUIRE(thin->isChecked() && radius->isVisible() && stop->isVisible() && save->isEnabled());
     REQUIRE(!button("propPlace")->isEnabled() && !button("propGizmoMove")->isEnabled() && !align->isEnabled());
     panel.activateGizmo(0);

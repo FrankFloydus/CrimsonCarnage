@@ -22,7 +22,7 @@ public:
     explicit MaterialPreviewPane(const WorkspacePaths &paths, QWidget *parent = nullptr, Mode mode = Mode::Material);
     ~MaterialPreviewPane() override;
 
-    void setMaterial(const QString &path, const QString &revision, const QJsonArray &fields, const QStringList &thumbnails);
+    void setMaterial(const QString &path, const QString &revision, const QJsonObject &data, const QStringList &thumbnails);
     void setAutoMaterial(const QJsonObject &data);
     void setPreviewModel(const QString &path, const QString &name);
 

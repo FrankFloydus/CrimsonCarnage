@@ -1,5 +1,6 @@
 // Standalone Qt test with -fno-access-control and the offscreen platform.
-// Only read the catalogue. Synthetic records live in the table model.
+// A temporary mountain tests catalogue refresh. Synthetic thumbnails live in the table model.
+#include <QTemporaryFile>
 #include "MainWindow.h"
 #include "EnvironmentDialog.h"
 #include "PreviewWeatherState.h"
@@ -58,13 +59,26 @@ int main(int argc, char **argv) {
     window.firstWorldRead_ = false;
     window.objectWindow_->show();
     CHECK(until([&] { return !window.busy_; }));
+    {
+        QTemporaryFile mountain(game + "/models/environment/mountains/catalogue_XXXXXX.tscn");
+        CHECK(mountain.open());
+        CHECK(mountain.write("[gd_scene format=3]\n[node name=\"CatalogueFixture\" type=\"Node3D\"]\n") > 0);
+        const auto path = QStringLiteral("res://models/environment/mountains/") + QFileInfo(mountain).fileName();
+        mountain.close();
+        window.search_->setText("no match 594a");
+        window.editedOnly_->setChecked(true);
+        window.focusPublishedRecord("Static", path, QFileInfo(path).completeBaseName());
+        window.refresh();
+        CHECK(until([&] { return !window.busy_ && window.selectedRecord() && window.selectedRecord()->path == path; }));
+        CHECK(window.currentType_ == "Static" && !window.editedOnly_->isChecked() && window.search_->text().isEmpty());
+    }
     QString png;
     QString surface;
     for (const auto &record : std::as_const(window.records_)) {
         if (record.type == "Texture" && record.path.endsWith(".png") && png.isEmpty()) {
             png = record.path;
         }
-        if (record.type == "Texture Set" && surface.isEmpty()) {
+        if (record.type == "Material" && surface.isEmpty()) {
             surface = record.path;
         }
     }
@@ -128,13 +142,13 @@ int main(int argc, char **argv) {
         auto *dialog = table->findChild<QDialog *>("imagePreviewDialog");
         return dialog && dialog->isVisible();
     };
-    for (const QString &type : {QStringLiteral("Texture"), QStringLiteral("Image"),
-                                QStringLiteral("Texture Set"), QStringLiteral("Material")}) {
+    for (int i = 0; i < 4; ++i) {
+        const QString type = i == 0 ? "Texture" : i == 1 ? "Image" : "Material";
         const bool image = type == "Texture" || type == "Image";
-        const bool lazy = type == "Texture Set";
+        const bool lazy = i == 2;
         const QString path = image ? png : surface;
         QJsonObject metadata;
-        if (type == "Material") {
+        if (!lazy && type == "Material") {
             metadata.insert("albedo_color", QJsonArray{0.25, 0.6, 0.9, 1.0});
         }
         change(type, path, metadata);
@@ -151,7 +165,7 @@ int main(int argc, char **argv) {
         if (image) {
             CHECK(until([&] { return !service.icon({{"albedo", path}}).isNull(); }));
         }
-        if (type == "Material") {
+        if (!lazy && type == "Material") {
             const auto shot = table->viewport()->grab();
             const auto center = table->visualRect(model->index(0, preview)).center() * shot.devicePixelRatio();
             const QColor expected = MaterialThumbnails::baseColor(metadata.value("albedo_color").toArray());

@@ -85,7 +85,7 @@ QVector<MetadataValue> metadataValues(const QString &type, const QJsonObject &me
         return {reference("family"), reference("asset_kind")};
     }
     if (type == QStringLiteral("Image") || type == QStringLiteral("Texture") ||
-            type == QStringLiteral("Texture Set") || type == QStringLiteral("Material")) {
+            type == QStringLiteral("Material")) {
         return {reference("resource_type"), reference("format")};
     }
     if (type == QStringLiteral("Weather Sound Layer")) {
@@ -134,7 +134,7 @@ bool RecordTableModel::matches(const Record &record, const QString &filter) {
         return true;
     }
     if (record.type == QStringLiteral("Texture") || record.type == QStringLiteral("Image") ||
-            record.type == QStringLiteral("Texture Set") || record.type == QStringLiteral("Material")) {
+            record.type == QStringLiteral("Material")) {
         return record.metadata.value(QStringLiteral("resource_type")).toString().contains(filter, Qt::CaseInsensitive)
                 || record.metadata.value(QStringLiteral("format")).toString().contains(filter, Qt::CaseInsensitive);
     }

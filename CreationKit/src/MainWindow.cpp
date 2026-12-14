@@ -47,6 +47,9 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QProgressDialog>
+#include <QScrollBar>
+#include <memory>
 #include <QMimeData>
 #include <QPushButton>
 #include <QScreen>
@@ -82,7 +85,6 @@ constexpr auto staticType = "Static";
 constexpr auto worldObjectsType = "World Objects";
 constexpr auto imageType = "Image";
 constexpr auto textureType = "Texture";
-constexpr auto textureSetType = "Texture Set";
 constexpr auto materialType = "Material";
 constexpr auto sidebarSettingsKey = "object_window/sidebar";
 constexpr auto editedOnlySettingsKey = "object_window/edited_only";
@@ -113,7 +115,7 @@ bool isImageRecord(const QString &type) {
 }
 
 bool isMaterialRecord(const QString &type) {
-    return type == QString::fromLatin1(textureSetType) || type == QString::fromLatin1(materialType);
+    return type == QString::fromLatin1(materialType);
 }
 
 bool canDuplicateRecord(const QString &type) {
@@ -336,6 +338,7 @@ protected:
     }
 
     void startDrag(Qt::DropActions) override {
+        if (selectionModel()->selectedRows().size() > 1) return;
         auto *drag = records->createDrag(this, currentIndex());
         if (!drag) {
             return;
@@ -678,7 +681,7 @@ void MainWindow::buildUi() {
     saveProject->setToolTip(tr("Save all edited records, materials, environments, terrain, objects and regions (Ctrl+S)."));
     createWorldAction_ = file->addAction(tr("New &Worldspace..."), this, [this] { showWorldspaces(); });
     createWorldAction_->setIcon(Appearance::recordIcon(QStringLiteral("World")));
-    createWorldAction_->setToolTip(tr("Create a new world with a terrain grid and a palette of texture sets."));
+    createWorldAction_->setToolTip(tr("Create a new world with a terrain grid and a palette of materials."));
     importAudioAction_ = file->addAction(tr("&Import Sound Clips..."), this, [this] { browseImport(AssetImport::Kind::SoundClip); });
     importAudioAction_->setToolTip(tr("Copy WAV, OGG or MP3 files into the game and import them in Godot."));
     file->addSeparator();
@@ -870,9 +873,8 @@ void MainWindow::buildUi() {
     auto *miscellaneous = new QTreeWidgetItem(objects_, {tr("Miscellaneous")});
     miscellaneous->setIcon(0, Appearance::recordIcon(QStringLiteral("Objects")));
     category(miscellaneous, tr("Image"), QString::fromLatin1(imageType))->setToolTip(0, tr("Project images available as Texture Lab references."));
-    category(miscellaneous, tr("Material"), QString::fromLatin1(materialType))->setToolTip(0, tr("Shader-based resources and their assigned maps."));
+    category(miscellaneous, tr("Material"), QString::fromLatin1(materialType))->setToolTip(0, tr("Edit surface maps, material types, shaders and weather response."));
     category(miscellaneous, tr("Texture"), QString::fromLatin1(textureType))->setToolTip(0, tr("Texture maps available to game materials."));
-    category(miscellaneous, tr("Texture Set"), QString::fromLatin1(textureSetType))->setToolTip(0, tr("Editable sets of material maps and surface settings."));
 
     auto *worldData = new QTreeWidgetItem(objects_, {tr("World Data")});
     worldData->setIcon(0, Appearance::recordIcon(QStringLiteral("World")));
@@ -985,12 +987,38 @@ void MainWindow::buildUi() {
     statusBar()->addPermanentWidget(project_);
     statusBar()->addPermanentWidget(count_);
 
-    connect(objects_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *current) {
-        if (current) {
-            currentType_ = current->data(0, Qt::UserRole).toString();
-            refillTable();
+    connect(objects_, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem *current, QTreeWidgetItem *previous) {
+        if (!current) return;
+        auto key = [](QTreeWidgetItem *item) {
+            return item->data(0, Qt::UserRole).toString() + "|" + item->data(0, objectCategoryRole).toString()
+                    + "|" + item->text(0);
+        };
+        if (previous) {
+            CategoryView view{search_->text(), table_->currentIndex().data(RecordTableModel::PathRole).toString(),
+                    {}, table_->verticalScrollBar()->value()};
+            for (const auto &index : table_->selectionModel()->selectedRows())
+                view.selected.append(index.data(RecordTableModel::PathRole).toString());
+            categoryViews_.insert(key(previous), view);
+        }
+        const auto view = categoryViews_.value(key(current));
+        const QSignalBlocker block(search_);
+        search_->setText(preferredPath_.isEmpty() ? view.filter : QString());
+        currentType_ = current->data(0, Qt::UserRole).toString();
+        const bool restoring = preferredPath_.isEmpty();
+        if (restoring) preferredPath_ = view.current;
+        refillTable();
+        if (restoring) {
+            preferredPath_.clear();
+            QItemSelection selection;
+            for (const auto &path : view.selected) {
+                const auto index = recordModel_->findPath(path);
+                if (index.isValid()) selection.select(index, index);
+            }
+            if (!selection.isEmpty()) table_->selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+            table_->verticalScrollBar()->setValue(view.scroll);
         }
     });
+    connect(table_->selectionModel(), &QItemSelectionModel::selectionChanged, this, &MainWindow::updateObjectCount);
     connect(search_, &QLineEdit::textChanged, this, &MainWindow::refillTable);
     connect(editedOnly_, &QCheckBox::toggled, this, [this](bool checked) {
         QSettings().setValue(QString::fromLatin1(editedOnlySettingsKey), checked);
@@ -1071,8 +1099,106 @@ void MainWindow::openProject() {
     history_.clear();
     historyPosition_ = 0;
     preferredPath_.clear();
+    categoryViews_.clear();
     refillTable();
     refresh();
+}
+
+void MainWindow::updateObjectCount() {
+    const auto selected = table_->selectionModel()->selectedRows().size();
+    objectCount_->setText(selected > 1 ? tr("%1 selected / %2").arg(selected).arg(recordModel_->rowCount()) : count_->text());
+}
+
+void MainWindow::runMaterialBatch(const QStringList &paths, const QString &mode) {
+    if (busy_ || paths.isEmpty()) return;
+    const bool atlas = mode == "atlas";
+    QJsonObject recipe;
+    QString detail;
+    if (mode == "recipe") {
+        QFile file(QFileDialog::getOpenFileName(objectWindow_, tr("Apply Material Recipe"),
+                QDir(paths_.project).filePath("data/creation_kit/material_recipes"), tr("Material Recipe (*.json)")));
+        if (file.fileName().isEmpty()) return;
+        if (file.open(QIODevice::ReadOnly) && file.size() <= 16 * 1024 * 1024)
+            recipe = QJsonDocument::fromJson(file.readAll()).object();
+        if (recipe.value("stack").toObject().value("layers").toArray().isEmpty()) {
+            QMessageBox::warning(objectWindow_, tr("Materials"), tr("Choose a recipe with layers."));
+            return;
+        }
+        detail = tr("Replace existing layers, including paint, with %1. Any map settings in the recipe replace the linked generators.")
+                .arg(QFileInfo(file).completeBaseName());
+    } else if (atlas) {
+        detail = tr("Create single-material variants. The originals stay intact. Existing painted stacks are not copied.");
+    } else if (mode == "generate") {
+        detail = tr("Generate normal, roughness and ambient occlusion from albedo. Keep original maps and existing generator settings.");
+    } else if (mode == "regenerate") {
+        detail = tr("Regenerate configured maps from the saved albedo and rebuild published layers.");
+    } else {
+        detail = tr("Rebuild each model's published layers using its saved materials.");
+    }
+    if (!atlas) detail += tr("\nShared base changes affect all users. Files save individually. Stopping keeps completed saves.");
+    if (QMessageBox::question(objectWindow_, tr("Materials"), tr("Process %1 model(s)?\n\n%2").arg(paths.size()).arg(detail),
+            QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) return;
+    struct Batch {
+        int index = 0;
+        int skipped = 0;
+        QJsonArray completed;
+        QStringList errors;
+        QHash<QString, QString> revisions;
+        std::function<void()> next;
+    };
+    auto state = std::make_shared<Batch>();
+    for (const auto &path : paths) state->revisions[path] = revisionFor(paths_.project, path);
+    auto *progress = new QProgressDialog(tr("Preparing materials..."), tr("Stop after current model"), 0, paths.size(), objectWindow_);
+    progress->setWindowModality(Qt::ApplicationModal);
+    progress->setWindowTitle(tr("Materials"));
+    progress->setAutoClose(false);
+    progress->setAutoReset(false);
+    progress->setMinimumDuration(0);
+    setBusy(true, tr("Processing materials..."));
+    state->next = [this, paths, mode, atlas, recipe, progress, weak = std::weak_ptr<Batch>(state)] {
+        const auto batch = weak.lock();
+        if (!batch) return;
+        if (progress->wasCanceled() || batch->index == paths.size()) {
+            progress->deleteLater();
+            setBusy(false);
+            refresh();
+            const auto summary = tr("%1 processed, %2 skipped, %3 failed.").arg(batch->index - batch->skipped - batch->errors.size())
+                    .arg(batch->skipped).arg(batch->errors.size());
+            if (!batch->errors.isEmpty()) {
+                QMessageBox report(QMessageBox::Warning, tr("Materials"), summary, QMessageBox::Ok, objectWindow_);
+                report.setDetailedText(batch->errors.join("\n"));
+                report.exec();
+            } else statusBar()->showMessage(summary, 12000);
+            return;
+        }
+        const auto path = paths.at(batch->index);
+        progress->setLabelText(tr("Processing %1 of %2\n%3").arg(batch->index + 1).arg(paths.size()).arg(QFileInfo(path).fileName()));
+        progress->setValue(batch->index);
+        bridge_.submit(paths_, {{"action", atlas ? "foliage_atlas" : "material_batch_item"}, {"mode", mode},
+                {"recipe", recipe}, {"path", path}, {"revision", batch->revisions.value(path)}, {"completed", batch->completed}},
+                [this, path, batch, atlas](const QJsonObject &result) {
+            for (const auto &item : result.value("changes").toArray()) {
+                const auto edit = item.toObject();
+                const auto resource = edit.value("path").toString();
+                rememberEdit(resource, edit.value("before").toString(), edit.value("after").toString());
+                if (edit.value("base").toBool()) {
+                    batch->completed.append(resource);
+                    MaterialThumbnails::instance().invalidate(resource);
+                    if (worldPreview_) worldPreview_->regionMaterialSaved(resource);
+                }
+            }
+            if (!result.value("ok").toBool()) {
+                batch->errors.append(path + " - " + result.value("error").toString());
+            } else if (result.value("skipped").toBool() || (atlas && !result.value("created").toBool())) {
+                ++batch->skipped;
+            } else if (atlas) {
+                preferredPath_ = result.value("path").toString();
+            } else if (assetPreview_) assetPreview_->refreshModel(path);
+            ++batch->index;
+            batch->next();
+        });
+    };
+    state->next();
 }
 
 void MainWindow::showRecordMenu(int row, const QPoint &globalPosition) {
@@ -1089,8 +1215,69 @@ void MainWindow::showRecordMenu(int row, const QPoint &globalPosition) {
         action->setToolTip(tr("Choose local files to import into the selected category."));
     }
     if (row >= 0 && row < recordModel_->rowCount()) {
-        table_->setCurrentIndex(recordModel_->index(row, 0));
+        auto *selection = table_->selectionModel();
+        if (!selection->isRowSelected(row)) table_->setCurrentIndex(recordModel_->index(row, 0));
+        else selection->setCurrentIndex(recordModel_->index(row, 0), QItemSelectionModel::NoUpdate);
         const Record *record = selectedRecord();
+        if (record && isWorldObjectRecord(record->type)) {
+            QStringList paths;
+            bool vegetation = true;
+            for (const auto &index : selection->selectedRows()) {
+                const auto *item = recordModel_->record(index.row());
+                if (!item || !isWorldObjectRecord(item->type)) continue;
+                paths.append(item->path);
+                vegetation &= item->type == QString::fromLatin1(vegetationType);
+            }
+            if (paths.isEmpty()) paths.append(record->path);
+            if (paths.size() > 1) menu.clear();
+            else menu.addAction(Appearance::recordIcon("Material"), tr("Edit Material..."), this,
+                    [this, model = record->path, vegetation] {
+                const auto existing = materialEditors_.value("surface:" + model);
+                if (existing) {
+                    presentToolWindow(*existing);
+                    return;
+                }
+                setBusy(true, tr("Reading model surfaces..."));
+                bridge_.submit(paths_, {{"action", "model_material_slots_read"}, {"path", model}},
+                        [this, model, vegetation](const QJsonObject &result) {
+                    setBusy(false);
+                    if (!result.value("ok").toBool()) {
+                        showError(result);
+                        return;
+                    }
+                    QJsonObject best;
+                    int score = 0;
+                    for (const auto &value : result.value("slots").toArray()) {
+                        const auto row = value.toObject();
+                        const int rank = (row.value("stack_editable").toBool() ? 2 : 0) +
+                                (row.value("material_path").toString().isEmpty() ? 0 : 1);
+                        if (rank > score) { best = row; score = rank; }
+                    }
+                    if (best.isEmpty()) {
+                        QMessageBox::information(objectWindow_, tr("Material Editor"),
+                                tr("Assign a material in the model's Material Slots first."));
+                        return;
+                    }
+                    editTextureSet(best.value("material_path").toString(), {}, model,
+                            vegetation ? "vegetation" : "model", best.value("stack_editable").toBool()
+                                    ? best.value("id").toString() : QString());
+                });
+            });
+            auto *materials = menu.addMenu(Appearance::recordIcon("Material"),
+                    paths.size() == 1 ? tr("Materials") : tr("Materials (%1 models)").arg(paths.size()));
+            auto command = [this, materials, paths](const QString &title, const QString &mode, const QString &icon) {
+                materials->addAction(Appearance::recordIcon(icon), title, this, [this, paths, mode] { runMaterialBatch(paths, mode); });
+            };
+            if (vegetation) command(tr("Create Single Material Variant..."), "atlas", "Plant");
+            command(tr("Generate from Albedo..."), "generate", "Image");
+            command(tr("Apply Recipe..."), "recipe", "Open");
+            command(tr("Regenerate Maps..."), "regenerate", "Refresh");
+            command(tr("Rebuild Materials..."), "rebuild", "RegionOverlay");
+            if (paths.size() > 1) {
+                menu.exec(globalPosition);
+                return;
+            }
+        }
         if (record) {
             if (!menu.isEmpty()) {
                 menu.addSeparator();
@@ -1111,7 +1298,7 @@ void MainWindow::showRecordMenu(int row, const QPoint &globalPosition) {
                 menu.addAction(tr("Duplicate"), this, [this, original = *record] { duplicateRecord(original); });
             }
             if (record->type == QString::fromLatin1(textureType) && record->metadata.value(QStringLiteral("map")).toBool()) {
-                menu.addAction(tr("Create Texture Set..."), this, [this, path = record->path] { editTextureSet({}, path); });
+                menu.addAction(tr("Create Material..."), this, [this, path = record->path] { editTextureSet({}, path); });
             }
             menu.addAction(tr("Use Info…"), this, [this, entry = *record] { inspectRecordUse(entry); });
             if (!recordDialog_ && canDuplicateRecord(record->type)) {
@@ -1229,10 +1416,13 @@ void MainWindow::showImported(const QJsonArray &rows, const QStringList &created
         }
     }
     const auto first = rows.first().toObject();
-    const QString type = first.value("type").toString();
-    const QString path = first.value("path").toString();
+    focusPublishedRecord(first.value("type").toString(), first.value("path").toString(), first.value("name").toString());
+    refillTable();
+}
+
+void MainWindow::focusPublishedRecord(const QString &type, const QString &path, const QString &name) {
     const QString filter = search_->text().trimmed();
-    if (!first.value("name").toString().contains(filter, Qt::CaseInsensitive) && !path.contains(filter, Qt::CaseInsensitive)) {
+    if (!name.contains(filter, Qt::CaseInsensitive) && !path.contains(filter, Qt::CaseInsensitive)) {
         const QSignalBlocker block(search_);
         search_->clear();
     }
@@ -1248,7 +1438,6 @@ void MainWindow::showImported(const QJsonArray &rows, const QStringList &created
             break;
         }
     }
-    refillTable();
 }
 
 void MainWindow::duplicateRecord(const Record &record) {
@@ -1385,7 +1574,7 @@ QList<QPointer<QWidget>> MainWindow::modifiedEditors() {
     // Include hidden editors. R can create an entire region draft without
     // ever opening its window. Publish shared resources before world data.
     for (auto *widget : findChildren<QWidget *>()) {
-        if (widget != worldPreview_ && widget != regionsWindow_) {
+        if (widget != worldPreview_ && widget != regionsWindow_ && !widget->property("savedByMaterialEditor").toBool()) {
             collect(widget);
         }
     }
@@ -1880,7 +2069,7 @@ void MainWindow::showWorldspaces(bool onlyIfEmpty) {
         }
         QJsonArray materials;
         for (const auto &record : std::as_const(records_)) {
-            if (record.type == QString::fromLatin1(textureSetType)) {
+            if (record.type == QString::fromLatin1(materialType) && record.metadata.value("terrain_compatible").toBool(true)) {
                 materials.append(QJsonObject{{QStringLiteral("name"), record.name}, {QStringLiteral("path"), record.path}});
             }
         }
@@ -2077,7 +2266,7 @@ void MainWindow::refresh() {
         for (const auto &record : std::as_const(records_)) {
             if (record.type == QString::fromLatin1(weatherType)) {
                 weather.append(QJsonObject{{QStringLiteral("id"), record.path}, {QStringLiteral("name"), record.name}});
-            } else if (record.type == QString::fromLatin1(textureSetType)) {
+            } else if (record.type == QString::fromLatin1(materialType) && record.metadata.value("terrain_compatible").toBool(true)) {
                 QJsonObject surface{{"path", record.path}, {"name", record.name}};
                 for (const auto &key : {QStringLiteral("albedo"), QStringLiteral("albedo_color")}) {
                     if (record.metadata.contains(key)) {
@@ -2205,6 +2394,8 @@ void MainWindow::updateRecordColumns() {
         columns.append({tr("Covered Gain"), tr("Gain in decibels in covered areas."), 103, true});
     }
     const bool previews = isImageRecord(currentType_) || isMaterialRecord(currentType_);
+    table_->setSelectionMode(isWorldObjectRecord(currentType_) || currentType_ == QString::fromLatin1(worldObjectsType)
+            ? QAbstractItemView::ExtendedSelection : QAbstractItemView::SingleSelection);
     recordModel_->setColumns(columns, previews);
     table_->verticalHeader()->setDefaultSectionSize(qMax(previews ? previewSide + 4 : 18, table_->fontMetrics().height() + 4));
     auto *header = table_->horizontalHeader();
@@ -2223,6 +2414,10 @@ void MainWindow::refillTable() {
     const bool allWorldObjects = currentType_ == QString::fromLatin1(worldObjectsType);
     const QString wanted = preferredPath_.isEmpty() ? table_->currentIndex().data(RecordTableModel::PathRole).toString() : preferredPath_;
     const QSignalBlocker blockSelection(table_->selectionModel());
+    QStringList kept;
+    if (preferredPath_.isEmpty() && table_->selectionMode() == QAbstractItemView::ExtendedSelection) {
+        for (const auto &index : table_->selectionModel()->selectedRows()) kept.append(index.data(RecordTableModel::PathRole).toString());
+    }
     updateRecordColumns();
     QVector<int> matching;
     matching.reserve(records_.size());
@@ -2247,9 +2442,17 @@ void MainWindow::refillTable() {
             preferredPath_.clear();
         }
     }
+    if (kept.size() > 1) {
+        QItemSelection selection;
+        for (const auto &path : kept) {
+            const auto idx = recordModel_->findPath(path);
+            if (idx.isValid()) selection.select(idx, idx);
+        }
+        table_->selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    }
     const int count = recordModel_->rowCount();
     count_->setText(count == 1 ? tr("1 record") : tr("%1 records").arg(count));
-    objectCount_->setText(count_->text());
+    updateObjectCount();
     empty_->setVisible(count == 0);
     if (currentType_.isEmpty()) {
         empty_->setText(tr("Choose an object category."));
@@ -2311,7 +2514,7 @@ void MainWindow::newRecord() {
         showEnvironment();
         return;
     }
-    if (currentType_ == QString::fromLatin1(textureSetType)) {
+    if (currentType_ == QString::fromLatin1(materialType)) {
         editTextureSet();
         return;
     }
@@ -2349,6 +2552,10 @@ void MainWindow::inspectWorldObject(const Record &record) {
     }
     if (!assetPreview_) {
         assetPreview_ = new GeneratorDialog(paths_, kind, objectWindow_, record.path);
+        assetPreview_->openMaterial = [this](const QJsonObject &row, const QString &model, const QString &kind) {
+            editTextureSet(row.value("material_path").toString(), {}, model, kind,
+                    row.value("stack_editable").toBool() ? row.value("id").toString() : QString{});
+        };
         assetPreview_->setAttribute(Qt::WA_DeleteOnClose);
         assetPreview_->assetSaved = [this](const QString &path, const QString &before, const QString &after) {
             rememberEdit(path, before, after);
@@ -2370,6 +2577,13 @@ void MainWindow::openGenerator(const QString &kind) {
         dialog = new GeneratorDialog(paths_, kind, this);
         dialog->setAttribute(Qt::WA_DeleteOnClose);
         generatorWindows_.insert(kind, dialog);
+        dialog->assetPublished = [this, kind](const QString &path) {
+            if (kind == QStringLiteral("mountain")) {
+                focusPublishedRecord(QString::fromLatin1(staticType), path, QFileInfo(path).completeBaseName());
+            }
+            // Refresh the model and its generated material through the native catalogue.
+            refresh();
+        };
         connect(dialog, &QDialog::finished, this, [this, kind] { generatorWindows_.remove(kind); });
     }
     presentToolWindow(*dialog);
@@ -2414,12 +2628,37 @@ void MainWindow::useTextureReference(const QString &resourcePath) {
     }
 }
 
-void MainWindow::editTextureSet(const QString &materialPath, const QString &albedoPath) {
+void MainWindow::editTextureSet(const QString &materialPath, const QString &albedoPath,
+        const QString &model, const QString &kind, const QString &surface) {
     if (busy_ || paths_.project.isEmpty()) {
         return;
     }
-    const QString key = materialPath.isEmpty() ? QStringLiteral("draft:") + albedoPath : materialPath;
+    if (materialPath.startsWith("res://materials/generated/mesh_layers/")) {
+        setBusy(true, tr("Opening layered material…"));
+        bridge_.submit(paths_, {{"action", "layer_material_context"}, {"path", materialPath}},
+                [this](const QJsonObject &result) {
+            setBusy(false);
+            if (!result.value("ok").toBool()) {
+                showError(result);
+                return;
+            }
+            const auto model = result.value("model").toString();
+            for (const auto &record : std::as_const(records_)) {
+                if (record.path == model && isWorldObjectRecord(record.type)) {
+                    const auto kind = record.type == QString::fromLatin1(vegetationType) ? QStringLiteral("vegetation") : QStringLiteral("model");
+                    editTextureSet(result.value("base").toString(), {}, model, kind, result.value("slot").toString());
+                    return;
+                }
+            }
+            QMessageBox::information(this, tr("Material Editor"), tr("The preview model is missing from the Object Window.\n%1").arg(model));
+        });
+        return;
+    }
+    const QString key = !surface.isEmpty() ? QStringLiteral("surface:") + model :
+            materialPath.isEmpty() ? QStringLiteral("draft:") + albedoPath : materialPath;
     if (auto *existing = materialEditors_.value(key).data()) {
+        if (!surface.isEmpty()) existing->openSurface(model, kind, surface);
+        else if (!model.isEmpty()) existing->previewOnModel(model);
         presentToolWindow(*existing);
         return;
     }
@@ -2432,6 +2671,22 @@ void MainWindow::editTextureSet(const QString &materialPath, const QString &albe
 
     auto *dialog = new MaterialEditorDialog(paths_, textures, materialPath, albedoPath, objectWindow_);
     materialEditors_.insert(key, dialog);
+    if (!surface.isEmpty()) {
+        auto *page = dialog->openSurface(model, kind, surface);
+        page->inspectMask = [this](const QString &path) {
+            inspectImage({QString::fromLatin1(textureType), QFileInfo(path).completeBaseName(), path, {}});
+        };
+        page->assetSaved = [this](const QString &path, const QString &before, const QString &after) {
+            rememberEdit(path, before, after);
+            if (assetPreview_) assetPreview_->refreshModel(path);
+        };
+        page->assetPublished = [this](const QString &path) {
+            if (!path.isEmpty()) MaterialThumbnails::instance().invalidate(path);
+            refresh();
+        };
+    } else if (!model.isEmpty()) {
+        dialog->previewOnModel(model);
+    }
     dialog->setAttribute(Qt::WA_DeleteOnClose);
     connect(dialog, &MaterialEditorDialog::terrainCellRequested, this, &MainWindow::openTerrainMaterial);
     connect(dialog, &MaterialEditorDialog::terrainPreviewRequested, this,
@@ -2454,16 +2709,12 @@ void MainWindow::editTextureSet(const QString &materialPath, const QString &albe
         updateActions();
     });
     connect(dialog, &MaterialEditorDialog::materialSaved, this,
-            [this, dialog, key, previousPath = materialPath,
-                    previousRevision = revisionFor(paths_.project, materialPath)](const QString &path) mutable {
-        if (previousPath.isEmpty()) {
+            [this, dialog, key](const QString &path, const QString &before) {
+        if (key.startsWith("draft:") && materialEditors_.value(key) == dialog) {
             materialEditors_.remove(key);
             materialEditors_.insert(path, dialog);
         }
-        const QString revised = revisionFor(paths_.project, path);
-        rememberEdit(path, path == previousPath ? previousRevision : QString(), revised);
-        previousPath = path;
-        previousRevision = revised;
+        rememberEdit(path, before, revisionFor(paths_.project, path));
         MaterialThumbnails::instance().invalidate(path);
         if (worldPreview_) {
             worldPreview_->regionMaterialSaved(path);
@@ -2702,7 +2953,7 @@ void MainWindow::updateActions() {
     const bool climate = currentType_ == QString::fromLatin1(climateType);
     const bool sound = currentType_ == QString::fromLatin1(soundType);
     const auto nativeAudio = nativeAudioCategories_.value(currentType_);
-    const bool textureSet = currentType_ == QString::fromLatin1(textureSetType);
+    const bool textureSet = currentType_ == QString::fromLatin1(materialType);
     const bool environment = currentType_ == QString::fromLatin1(environmentType);
     const bool create = usable && (environment || textureSet || (!recordDialog_ &&
             (weather || climate || sound || (nativeAudio && !nativeAudio->isHidden()))));
@@ -2719,7 +2970,7 @@ void MainWindow::updateActions() {
     undoAction_->setEnabled(usable && !recordDialog_ && historyPosition_ > 0);
     redoAction_->setEnabled(usable && !recordDialog_ && historyPosition_ < history_.size());
     mountainGeneratorAction_->setEnabled(usable);
-    newAction_->setText(environment ? tr("&New Environment...") : textureSet ? tr("&New Texture Set...") : nativeAudio ? tr("&New %1...").arg(currentType_) :
+    newAction_->setText(environment ? tr("&New Environment...") : textureSet ? tr("&New Material...") : nativeAudio ? tr("&New %1...").arg(currentType_) :
                         weather ? tr("&New Weather...") : sound ? tr("&New Sound Set...") : tr("&New Climate..."));
     table_->setEnabled(!busy_);
     const bool clips = currentType_ == QString::fromLatin1(clipType);

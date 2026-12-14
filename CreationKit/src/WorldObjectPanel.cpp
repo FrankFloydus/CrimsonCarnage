@@ -1,5 +1,6 @@
 #include "WorldObjectPanel.h"
 
+#include "Appearance.h"
 #include "AuthoringNumberBox.h"
 #include "AuthoringSection.h"
 #include "AuthoringSlider.h"
@@ -19,6 +20,7 @@
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <utility>
@@ -31,6 +33,15 @@ const QString keys[] = {
 };
 const QString gizmoModes[] = {QStringLiteral("move"), QStringLiteral("rotate"), QStringLiteral("scale")};
 const QString brushModes[] = {QStringLiteral("add"), QStringLiteral("exclude"), QStringLiteral("restore")};
+
+QToolButton *tool(QWidget *parent, const QString &name, const QString &icon, const QString &label, const QString &tip) {
+    auto *control = new QToolButton(parent);
+    control->setObjectName(name);
+    control->setText(label);
+    Appearance::iconButton(control, icon, label);
+    control->setToolTip(label + "\n" + tip);
+    return control;
+}
 
 // A single brush stroke can change many placements. Keep the array shared with
 // the preview state and format only the rows requested by the view or search.
@@ -130,18 +141,18 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
     auto *referenceLayout = new QVBoxLayout(transform_);
     referenceLayout->setContentsMargins(8, 6, 8, 8);
     auto *modes = new QHBoxLayout;
+    modes->setSpacing(2);
     referenceLayout->addLayout(modes);
     auto *tools = new QButtonGroup(transform_);
     tools->setExclusive(true);
     const auto addMode = [this, modes, tools](int index, const QString &name, const QString &label, const QString &tip) {
-        auto *control = new QPushButton(label, transform_);
+        const QString icons[] = {"Move", "Rotate", "Scale"};
+        auto *control = tool(transform_, name, icons[index], label,
+                tip + tr(" Select a visible, unlocked reference. Esc cancels the drag. Right-drag navigates."));
         gizmoButtons_[index] = control;
-        control->setObjectName(name);
         control->setCheckable(true);
-        control->setAutoDefault(false);
-        control->setToolTip(tip + tr(" Select a visible, unlocked reference. Esc cancels the drag. Right-drag navigates."));
         tools->addButton(control, index);
-        modes->addWidget(control, 1);
+        modes->addWidget(control);
     };
     addMode(0, QStringLiteral("propGizmoMove"), tr("Move (2)"),
             tr("Drag an X, Y or Z handle in the 3D view, or drag the center in the XZ plane. Hold Ctrl to snap the movement to 0.5 m steps."));
@@ -217,8 +228,6 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
         });
     }
 
-    auto *quick = new QHBoxLayout;
-    referenceLayout->addLayout(quick);
     auto *actions = new QHBoxLayout;
     referenceLayout->addLayout(actions);
     actions->addWidget(authoringSection(precise, "propTransformFields", tr("Exact transform"),
@@ -232,20 +241,22 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
         control->setToolTip(tip);
         return control;
     };
-    auto *move = button(tr("Move to Ground"), QStringLiteral("propMove"),
+    auto *move = tool(transform_, "propMove", "Navigate", tr("Move to Ground"),
                         tr("Click a point on the terrain to move the selected reference, keeping rotation and scale. Esc cancels."));
-    auto *remove = button(tr("Delete"), QStringLiteral("propDelete"),
+    auto *remove = tool(transform_, "propDelete", "Delete", tr("Delete"),
                           tr("Delete the selected references. Regional objects stay in the generation rules and can be restored under Region edits. Ctrl+Z undoes the change."));
-    duplicate_ = button(tr("Duplicate"), QStringLiteral("propDuplicate"),
+    duplicate_ = tool(transform_, "propDuplicate", "Duplicate", tr("Duplicate"),
             tr("Copy the selection in place (Ctrl+D). The copies are selected and ready to move."));
-    snap_ = button(tr("Drop to Ground"), QStringLiteral("propSnap"),
+    snap_ = tool(transform_, "propSnap", "Snap", tr("Drop to Ground"),
             tr("Rest each selected reference on the terrain at its X/Z coordinates (F). Enable Align to slope to match the surface."));
-    quick->addWidget(duplicate_);
-    quick->addWidget(snap_);
-    quick->addWidget(move);
-    actions->addWidget(remove);
-    connect(duplicate_, &QPushButton::clicked, this, [this] { submit(QStringLiteral("duplicate")); });
-    connect(snap_, &QPushButton::clicked, this, [this] { submit(QStringLiteral("snap")); });
+    modes->addSpacing(10);
+    modes->addWidget(duplicate_);
+    modes->addWidget(snap_);
+    modes->addWidget(move);
+    modes->addStretch();
+    modes->addWidget(remove);
+    connect(duplicate_, &QToolButton::clicked, this, [this] { submit(QStringLiteral("duplicate")); });
+    connect(snap_, &QToolButton::clicked, this, [this] { submit(QStringLiteral("snap")); });
     reset_ = button(tr("Reset"), QStringLiteral("propReset"), tr("Restore the last applied position, rotation and scale for this selection."));
     apply_ = button(tr("Apply Transform"), QStringLiteral("propApplyTransform"),
                     tr("Apply the edited fields as one undoable change. Save Objects publishes the result."));
@@ -254,8 +265,8 @@ WorldObjectPanel::WorldObjectPanel(QWidget *parent, Submit submitCommand)
     commit->addWidget(reset_);
     commit->addWidget(apply_);
     grid->addLayout(commit, 5, 0, 1, 3);
-    connect(move, &QPushButton::clicked, this, [this] { submit(QStringLiteral("move")); });
-    connect(remove, &QPushButton::clicked, this, [this] { submit(QStringLiteral("delete")); });
+    connect(move, &QToolButton::clicked, this, [this] { submit(QStringLiteral("move")); });
+    connect(remove, &QToolButton::clicked, this, [this] { submit(QStringLiteral("delete")); });
     connect(reset_, &QPushButton::clicked, this, [this] { resetFields(); refresh(); });
     connect(apply_, &QPushButton::clicked, this, [this] {
         submit(QStringLiteral("transform"), {{QStringLiteral("fields"), changes_}});
@@ -292,16 +303,17 @@ QString WorldObjectPanel::selectedAsset() const {
 void WorldObjectPanel::buildBrushControls(QVBoxLayout *layout) {
     auto *modes = new QHBoxLayout;
     layout->addLayout(modes);
+    modes->setSpacing(2);
     modes->addWidget(new QLabel(tr("Brush"), this));
+    modes->addSpacing(6);
     const auto mode = [this, modes](int i, const QString &name, const QString &label, const QString &tip) {
-        auto *control = new QPushButton(label, this);
-        control->setObjectName(name);
-        control->setAutoDefault(false);
+        const QString icons[] = {"RegionBrush", "MaskErase", "MaskReset"};
+        auto *control = tool(this, name, icons[i], label,
+                tip + tr(" Drag with the left mouse button in the 3D view. Ctrl+wheel adjusts the radius. Esc stops the brush."));
         control->setCheckable(true);
-        control->setToolTip(tip + tr(" Drag with the left mouse button in the 3D view. Ctrl+wheel adjusts the radius. Esc stops the brush."));
         brushButtons_[i] = control;
-        modes->addWidget(control, 1);
-        connect(control, &QPushButton::clicked, this, [this, i] {
+        modes->addWidget(control);
+        connect(control, &QToolButton::clicked, this, [this, i] {
             sendBrush(brushMode_ == brushModes[i] ? QString{} : brushModes[i]);
         });
     };
@@ -312,6 +324,10 @@ void WorldObjectPanel::buildBrushControls(QVBoxLayout *layout) {
     mode(2, QStringLiteral("propBrushRestore"), tr("Restore"),
          tr("Bring back removed regional objects at their last edited positions. Hold Shift to exclude. Manual objects stay in place."));
 
+    modes->addSpacing(8);
+    brushLabel_ = new QLabel(this);
+    brushLabel_->setObjectName("propBrushModeLabel");
+    modes->addWidget(brushLabel_, 1);
     brushSettings_ = new QWidget(this);
     layout->addWidget(brushSettings_);
     auto *fields = new QGridLayout(brushSettings_);
@@ -529,6 +545,8 @@ void WorldObjectPanel::refresh() {
         brushButtons_[i]->setChecked(brushMode_ == brushModes[i]);
         brushButtons_[i]->setEnabled(idle && changes_.isEmpty() && (i != 0 || canPlace));
     }
+    brushLabel_->setText(brushing ? (brushMode_ == brushModes[0] ? brushButtons_[0]->text() :
+            brushMode_ == brushModes[1] ? brushButtons_[1]->text() : brushButtons_[2]->text()) : tr("Off"));
     brushSettings_->setVisible(brushing);
     brushSettings_->setEnabled(idle);
     brushDensity_->parentWidget()->setEnabled(brushMode_ != brushModes[2]);

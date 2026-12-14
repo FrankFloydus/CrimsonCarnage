@@ -1,4 +1,5 @@
 #include "AudioRecordDialog.h"
+#include "RecordTools.h"
 #include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
@@ -206,6 +207,8 @@ AudioRecordDialog::AudioRecordDialog(QString type, const QJsonObject &data, Cata
                 const QString id = field.value(QStringLiteral("id")).toString();
                 knobs.insert(id, editor);
                 knobOrder.append(id);
+            } else if (field.value("kind").toString() == "weighted") {
+                form->addRow(editor);
             } else {
                 form->addRow(fieldLabel(field.value(QStringLiteral("label")).toString(), editor, panel), editor);
             }
@@ -349,8 +352,12 @@ QWidget *AudioRecordDialog::createReference(const QJsonObject &field, Editor &ed
     auto *pick = new QPushButton(container);
     pick->setAutoDefault(false);
     pick->setToolTip(field.value(QStringLiteral("tooltip")).toString() + tr(" Click to search the catalogue or drop a matching record."));
-    auto *clear = new QPushButton(tr("Clear"), container);
-    clear->setAutoDefault(false);
+    const auto title = field.value("label").toString(field.value("id").toString());
+    auto *clear = recordTool(container, "AreaRemove", tr("Clear %1").arg(title), "clear_" + field.value("id").toString());
+    pick->setIcon(Appearance::recordIcon("Open"));
+    pick->setAccessibleName(tr("Choose %1").arg(title));
+    pick->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    pick->setMinimumWidth(110);
     clear->setToolTip(tr("Remove the current resource assignment."));
     layout->addWidget(pick, 1);
     layout->addWidget(clear);
@@ -380,7 +387,7 @@ QWidget *AudioRecordDialog::createReference(const QJsonObject &field, Editor &ed
             set(path);
         }
     });
-    connect(clear, &QPushButton::clicked, this, [set] { set(QString()); });
+    connect(clear, &QToolButton::clicked, this, [set] { set(QString()); });
     return container;
 }
 
@@ -404,7 +411,6 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    layout->addWidget(table);
     container->setFocusProxy(table);
 
     const auto choices = choicesFor(field);
@@ -446,18 +452,18 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
         }
     };
     auto *buttons = new QHBoxLayout;
-    auto *add = new QPushButton(tr("Add Track..."), container);
-    auto *replace = new QPushButton(tr("Replace Track..."), container);
-    auto *remove = new QPushButton(tr("Remove Track"), container);
+    buttons->setSpacing(2);
+    buttons->addWidget(fieldLabel(field.value("label").toString(tr("Tracks")), table, container));
+    buttons->addStretch();
+    auto *add = recordTool(container, "AreaAdd", tr("Add Track"), "musicAddTrack");
+    auto *replace = recordTool(container, "Replace", tr("Replace Track"), "musicReplaceTrack");
+    auto *remove = recordTool(container, "AreaRemove", tr("Remove Track"), "musicRemoveTrack");
     add->setToolTip(tr("Find a sound descriptor to add to this music type, or drop it from the Object Window."));
     replace->setToolTip(tr("Choose another sound descriptor for the selected track and retain its weight."));
     remove->setToolTip(tr("Remove the selected track and its weight."));
-    for (auto *button : {add, replace, remove}) {
-        button->setAutoDefault(false);
-        buttons->addWidget(button);
-    }
-    buttons->addStretch();
+    for (auto *button : {add, replace, remove}) buttons->addWidget(button);
     layout->addLayout(buttons);
+    layout->addWidget(table, 1);
     const auto addTrack = [table, append](const QString &path) {
         if (!path.isEmpty()) {
             append(path, 1.0);
@@ -471,7 +477,7 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
     const auto assign = [addTrack](const AssetReferenceDrop::Asset &asset) { addTrack(asset.path); };
     AssetReferenceDrop::install(table->viewport(), canAssign, assign);
     AssetReferenceDrop::install(add, canAssign, assign);
-    connect(add, &QPushButton::clicked, this, [this, choices, addTrack] {
+    connect(add, &QToolButton::clicked, this, [this, choices, addTrack] {
         const QString path = chooseReference(choices, {}, paths_, this);
         addTrack(path);
     });
@@ -485,13 +491,13 @@ QWidget *AudioRecordDialog::createTracks(const QJsonObject &field, Editor &edito
             setTrack(item, path);
         }
     };
-    connect(replace, &QPushButton::clicked, table, replaceTrack);
+    connect(replace, &QToolButton::clicked, table, replaceTrack);
     connect(table, &QTableWidget::cellDoubleClicked, table, [replaceTrack](int, int column) {
         if (column == 0) {
             replaceTrack();
         }
     });
-    connect(remove, &QPushButton::clicked, table, [table] {
+    connect(remove, &QToolButton::clicked, table, [table] {
         if (table->currentRow() >= 0) {
             table->removeRow(table->currentRow());
         }
@@ -511,7 +517,7 @@ void AudioRecordDialog::addReverbPreview(QVBoxLayout &layout) {
     auto *contents = new QVBoxLayout(panel);
     contents->setSpacing(4);
     auto *controls = new QHBoxLayout;
-    auto *source = new QPushButton(tr("Choose Sound..."), panel);
+    auto *source = new QPushButton(Appearance::recordIcon("Open"), tr("Choose Sound..."), panel);
     source->setObjectName(QStringLiteral("reverbPreviewSource"));
     source->setAutoDefault(false);
     source->setToolTip(tr("Choose or drop a project sound source to audition with this reverb profile."));

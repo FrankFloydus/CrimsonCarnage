@@ -6,6 +6,7 @@
 class AuthoringNumberBox final : public QDoubleSpinBox {
 public:
     explicit AuthoringNumberBox(QWidget *parent) : QDoubleSpinBox(parent) {
+        setButtonSymbols(QAbstractSpinBox::NoButtons);
         auto english = QLocale::c();
         english.setNumberOptions(QLocale::OmitGroupSeparator | QLocale::RejectGroupSeparator);
         setLocale(english);

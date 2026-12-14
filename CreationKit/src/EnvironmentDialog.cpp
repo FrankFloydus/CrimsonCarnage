@@ -677,7 +677,7 @@ QWidget *EnvironmentDialog::editor(const QJsonObject &field, const QString &key,
         number->setValue(value.toDouble());
         connect(number, &QDoubleSpinBox::valueChanged, this, [edit](double v) { edit(v); });
         if (ranged && maximum > minimum) return authoringSlider(number, parent, {minimum, maximum, step, 99});
-        return number;
+        return new TuningControl(number, 99);
     }
     if (value.isArray()) {
         auto *panel = new QWidget(parent);
@@ -699,13 +699,14 @@ QWidget *EnvironmentDialog::editor(const QJsonObject &field, const QString &key,
             box->setValue(values.at(i).toDouble());
             box->setMinimumWidth(76);
             box->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            items->addWidget(box, i / 2, i % 2);
+            box->setAccessibleName(label + " " + axes.at(i));
+            items->addWidget(new TuningControl(box, 99), i, 0);
             components.append(box);
         }
         QPushButton *swatch = nullptr;
         if (color) {
             swatch = button(panel, tr("Choose…"), tr("Pick a color. For HDR intensities above one use the numeric channels."));
-            items->addWidget(swatch, 2, 0, 1, 2);
+            items->addWidget(swatch, values.size(), 0);
         }
         const auto rgb = [components] {
             const auto channel = [components](int i) { return qBound(0.0, components.at(i)->value(), 1.0); };
@@ -737,6 +738,7 @@ QWidget *EnvironmentDialog::editor(const QJsonObject &field, const QString &key,
                 for (int i = 0; i < 4; ++i) {
                     const QSignalBlocker block(components[i]);
                     components[i]->setValue(channels[i]);
+                    static_cast<TuningControl *>(components[i]->parentWidget())->sync();
                 }
                 commit();
             };

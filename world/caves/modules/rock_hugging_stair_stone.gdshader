@@ -28,7 +28,14 @@ float stone_noise(vec3 point) {
 	return mix(bottom, top, blend.z);
 }
 
+#ifdef DREAD_MESH_LAYERS
+#include "res://shaders/materials/mesh_layers.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef DREAD_MESH_LAYERS
+	DREAD_STACK_VERTEX
+#endif
 	stone_position = VERTEX;
 	stone_color = COLOR.rgb;
 }
@@ -60,5 +67,8 @@ void fragment() {
 	vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 world_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	vec4 weather = dynamic_sky_radial_weather_at(world_position, dynamic_sky_weather);
+#ifdef DREAD_MESH_LAYERS
+	DREAD_STACK_FRAGMENT(weather)
+#endif
 	APPLY_DYNAMIC_SKY_DEPOSITS(world_position, world_normal, weather);
 }

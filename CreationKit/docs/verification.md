@@ -53,12 +53,20 @@ Run [directional_material.gd](../tests/directional_material.gd) with the install
 
 Use `-- --render --dust` for Sandstorm. Run `--script res://CreationKit/tests/snow_render.gd --rendering-driver d3d12 --windowed --resolution 960x512 -- --capture` to compare two generated shrubs and a synthetic path using the terrain weather shader. The test checks path contrast and remaining green foliage at 0%, 50% and 100% accumulation and writes `dread_snow_*.png` to the temporary directory. Append `--dust` for the sand deposit and `dread_dust_*.png`. With the same render options, [stair_weather.gd](../tests/stair_weather.gd) checks automatic binding of the stone shader from Clear through Sandstorm and Blizzard back to Clear.
 
+## Mesh layer regressions
+
+Run [material maps](../tests/material_maps.gd), [foliage atlases](../tests/foliage_atlas.gd) and [batch publication](../tests/material_batch.gd) headlessly. Use [the single-surface preview](../tests/material_atlas_preview.gd) and [the map preview](../tests/material_editor_deposit_preview.gd) with D3D12 at 960 x 512. Check generated roughness and its thumbnail are grayscale, the draft responds to gamma, and snow appears and clears on Shrub Compact Atlas. Use the Qt harness with [record_tools](../tests/record_tools.cpp), [material_types](../tests/material_types.cpp), [material_stack_pane](../tests/material_stack_pane.cpp) and [terrain_windows](../tests/terrain_windows.cpp). Set DREAD_CAPTURE_TOOLS, DREAD_CAPTURE_PAINT or DREAD_CAPTURE_PANELS to an absolute filename prefix to capture layouts. [Mesh paint latency](../tests/mesh_paint_latency.gd) runs on Horn at 960 × 512 in Forward+ D3D12. Compare the same camera and machine with a 256-pixel mask. Exclude 12 warm-up frames and one stroke. The sample measures simulated input through the next drawn frame, excluding Qt and disk publication. Require visible pixel changes, wheel and Shift shortcuts and identical mask bytes after a JSON round trip with the four grunge alphas.
+
+Run [mask baking](../tests/mesh_layer_baker.gd), [publication](../tests/mesh_layer_save.gd), [slot assignments](../tests/model_material_slots.gd) and [catalogue](../tests/material_library.gd) as separate headless scripts. Check the publication fixture removes its PNG export and temporary model. Run [mesh rendering](../tests/mesh_layer_render.gd) with Forward+ D3D12 at 960 × 512. Repeat with `-- --recipe` for Alpine Rock and the second RGBA mask, and `-- --wet` for live accumulation. Run `-- --leaves` on Shrub Compact from Wood and stems with Entire Mesh and Auto to compare the visible Foliage slot in Clear before, during and after a full Wetness override. Append `--retro --capture` to compare dry and wet leaves through the project post-processing material. Check for preserved veins and no regular bright dots. The baker test checks roughness against dark and light albedo patches. The wood, shadow cards and leafless shrub cannot stand in for the visible leaves. On Horn 1 under Clear skies, verify that Dust appears with Simulate off and disappears when switched back on. Check that Sandstorm adds dust gradually, Clear reduces it across a mask edit and removes it within two seconds. Verify rain washes dust away, residual wetness dries and Blizzard snow melts in Clear. The publication test exercises 22 mask operations in the eighth group, a shared stack across 25 surfaces, selective masks, automatic wood and leaf projection, stale targets, rollback and restoration of base materials. Require all four clear/snow/clear comparisons, an actual camera-to-mesh brush hit and the reopened permanent coating. Shader diagnostics are failures even on exit code zero.
+
 ## Qt layout checks
 
 [CMake](../CMakeLists.txt) builds the application. The following standalone harnesses link to the same application objects. Use PowerShell 7. The native window checks create private Windows desktops. The remaining GUI tests use the offscreen platform.
 
 | Harness | Scope |
 | --- | --- |
+| [material_stack_pane](../tests/material_stack_pane.cpp) | Layer order and surface selection, preset and weather controls, stroke history, discard and export draft state. |
+| [material_types](../tests/material_types.cpp) | Exercise all material types through the real content bridge. Pass project and engine paths. |
 | [worldspace_layout](../tests/worldspace_layout.cpp) | Empty and populated catalogues, explicit base choice, catalogue refresh and usable paint rows. |
 | [region_map_paint](../tests/region_map_paint.cpp) | Pick an area, queue detached stamps, cut a hole, change the selection after polygon indices shift and undo through the headless geometry worker. Assert stable area counts and unchanged neighboring areas. |
 | [image_preview](../tests/image_preview.cpp) | Pan, zoom, seamless repetition, UV axes, offsets, rotation, switching images and safe closure. |
@@ -105,7 +113,7 @@ $priorScale = $env:QT_SCALE_FACTOR
 $priorPlugins = $env:QT_PLUGIN_PATH
 try {
     $env:QT_PLUGIN_PATH = "$qt\plugins"
-    $suite = @('worldspace_layout','region_map','terrain_windows','cell_selection','unified_regions',
+    $suite = @('material_types','material_stack_pane','record_tools','worldspace_layout','region_map','terrain_windows','cell_selection','unified_regions',
         'world_weather_toolbar','texture_lab','environment_dialog','object_import',
         'asset_import','texture_lab_storage','kit_icons','prop_drop','preview_viewport',
         'appearance','region_texture_actions','region_object_editor','prop_brush','save_all','project_record_saves','image_preview',
@@ -133,8 +141,8 @@ try {
             $start.CreateNoWindow = $true
             $start.RedirectStandardError = $true
             $start.RedirectStandardOutput = $true
-            if ($case -in 'environment_dialog','object_import','region_map_paint','object_thumbnails','kit_icons') { $start.ArgumentList.Add($project) }
-            if ($case -in 'environment_dialog','object_import','region_map_paint','object_thumbnails','asset_import','kit_icons') { $start.ArgumentList.Add($engine) }
+            if ($case -in 'material_types','environment_dialog','object_import','region_map_paint','object_thumbnails','kit_icons') { $start.ArgumentList.Add($project) }
+            if ($case -in 'material_types','environment_dialog','object_import','region_map_paint','object_thumbnails','asset_import','kit_icons') { $start.ArgumentList.Add($engine) }
             if ($case -eq 'material_thumbnails') {
                 foreach ($argument in @($project, $engine, $testSet, $testAlbedo)) { $start.ArgumentList.Add($argument) }
             }
@@ -190,6 +198,12 @@ try {
 ```
 
 ### Focus, visibility and rendering
+
+Check [model_lighting_cycle.gd](../tests/model_lighting_cycle.gd) and [material_editor_deposit_preview.gd](../tests/material_editor_deposit_preview.gd) with D3D12 at 960×512. Switching to Studio Lighting and back must retain layer shaders and the unsaved material preview. Keep Dynamic Sky in the tree because its exit unbinds surface materials.
+
+Run [model_time_scrub.gd](../tests/model_time_scrub.gd) in D3D12 for right-button gesture ownership, crossing midnight, restoring the celestial path and independent studio lighting. Pair it with `project_record_saves` to verify the local time slider and HH:mm display follow drag snapshots without changing global time. Use `material_stack_pane` to check slider feedback and one undo per drag, including Patina and Moss placement under snow.
+
+Run [mountain_generator_render.gd](../tests/mountain_generator_render.gd) with D3D12 at 960×512 to check clean bedrock, summit and dust previews, patina with baked and runtime masks, snow over moss in either input order, brush hit, map export, staged scene and mesh publication, UV2 after loading in the tree and removal of layers. The offscreen Qt tests `project_record_saves` and `object_thumbnails` cover the generator request and catalogue selection respectively.
 
 Check each affected host in the installed application. For a common [PreviewViewport](../src/PreviewViewport.h) change, run the sequence for **3D Render Window**, **Weather → Live Preview**, **Texture Set** and **Material → 3D Preview**, **Static**, **Flora**, **Grass**, **Tree** and **Mountain Generator**. Use an actual loaded world or record and inspect the rendered content. Record missing assets or unavailable hosts as untested.
 
@@ -338,6 +352,7 @@ Each row starts with a fresh fixture. Run modes from left to right with the help
 | [Environment records](../tests/environment_records.gd) | No arguments. Create and reopen unique records, exercise nested fields and assignment, then check fixture cleanup. |
 | [Prop placement](../tests/prop_placement_probe.gd) | Run `edit`, `reopen` and `cleanup` serially. Shares the gizmo fixture. Check group transforms and four saved placements. |
 | [Prop gizmo](../tests/prop_gizmo_probe.gd) | `edit`, `reopen`, `cleanup`. The probe creates a marked temporary level and object scene. Check the stone bench source exists before running. |
+| [Placed model materials](../tests/placed_model_material.gd) | Run headless without arguments. Check two saves, a same-path mesh and material update across 170 references, selection and transform preservation, explicit overrides and fixture cleanup. |
 
 For scene transitions, run `& $engine --headless --path $project --script res://tests/doorway_transition.gd | Out-Host`. Check the return direction in the [yard and room](../../docs/interiors_it.md).
 

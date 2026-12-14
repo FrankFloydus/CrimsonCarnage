@@ -1,0 +1,25 @@
+[gd_resource type="DreadMaterial3D" format=3 uid="uid://bxmj770w3b86q"]
+
+[ext_resource type="Texture2D" uid="uid://cqqjf2woftpuh" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_A.png" id="1_kw7pq"]
+[ext_resource type="Texture2D" uid="uid://h5lgofpb4d6k" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_ORM.png" id="2_k0q6p"]
+[ext_resource type="Texture2D" uid="uid://sh5onmb4p2lj" path="res://textures/vegetation/dunes_small_plants/dunes_small_plants_N.png" id="3_dbsyq"]
+
+[resource]
+resource_name = "Foliage"
+cull_mode = 2
+albedo_texture = ExtResource("1_kw7pq")
+metallic_texture = ExtResource("2_k0q6p")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_k0q6p")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_scale = 0.78
+normal_texture = ExtResource("3_dbsyq")
+ao_enabled = true
+ao_texture = ExtResource("2_k0q6p")
+uv1_scale = Vector3(0.29296875, 0.45214844, 1)
+uv1_offset = Vector3(0.020019531, 0.5239258, 0)
+texture_repeat = false
+foliage_wind = Vector4(0, 1.14, 0.00912, 0.42)
+metadata/dread_material_type = "Foliage"
+metadata/_gltf_primary_texture_coord = 0

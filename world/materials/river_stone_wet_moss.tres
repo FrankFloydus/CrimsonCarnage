@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" format=3 uid="uid://kypwnmridu2f"]
+[gd_resource type="DreadMaterial3D" format=3 uid="uid://kypwnmridu2f"]
 
 [ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_moss_A.webp" id="1_albedo"]
 [ext_resource type="Texture2D" path="res://textures/surfaces/river_stone_moss_N.png" id="2_normal"]
@@ -18,3 +18,4 @@ uv1_scale = Vector3(1.0752689, 1.0752689, 1.0752689)
 uv1_triplanar = true
 uv1_triplanar_sharpness = 5.0
 wet_surface_override = ExtResource("4_film")
+metadata/dread_material_type = "Landscape"

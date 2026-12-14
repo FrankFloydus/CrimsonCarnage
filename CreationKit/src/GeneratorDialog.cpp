@@ -1,6 +1,7 @@
 #include "GeneratorDialog.h"
 #include "WarningsWindow.h"
 #include "AuthoringSection.h"
+#include "AssetReferenceDrop.h"
 
 #include "Appearance.h"
 #include "AuthoringNumberBox.h"
@@ -8,6 +9,8 @@
 #include "PreviewChannelPicker.h"
 #include "PreviewEnvironmentPanel.h"
 #include "PreviewViewport.h"
+#include "MaterialStackPane.h"
+#include "MaterialRecipes.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -21,15 +24,20 @@
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
+#include <QTabWidget>
+#include <QTabBar>
 #include <QTemporaryDir>
 #include <QVBoxLayout>
 
@@ -88,6 +96,7 @@ void addField(QFormLayout &form, const QString &title, QWidget &control) {
 }
 
 QSlider *sliderFor(QSpinBox &value, QWidget *parent) {
+    value.setButtonSymbols(QAbstractSpinBox::NoButtons);
     auto *slider = new QSlider(Qt::Horizontal, parent);
     slider->setRange(value.minimum(), value.maximum());
     slider->setValue(value.value());
@@ -230,12 +239,13 @@ QString mountainTooltip(const QString &key) {
 }
 
 GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kind, QWidget *parent,
-        const QString &assetPath) :
-        QDialog(parent), paths_(paths), kind_(kind), assetPath_(assetPath) {
+        const QString &assetPath, const QString &surface) :
+        QDialog(parent), paths_(paths), kind_(kind), assetPath_(assetPath), targetSlot_(surface) {
     const bool inspection = isInspection();
     setWindowTitle(inspection ? tr("Object Preview") : tr("Mountain Generator"));
     setObjectName(inspection ? QStringLiteral("assetInspectionDialog") : QStringLiteral("mountainGeneratorDialog"));
-    setWindowFlag(Qt::WindowMinMaxButtonsHint);
+    if (targetSlot_.isEmpty()) setWindowFlag(Qt::WindowMinMaxButtonsHint);
+    else setWindowFlags(Qt::Widget);
     setWindowModality(Qt::NonModal);
     setMinimumSize(720, 490);
     resize(1060, 685);
@@ -257,20 +267,28 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
     viewportToolbar->addWidget(previewChannel_);
     if (inspection) {
         viewportToolbar->addStretch();
-        reloadModel_ = new QPushButton(tr("Reload Model"), previewToolbar_);
+        reloadModel_ = new QToolButton(previewToolbar_);
         reloadModel_->setObjectName(QStringLiteral("inspectorReloadModel"));
-        reloadModel_->setAutoDefault(false);
+        Appearance::iconButton(reloadModel_,"Refresh",tr("Reload Model"));
         reloadModel_->setToolTip(tr("Read the latest saved model and collision from disk while keeping the current view."));
         viewportToolbar->addWidget(reloadModel_);
-        connect(reloadModel_, &QPushButton::clicked, this, [this] {
+        connect(reloadModel_, &QToolButton::clicked, this, [this] {
+            if (hasUnsavedChanges() && QMessageBox::question(this, tr("Reload Model"),
+                    tr("Discard the unsaved material changes and reload the model?"),
+                    QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Discard) {
+                return;
+            }
+            materialDraft_ = {};
+            materialDraftDirty_ = false;
+            materialStack_->discard();
             pendingAsset_ = InspectionAsset{kind_, assetPath_, displayName_, true};
             dispatch();
             updateActions();
         });
     }
-    reset_ = new QPushButton(tr("Reset View"), previewToolbar_);
+    reset_ = new QToolButton(previewToolbar_);
     reset_->setObjectName(QStringLiteral("generatorResetView"));
-    reset_->setAutoDefault(false);
+    Appearance::iconButton(reset_,"MapFit",tr("Reset View"));
     reset_->setToolTip(tr("Restore the preview camera's default angle and zoom for this asset."));
     viewportToolbar->addWidget(reset_);
     previewLayout->addLayout(viewportToolbar);
@@ -288,7 +306,21 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
     }
     previewLayout->addWidget(previewSettings_);
     if (inspection) {
+        // The channel picker is inactive when the layer view owns shading.
+        // Reuse that row for lighting and the camera controls.
         buildInspection(*layout);
+        connect(inspectorTabs_, &QTabWidget::currentChanged, this, [this,viewLabel,viewportToolbar,previewLayout] {
+            const bool painting = stackTabActive();
+            viewLabel->setVisible(!painting);
+            previewChannel_->setVisible(!painting);
+            if (painting) {
+                previewLayout->removeWidget(previewSettings_);
+                viewportToolbar->insertWidget(0,previewSettings_,1);
+            } else {
+                viewportToolbar->removeWidget(previewSettings_);
+                previewLayout->insertWidget(1,previewSettings_);
+            }
+        });
     }
 
     if (!inspection) {
@@ -297,7 +329,11 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         splitter->setObjectName(QStringLiteral("generatorSplitter"));
         splitter->setChildrenCollapsible(false);
         layout->addWidget(splitter, 1);
-        auto *scroll = new QScrollArea(splitter);
+        inspectorTabs_ = new QTabWidget(splitter);
+        inspectorTabs_->setObjectName(QStringLiteral("mountainAuthoringTabs"));
+        inspectorTabs_->setMinimumWidth(320);
+        auto *scroll = new QScrollArea(inspectorTabs_);
+        inspectorTabs_->addTab(scroll, tr("Shape"));
         scroll->setObjectName(QStringLiteral("generatorSidebar"));
         scroll->setWidgetResizable(true);
         scroll->setMinimumWidth(320);
@@ -360,7 +396,12 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
             const qint64 next = (seed_->value() - 1LL + offset) % seed_->maximum();
             seed_->setValue(static_cast<int>(next + 1));
         });
-        connect(seed_, &QSpinBox::valueChanged, this, &GeneratorDialog::queuePreview);
+        connect(seed_, &QSpinBox::valueChanged, this, [this] {
+        if (assetFilename_) {
+            assetFilename_->setPlaceholderText(generatedFilename());
+        }
+        queuePreview();
+    });
         connect(preset_, &QComboBox::currentIndexChanged, this, &GeneratorDialog::applyPreset);
 
         const auto connectNumber = [this](QDoubleSpinBox *field) {
@@ -418,10 +459,18 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         fields->addRow(collision_);
         connect(collision_, &QCheckBox::toggled, this, &GeneratorDialog::queuePreview);
         sidebarLayout->addStretch();
+        buildStackPane();
+        materialStack_->useAssetSave();
+        materialStack_->setSlots(QStringLiteral("mountain"), QJsonArray{QJsonObject{
+            {QStringLiteral("id"), QStringLiteral(".:0")},
+            {QStringLiteral("node"), QStringLiteral(".")},
+            {QStringLiteral("name"), tr("Mountain")},
+            {QStringLiteral("stack_editable"), true}
+        }});
         integratedPreview_ = new PreviewViewport(splitter);
         integratedPreview_->setObjectName(QStringLiteral("generatorPreview"));
         integratedPreview_->setToolTip(tr("Middle-drag to orbit. Shift+middle-drag pans. Ctrl+middle-drag or scroll zooms. "
-                "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Shift+right-drag rotates the light."));
+                "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Hold Shift before right-drag to scrub local time or rotate the studio light. Press Shift after starting flight to accelerate."));
         integratedPreview_->installEventFilter(this);
         integratedPreview_->setMinimumSize(360, 330);
         splitter->setStretchFactor(0, 0);
@@ -437,30 +486,49 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
         buttons->addWidget(status_, 1);
         auto *close = new QPushButton(tr("Close"), this);
         close->setAutoDefault(false);
-        close->setToolTip(tr("Close this object inspector."));
+        if (!targetSlot_.isEmpty()) close->hide();
+        close->setToolTip(targetSlot_.isEmpty() ? tr("Close this object inspector.") : tr("Close the material editor."));
         buttons->addWidget(close);
         layout->addLayout(buttons);
-        connect(close, &QPushButton::clicked, this, &QDialog::reject);
+        connect(close, &QPushButton::clicked, this, [this] { window()->close(); });
     } else {
+        auto *destination = new QHBoxLayout;
+        auto *filenameLabel = new QLabel(tr("Asset name"), this);
+        assetFilename_ = new QLineEdit(this);
+        assetFilename_->setObjectName(QStringLiteral("generatorAssetName"));
+        assetFilename_->setMaxLength(100);
+        assetFilename_->setToolTip(tr("Name the project asset with letters, digits and underscores. Leave empty to use the preset and seed."));
+        filenameLabel->setBuddy(assetFilename_);
+        destination->addWidget(filenameLabel);
+        destination->addWidget(assetFilename_, 1);
+        outputFormat_ = new QComboBox(this);
+        outputFormat_->setObjectName(QStringLiteral("generatorOutputFormat"));
+        outputFormat_->setToolTip(tr("Save a placeable scene with optional collision, or save the mesh resource by itself."));
+        outputFormat_->addItem(tr("Scene"), QStringLiteral("tscn"));
+        outputFormat_->addItem(tr("Mesh"), QStringLiteral("res"));
+        destination->addWidget(outputFormat_);
+        save_ = new QPushButton(tr("Save Asset"), this);
+        save_->setObjectName(QStringLiteral("generatorSave"));
+        save_->setAutoDefault(false);
+        save_->setToolTip(tr("Publish the formation and material layers into the project's mountain models folder."));
+        destination->addWidget(save_);
+        layout->addLayout(destination);
+        connect(save_, &QPushButton::clicked, this, &GeneratorDialog::saveAsset);
         auto *buttons = new QHBoxLayout;
         buttons->addWidget(status_, 1);
-        save_ = new QPushButton(tr("Save Asset…"), this);
-        save_->setObjectName(QStringLiteral("generatorSave"));
-        save_->setToolTip(tr("Save the current formation as a new Godot scene (.tscn) or mesh resource (.res)."));
-        buttons->addWidget(save_);
-        connect(save_, &QPushButton::clicked, this, &GeneratorDialog::saveAsset);
         auto *close = new QPushButton(tr("Close"), this);
-        close->setToolTip(tr("Close the preview and discard any unsaved generator settings."));
+        close->setAutoDefault(false);
+        close->setToolTip(tr("Close the preview and discard unsaved generator settings and material layers."));
         buttons->addWidget(close);
         layout->addLayout(buttons);
         connect(close, &QPushButton::clicked, this, &QDialog::reject);
     }
-    connect(reset_, &QPushButton::clicked, this, [this] {
+    connect(reset_, &QToolButton::clicked, this, [this] {
         resetPending_ = true;
         dispatch();
     });
     updateActions();
-    Appearance::applyTitleBarTheme(*this);
+    if (targetSlot_.isEmpty()) Appearance::applyTitleBarTheme(*this);
 
     pollTimer_.setInterval(55);
     connect(&pollTimer_, &QTimer::timeout, this, &GeneratorDialog::poll);
@@ -489,6 +557,15 @@ GeneratorDialog::GeneratorDialog(const WorkspacePaths &paths, const QString &kin
             fail(tr("Godot preview exited (code %1).").arg(exitCode));
         }
     });
+    if (inspection) {
+        inspectorTabs_->tabBar()->hide();
+        inspectorTabs_->setCurrentIndex(targetSlot_.isEmpty() ? 0 : 1);
+        inspectorTabs_->setTabVisible(targetSlot_.isEmpty() ? 1 : 0, false);
+        if (!targetSlot_.isEmpty()) {
+            layout->setContentsMargins(0, 0, 0, 0);
+            reloadModel_->hide();
+        }
+    }
     QTimer::singleShot(0, this, &GeneratorDialog::start);
 }
 
@@ -512,16 +589,43 @@ GeneratorDialog::~GeneratorDialog() {
     process_.waitForFinished(2000);
 }
 
+bool GeneratorDialog::hasUnsavedChanges() const {
+    return isInspection() && (!materialDraft_.isEmpty() || (materialStack_ && materialStack_->dirty()));
+}
+
 bool GeneratorDialog::isSaving() const {
-    return collisionSaving_ || (!failed_ && runningAction_ == QStringLiteral("save"));
+    return collisionSaving_ || materialSaving_ || stackExporting_ ||
+            (!failed_ && (runningAction_ == QStringLiteral("save") || runningAction_ == QStringLiteral("mountain_export")));
 }
 
 void GeneratorDialog::saveChanges(SaveResult done) {
-    if (isSaving()) {
+    readStackPaint();
+    if (isSaving() || hasUnsavedChanges()) {
         saveResults_.append(std::move(done));
+        if (!isSaving()) {
+            if (materialStack_ && materialStack_->dirty()) {
+                saveMaterialStack();
+            } else {
+                saveMaterialSlots();
+            }
+        }
     } else {
         done(true, {});
     }
+}
+
+void GeneratorDialog::discardChanges() {
+    if (!hasUnsavedChanges()) {
+        return;
+    }
+    materialDraft_ = {};
+    materialDraftDirty_ = false;
+    if (materialStack_) {
+        materialStack_->discard();
+    }
+    pendingAsset_ = InspectionAsset{kind_, assetPath_, displayName_, true};
+    updateActions();
+    dispatch();
 }
 
 void GeneratorDialog::completePublication(bool ok, const QString &error) {
@@ -533,8 +637,18 @@ void GeneratorDialog::completePublication(bool ok, const QString &error) {
 }
 
 void GeneratorDialog::reject() {
+    if (!targetSlot_.isEmpty() && window() != this) {
+        window()->close();
+        return;
+    }
+    readStackPaint();
     if (isSaving()) {
         status_->setText(tr("Saving asset…"));
+        return;
+    }
+    if ((hasUnsavedChanges() || (!isInspection() && materialStack_->dirty())) && QMessageBox::question(this, windowTitle(),
+            tr("Discard the unsaved material changes?"), QMessageBox::Discard | QMessageBox::Cancel,
+            QMessageBox::Cancel) != QMessageBox::Discard) {
         return;
     }
     QDialog::reject();
@@ -565,9 +679,11 @@ void GeneratorDialog::buildInspection(QVBoxLayout &layout) {
     splitter->setObjectName(QStringLiteral("assetInspectorSplitter"));
     splitter->setChildrenCollapsible(false);
     layout.addWidget(splitter, 1);
-    auto *scroll = new QScrollArea(splitter);
+    inspectorTabs_ = new QTabWidget(splitter);
+    inspectorTabs_->setMinimumWidth(330);
+    auto *scroll = new QScrollArea(inspectorTabs_);
     scroll->setWidgetResizable(true);
-    scroll->setMinimumWidth(310);
+    inspectorTabs_->addTab(scroll, tr("Model"));
     auto *sidebar = new QWidget(scroll);
     scroll->setWidget(sidebar);
     auto *fields = new QVBoxLayout(sidebar);
@@ -590,6 +706,7 @@ void GeneratorDialog::buildInspection(QVBoxLayout &layout) {
     assetCollisions_ = modelValue(tr("Collision Shapes"), tr("Number of actual collision shapes on the loaded scene."));
     assetName_->setText(QFileInfo(assetPath_).completeBaseName());
     fields->addWidget(properties);
+    buildMaterialSlots(*fields, sidebar);
 
     auto *collision = new QGroupBox(tr("Collision"), sidebar);
     auto *collisionLayout = new QFormLayout(collision);
@@ -645,6 +762,13 @@ void GeneratorDialog::buildInspection(QVBoxLayout &layout) {
     fields->addWidget(collision);
 
     fields->addStretch();
+    buildStackPane();
+    materialStack_->surfaceChanged = [this](const QString &id) {
+        const QSignalBlocker block(materialSlot_);
+        materialSlot_->setCurrentIndex(materialSlot_->findData(id));
+        if (surfaceFocused) surfaceFocused(id);
+        updateMaterialActions();
+    };
     auto *previewPane = new QWidget(splitter);
     auto *previewPaneLayout = new QVBoxLayout(previewPane);
     previewPaneLayout->setContentsMargins(0, 0, 0, 0);
@@ -653,12 +777,402 @@ void GeneratorDialog::buildInspection(QVBoxLayout &layout) {
     integratedPreview_->setObjectName(QStringLiteral("assetInspectionPreview"));
     integratedPreview_->setMinimumSize(360, 330);
     integratedPreview_->setToolTip(tr("Middle-drag to orbit. Shift+middle-drag pans. Ctrl+middle-drag or scroll zooms. "
-            "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Shift+right-drag rotates the light."));
+            "Right-drag looks around. W, A, S and D move. Q and E lower or raise the camera. Hold Shift before right-drag to scrub local time or rotate the studio light. Press Shift after starting flight to accelerate."));
     integratedPreview_->installEventFilter(this);
     previewPaneLayout->addWidget(integratedPreview_, 1);
     splitter->setStretchFactor(0, 0);
     splitter->setStretchFactor(1, 1);
     splitter->setSizes({330, 710});
+}
+
+void GeneratorDialog::buildMaterialSlots(QVBoxLayout &layout, QWidget *sidebar) {
+    auto *group = new QGroupBox(tr("Material Slots"), sidebar);
+    auto *fields = new QFormLayout(group);
+    materialSlot_ = new QComboBox(group);
+    materialSlot_->setObjectName(QStringLiteral("inspectorMaterialSlot"));
+    materialSlot_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    materialSlot_->setMinimumContentsLength(12);
+    materialSlot_->setToolTip(tr("Select a mesh surface to inspect the material it uses."));
+    addField(*fields, tr("Surface"), *materialSlot_);
+    materialPath_ = new QLabel(group);
+    materialPath_->setWordWrap(true);
+    materialPath_->setTextFormat(Qt::PlainText);
+    materialPath_->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    addField(*fields, tr("Material"), *materialPath_);
+    auto *row = new QHBoxLayout;
+    openMaterial_ = new QPushButton(tr("Open Material"), group);
+    assignMaterial_ = new QPushButton(tr("Assign…"), group);
+    restoreMaterial_ = new QPushButton(tr("Restore"), group);
+    openMaterial_->setToolTip(tr("Edit this material and generate mask textures on the current model."));
+    assignMaterial_->setToolTip(tr("Choose a saved Material or drop one from the Object Window."));
+    restoreMaterial_->setToolTip(tr("Restore the surface's original material in the draft."));
+    for (auto *button : {openMaterial_, assignMaterial_, restoreMaterial_}) {
+        button->setAutoDefault(false);
+        row->addWidget(button);
+    }
+    fields->addRow(row);
+
+    auto *saveRow = new QHBoxLayout;
+    saveMaterials_ = new QPushButton(tr("Save Materials"), group);
+    discardMaterials_ = new QPushButton(tr("Discard"), group);
+    saveMaterials_->setAutoDefault(false);
+    saveMaterials_->setToolTip(tr("Publish material assignments to the saved model."));
+    discardMaterials_->setAutoDefault(false);
+    discardMaterials_->setToolTip(tr("Reload this model's saved material assignments."));
+    saveRow->addWidget(saveMaterials_);
+    saveRow->addWidget(discardMaterials_);
+    fields->addRow(saveRow);
+    materialStatus_ = new QLabel(group);
+    materialStatus_->setWordWrap(true);
+    materialStatus_->setTextFormat(Qt::PlainText);
+    fields->addRow(materialStatus_);
+    layout.addWidget(group);
+
+    connect(materialSlot_, &QComboBox::currentIndexChanged, this, [this] {
+        updateMaterialActions();
+        if (materialStack_) {
+            materialStack_->selectSlot(selectedMaterialSlot().value(QStringLiteral("id")).toString());
+        }
+    });
+    connect(openMaterial_, &QPushButton::clicked, this, [this] {
+        if (openMaterial) openMaterial(selectedMaterialSlot(), assetPath_, kind_);
+    });
+    connect(assignMaterial_, &QPushButton::clicked, this, [this] {
+        const QDir project(paths_.project);
+        const auto chosen = QFileDialog::getOpenFileName(this, tr("Assign a Material"),
+                project.filePath(QStringLiteral("materials")), tr("Godot Material (*.tres *.res *.material)"));
+        if (chosen.isEmpty()) {
+            return;
+        }
+        const auto relative = project.relativeFilePath(chosen);
+        if (QDir::isAbsolutePath(relative) || relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../"))) {
+            materialStatus_->setText(tr("Choose a Material saved inside this project."));
+            return;
+        }
+        changeMaterialSlot(QStringLiteral("res://") + relative);
+    });
+    AssetReferenceDrop::install(assignMaterial_, [this](const AssetReferenceDrop::Asset &asset) {
+        return assignMaterial_->isEnabled() && asset.type == QStringLiteral("Material");
+    }, [this](const AssetReferenceDrop::Asset &asset) { changeMaterialSlot(asset.path); });
+    connect(restoreMaterial_, &QPushButton::clicked, this, [this] { changeMaterialSlot({}); });
+    connect(saveMaterials_, &QPushButton::clicked, this, &GeneratorDialog::saveMaterialSlots);
+    connect(discardMaterials_, &QPushButton::clicked, this, &GeneratorDialog::discardChanges);
+}
+
+QJsonObject GeneratorDialog::selectedMaterialSlot() const {
+    const int index = materialSlot_ ? materialSlot_->currentIndex() : -1;
+    return index >= 0 && index < materialSlots_.size() ? materialSlots_.at(index).toObject() : QJsonObject{};
+}
+
+void GeneratorDialog::refreshModel(const QString &model) {
+    if (model != assetPath_ || pendingAsset_ || requestedAsset_ || hasUnsavedChanges() || isSaving()) return;
+    pendingAsset_ = InspectionAsset{kind_, assetPath_, displayName_, true};
+    dispatch();
+}
+
+QWidget *GeneratorDialog::takeInspector() const {
+    return inspectorTabs_;
+}
+
+void GeneratorDialog::publishLayers(SaveResult done) {
+    saveResults_.append(std::move(done));
+    saveMaterialStack();
+}
+
+void GeneratorDialog::listBaseSurfaces(QComboBox &combo) const {
+    combo.clear();
+    for (const auto &value : materialSlots_) {
+        const auto row = value.toObject();
+        const auto path = row.value("material_path").toString();
+        const auto id = row.value("id").toString();
+        const int index = materialSlot_->findData(id);
+        if (path.isEmpty() || index < 0) continue;
+        combo.addItem(materialSlot_->itemText(index), id);
+        combo.setItemData(combo.count() - 1, path, Qt::ToolTipRole);
+    }
+}
+
+void GeneratorDialog::focusMaterialSurface(const QString &id) {
+    materialStack_->selectSlot(id);
+}
+
+QString GeneratorDialog::focusedMaterialSurface() const {
+    return materialStack_->slot();
+}
+
+void GeneratorDialog::updateMaterialSlots(const QJsonObject &result) {
+    const auto selected = materialSlot_->currentData();
+    const QSignalBlocker block(materialSlot_);
+    materialSlots_ = result.value(QStringLiteral("slots")).toArray();
+    materialRevision_ = result.value(QStringLiteral("revision")).toString();
+    materialSlot_->clear();
+    for (const auto &entry : materialSlots_) {
+        const auto slot = entry.toObject();
+        auto node = slot.value(QStringLiteral("node")).toString();
+        if (node == QStringLiteral(".")) {
+            node = tr("Root");
+        }
+        const auto name = slot.value(QStringLiteral("name")).toString();
+        const int index = slot.value(QStringLiteral("surface")).toInt();
+        const auto title = name.isEmpty() ? tr("%1 · Surface %2").arg(node).arg(index)
+                                          : tr("%1 · %2").arg(node, name);
+        materialSlot_->addItem(title, slot.value(QStringLiteral("id")).toString());
+    }
+    const int current = materialSlot_->findData(targetSlot_.isEmpty() ? selected : QVariant(targetSlot_));
+    if (!targetSlot_.isEmpty() && current < 0) {
+        materialSlots_ = {};
+        materialSlot_->clear();
+        materialStack_->setSlots(assetPath_, {});
+        if (materialSlotsChanged) materialSlotsChanged();
+        materialStack_->setFeedback(tr("This surface no longer exists on the model."));
+        updateMaterialActions();
+        return;
+    }
+    if (current >= 0) materialSlot_->setCurrentIndex(current);
+    // The opening slot sets the initial paint focus, not the scope of the stack.
+    materialStack_->setSlots(assetPath_, materialSlots_, materialSlot_->currentData().toString());
+    materialSlot_->setCurrentIndex(materialSlot_->findData(materialStack_->slot()));
+    if (materialSlotsChanged) materialSlotsChanged();
+    updateMaterialActions();
+    if (stackTabActive()) {
+        queueStackPreview();
+    }
+}
+
+void GeneratorDialog::updateMaterialActions() {
+    const auto slot = selectedMaterialSlot();
+    const auto path = slot.value(QStringLiteral("material_path")).toString();
+    const bool settled = ready_ && !failed_ && !pendingAsset_ && !requestedAsset_ &&
+            !collisionSaving_ && !materialSaving_ && !stackExporting_ && runningAction_ != QStringLiteral("material_draft") && !materialDraftDirty_;
+    const bool savedStack = !slot.value(QStringLiteral("stack")).toObject().value(QStringLiteral("layers")).toArray().isEmpty();
+    const bool stackDraft = materialStack_ && materialStack_->dirty();
+    const bool editable = settled && !stackDraft && !savedStack && slot.value(QStringLiteral("editable")).toBool();
+    openMaterial_->setEnabled(settled && bool(openMaterial) && materialDraft_.isEmpty() &&
+            (slot.value("stack_editable").toBool() || !path.isEmpty()));
+    assignMaterial_->setEnabled(editable);
+    restoreMaterial_->setEnabled(editable && slot.value(QStringLiteral("override")).toBool());
+    saveMaterials_->setEnabled(settled && !materialDraft_.isEmpty());
+    discardMaterials_->setEnabled(!materialSaving_ && !materialDraft_.isEmpty());
+    if (materialStack_) {
+        materialSlot_->setEnabled(!stackDraft);
+        materialStack_->setAvailable(settled && materialDraft_.isEmpty());
+        inspectorTabs_->setTabEnabled(inspectorTabs_->indexOf(materialStack_), materialDraft_.isEmpty());
+    }
+    materialPath_->setText(slot.value(QStringLiteral("material")).toString(tr("No material slots")));
+    const auto variant = slot.value("layer_material").toString();
+    if (!variant.isEmpty()) materialPath_->setText(QFileInfo(variant).completeBaseName());
+    materialPath_->setToolTip(variant.isEmpty() ? path : variant);
+    if (stackTabActive()) {
+        setWindowTitle(tr("Material Editor — %1 · %2").arg(materialPath_->text(), displayName_));
+    }
+    if (settled && !hasUnsavedChanges() && !slot.isEmpty() && !slot.value("stack_editable").toBool() && !slot.value(QStringLiteral("editable")).toBool()) {
+        materialStatus_->setText(tr("Edit materials in the authored source of this imported, inherited or procedural surface."));
+    }
+}
+
+void GeneratorDialog::changeMaterialSlot(const QString &path) {
+    const auto slot = selectedMaterialSlot();
+    const bool savedStack = !slot.value(QStringLiteral("stack")).toObject().value(QStringLiteral("layers")).toArray().isEmpty();
+    if (!slot.value(QStringLiteral("editable")).toBool() || materialSaving_ || savedStack || materialStack_->dirty()) {
+        return;
+    }
+    materialDraft_.insert(slot.value(QStringLiteral("id")).toString(), path);
+    materialDraftDirty_ = true;
+    materialStatus_->setText(tr("Updating material preview…"));
+    dispatch();
+    updateActions();
+}
+
+void GeneratorDialog::saveMaterialSlots() {
+    if (isSaving() || failed_ || materialRevision_.isEmpty() || materialDraftDirty_ ||
+            runningAction_ == QStringLiteral("material_draft")) {
+        completePublication(false, tr("Wait for the material preview or reload the model."));
+        return;
+    }
+    const InspectionAsset asset{kind_, assetPath_, displayName_, true};
+    const auto before = materialRevision_;
+    materialSaving_ = true;
+    materialStatus_->setText(tr("Saving material assignments…"));
+    updateActions();
+    collisionBridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("model_material_slots_save")},
+            {QStringLiteral("path"), asset.path}, {QStringLiteral("revision"), before},
+            {QStringLiteral("overrides"), materialDraft_}}, [this, asset, before](const QJsonObject &result) {
+        materialSaving_ = false;
+        const auto after = result.value(QStringLiteral("revision")).toString();
+        const bool ok = result.value(QStringLiteral("ok")).toBool() && !after.isEmpty();
+        if (ok) {
+            materialDraft_ = {};
+            updateMaterialSlots(result);
+            materialStatus_->setText(tr("Material assignments saved."));
+            if (assetSaved && before != after) {
+                assetSaved(asset.path, before, after);
+            }
+            if (!pendingAsset_) {
+                pendingAsset_ = asset;
+            }
+        } else {
+            materialStatus_->setText(result.value(QStringLiteral("error")).toString(tr("Could not save material assignments.")));
+        }
+        updateActions();
+        dispatch();
+        completePublication(ok, materialStatus_->text());
+    });
+}
+
+void GeneratorDialog::buildStackPane() {
+    materialStack_ = new MaterialStackPane(paths_.project, inspectorTabs_);
+    MaterialRecipes::install(*materialStack_, paths_.project);
+    inspectorTabs_->addTab(materialStack_, isInspection() ? tr("Material Editor") : tr("Material Layers"));
+    materialStack_->editBase = [this](const QString &) {
+        if (openMaterial) openMaterial(selectedMaterialSlot(), assetPath_, kind_);
+    };
+    materialStack_->inspectMask = [this](const QString &path) {
+        if (inspectMask) inspectMask(path);
+    };
+    previewToolbar_->layout()->addWidget(materialStack_->paintToolbar());
+    materialStack_->painted = [this] { updateActions(); };
+    materialStack_->brushChanged = [this] {
+        brushDirty_ = true;
+        dispatch();
+    };
+    materialStack_->changed = [this] { queueStackPreview(); };
+    materialStack_->save = [this] { saveMaterialStack(); };
+    materialStack_->exportMaps = [this] { exportMaterialStack(); };
+    connect(inspectorTabs_, &QTabWidget::currentChanged, this, [this] {
+        readStackPaint();
+        materialStack_->paintToolbar()->setVisible(stackTabActive());
+        if (isInspection() && !stackTabActive()) setWindowTitle(tr("Object Preview — %1").arg(displayName_));
+        if (stackTabActive()) {
+            channelDirty_ = false;
+        }
+        queueStackPreview();
+    });
+}
+
+bool GeneratorDialog::stackTabActive() const {
+    return materialStack_ && inspectorTabs_->currentWidget() == materialStack_;
+}
+
+void GeneratorDialog::readStackPaint() {
+    if (!job_ || !materialStack_ || materialSaving_ || runningAction_ == QStringLiteral("save")) {
+        return;
+    }
+    materialStack_->applyBrush(readJson(job_->filePath("brush_input.json")));
+    const auto sequence = readJson(job_->filePath("stroke_ready.json")).value("sequence").toInteger();
+    if (sequence <= lastStroke_) return;
+    const auto paint = readJson(job_->filePath(QStringLiteral("stack_paint.json")));
+    if (!paint.isEmpty()) {
+        lastStroke_ = paint.value("sequence").toInteger();
+        materialStack_->applyPaint(paint);
+    }
+}
+
+void GeneratorDialog::setBaseDraft(const QJsonObject &draft) {
+    if (draft == baseDraft_) return;
+    baseDraft_ = draft;
+    queueStackPreview();
+}
+
+void GeneratorDialog::queueStackPreview() {
+    if (!isInspection()) {
+        queuePreview();
+        return;
+    }
+    updateActions();
+    if (!ready_ || failed_ || assetPath_.isEmpty()) {
+        return;
+    }
+    stackPreviewDirty_ = true;
+    if (stackTabActive()) {
+        changeTimer_.start();
+    } else {
+        dispatch();
+    }
+}
+
+void GeneratorDialog::saveMaterialStack() {
+    readStackPaint();
+    if (isSaving() || failed_ || pendingAsset_ || requestedAsset_ || materialRevision_.isEmpty() ||
+            materialStack_->slot().isEmpty() || !materialDraft_.isEmpty()) {
+        completePublication(false, tr("Wait for the model to load before saving layers."));
+        return;
+    }
+    const InspectionAsset asset{kind_, assetPath_, displayName_, true};
+    const auto before = materialRevision_;
+    materialSaving_ = true;
+    materialStack_->setFeedback(tr("Publishing material layers…"));
+    updateActions();
+    syncPreviewWindow();
+    collisionBridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("model_stack_save")},
+            {QStringLiteral("path"), asset.path}, {QStringLiteral("revision"), before},
+            {QStringLiteral("slot"), materialStack_->slot()}, {QStringLiteral("stack"), materialStack_->stack()}},
+            [this, asset, before](const QJsonObject &result) {
+        // A stroke received during publication belongs to the old preview request.
+        QFile::remove(job_->filePath(QStringLiteral("stack_paint.json")));
+        materialSaving_ = false;
+        const auto after = result.value(QStringLiteral("revision")).toString();
+        const bool ok = result.value(QStringLiteral("ok")).toBool() && !after.isEmpty();
+        const auto message = ok ? tr("Material saved. Select a layer to inspect its saved mask.") :
+                result.value(QStringLiteral("error")).toString(tr("Could not save this material stack."));
+        if (ok) {
+            updateMaterialSlots(result);
+            if (assetSaved && before != after) {
+                assetSaved(asset.path, before, after);
+            }
+            if (!pendingAsset_) {
+                pendingAsset_ = asset;
+            }
+        }
+        if (ok && assetPublished) {
+            for (const auto &row : materialSlots_) {
+                const auto output = row.toObject().value("layer_material").toString();
+                if (!output.isEmpty()) assetPublished(output);
+            }
+        }
+        materialStack_->setFeedback(message);
+        status_->setText(message);
+        updateActions();
+        dispatch();
+        completePublication(ok, message);
+    });
+}
+
+void GeneratorDialog::exportMaterialStack() {
+    readStackPaint();
+    if (!isInspection()) {
+        if (!isSaving() && !failed_ && !previewDirty_ && runningAction_.isEmpty() && canSave_) {
+            submit(QStringLiteral("mountain_export"), generatedPath());
+        }
+        return;
+    }
+    if (isSaving() || failed_ || pendingAsset_ || requestedAsset_ || materialRevision_.isEmpty() ||
+            materialStack_->slot().isEmpty() || materialStack_->stack().value(QStringLiteral("layers")).toArray().isEmpty()) {
+        return;
+    }
+    stackExporting_ = true;
+    materialStack_->setFeedback(tr("Exporting layer maps…"));
+    updateActions();
+    collisionBridge_.submit(paths_, {{QStringLiteral("action"), QStringLiteral("model_stack_export")},
+            {QStringLiteral("path"), assetPath_}, {QStringLiteral("revision"), materialRevision_},
+            {QStringLiteral("slot"), materialStack_->slot()}, {QStringLiteral("stack"), materialStack_->stack()}},
+            [this](const QJsonObject &result) {
+        stackExporting_ = false;
+        const auto folder = result.value(QStringLiteral("folder")).toString();
+        const bool ok = result.value(QStringLiteral("ok")).toBool() && !folder.isEmpty();
+        const auto message = ok ? tr("Exported maps to %1. Use the generated UV2 atlas.").arg(folder) :
+                result.value(QStringLiteral("error")).toString(tr("Could not export the material stack maps."));
+        materialStack_->setFeedback(message);
+        status_->setText(message);
+        updateActions();
+        dispatch();
+        if (!saveResults_.isEmpty()) {
+            if (materialStack_->dirty()) {
+                saveMaterialStack();
+            } else {
+                completePublication(true, {});
+            }
+        }
+    });
 }
 
 void GeneratorDialog::updateAssetInfo(const QJsonObject &result) {
@@ -702,7 +1216,7 @@ void GeneratorDialog::updateCollisionState(const QJsonObject &result) {
 }
 
 void GeneratorDialog::saveCollision(const QString &operation) {
-    if (!collisionEditable_ || collisionRevision_.isEmpty() || collisionSaving_ ||
+    if (!collisionEditable_ || collisionRevision_.isEmpty() || isSaving() || hasUnsavedChanges() ||
             pendingAsset_ || requestedAsset_) {
         return;
     }
@@ -748,13 +1262,23 @@ void GeneratorDialog::inspectAsset(const QString &kind, const QString &assetPath
         assetName_->setText(name);
         return;
     }
-    if (!requestedAsset_ && assetPath_ == assetPath && kind_ == kind && !collisionSaving_) {
+    if (!requestedAsset_ && assetPath_ == assetPath && kind_ == kind && !isSaving()) {
         pendingAsset_.reset();
         displayName_ = name;
         setWindowTitle(tr("Object Preview — %1").arg(name));
         assetName_->setText(name);
         updateActions();
         return;
+    }
+    readStackPaint();
+    if (hasUnsavedChanges() && !materialSaving_) {
+        if (QMessageBox::question(this, tr("Open Model"), tr("Discard the unsaved material changes?"),
+                QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Discard) {
+            return;
+        }
+        materialDraft_ = {};
+        materialDraftDirty_ = false;
+        materialStack_->discard();
     }
     pendingAsset_ = InspectionAsset{kind, assetPath, name};
     changeTimer_.start();
@@ -810,6 +1334,7 @@ void GeneratorDialog::start() {
 }
 
 void GeneratorDialog::poll() {
+    readStackPaint();
     integratedPreview_->pollProjectSave(*job_);
     if (!ready_) {
         const QJsonObject result = readJson(job_->filePath(QStringLiteral("ready.json")));
@@ -850,6 +1375,7 @@ void GeneratorDialog::poll() {
             } else {
                 updateAssetInfo(result);
                 updateCollisionState(result.value(QStringLiteral("collision_state")).toObject());
+                updateMaterialSlots(result.value(QStringLiteral("material_state")).toObject());
                 status_->setText(tr("Middle-drag to orbit. Scroll to zoom. Right-drag to look around."));
             }
             updateActions();
@@ -891,6 +1417,7 @@ void GeneratorDialog::poll() {
             displayName_ = requestedAsset_->name;
             updateAssetInfo(result);
             updateCollisionState(result.value(QStringLiteral("collision_state")).toObject());
+            updateMaterialSlots(result.value(QStringLiteral("material_state")).toObject());
             if (previous != assetPath_) {
                 status_->setText(tr("Middle-drag to orbit. Scroll to zoom. Right-drag to look around."));
             } else {
@@ -899,10 +1426,38 @@ void GeneratorDialog::poll() {
         }
         requestedAsset_.reset();
     }
+    if (completed == QStringLiteral("material_draft")) {
+        if (ok) {
+            updateMaterialSlots(result.value(QStringLiteral("material_state")).toObject());
+            materialStatus_->setText(tr("Unsaved material assignments."));
+        } else {
+            materialStatus_->setText(result.value(QStringLiteral("error")).toString(tr("Could not preview material assignments.")));
+        }
+    }
+    if ((completed == QStringLiteral("stack_preview") || (!isInspection() && completed == QStringLiteral("preview"))) &&
+            stackTabActive() && !materialStack_->slot().isEmpty()) {
+        materialStack_->setPreviewFeedback(ok ? result.value(QStringLiteral("message")).toString() :
+                result.value(QStringLiteral("error")).toString(tr("Could not preview the stack.")));
+    }
     if (!ok) {
         status_->setText(result.value(QStringLiteral("error")).toString(tr("Godot could not complete the request.")));
+        if (!isInspection() && (completed == QStringLiteral("save") || completed == QStringLiteral("mountain_export"))) {
+            materialStack_->setFeedback(status_->text());
+        }
     } else if (completed == QStringLiteral("save")) {
         status_->setText(result.value(QStringLiteral("message")).toString(tr("Asset saved.")));
+        if (!isInspection()) {
+            QFile::remove(job_->filePath(QStringLiteral("stack_paint.json")));
+            materialStack_->markSaved();
+            materialStack_->setFeedback(status_->text());
+            if (assetPublished) {
+                assetPublished(result.value(QStringLiteral("path")).toString());
+            }
+        }
+    } else if (completed == QStringLiteral("mountain_export")) {
+        const auto folder = result.value(QStringLiteral("folder")).toString();
+        status_->setText(result.value(QStringLiteral("message")).toString(tr("Exported maps to %1. Use the generated UV2 atlas.").arg(folder)));
+        materialStack_->setFeedback(status_->text());
     } else if (completed == QStringLiteral("preview")) {
         status_->setText(result.value(QStringLiteral("message")).toString(tr("Middle-drag to orbit. Scroll to zoom. Right-drag to look around.")));
     } else if (completed == QStringLiteral("environment") && (!isInspection() || !assetPath_.isEmpty())) {
@@ -912,7 +1467,7 @@ void GeneratorDialog::poll() {
     }
     updateActions();
     dispatch();
-    if (completed == QStringLiteral("save")) {
+    if (completed == QStringLiteral("save") || completed == QStringLiteral("mountain_export")) {
         completePublication(ok, status_->text());
     }
 }
@@ -921,8 +1476,12 @@ void GeneratorDialog::syncPreviewWindow() {
     if (!integratedPreview_) {
         return;
     }
-    const bool rendering = previewWindow_ ? integratedPreview_->syncNativeWindow(previewWindow_)
-                                          : integratedPreview_->canPresent();
+    // The native child receives brush input independently of disabled Qt controls.
+    // Suspend it while publishing a stack snapshot so strokes cannot arrive mid-save.
+    const bool previewAvailable = !(materialSaving_ && materialStack_ && materialStack_->dirty()) &&
+            runningAction_ != QStringLiteral("save");
+    const bool rendering = previewWindow_ ? integratedPreview_->syncNativeWindow(previewWindow_, previewAvailable)
+                                          : previewAvailable && integratedPreview_->canPresent();
     if (!job_ || (publishedRendering_ && *publishedRendering_ == rendering)) {
         return;
     }
@@ -965,6 +1524,7 @@ void GeneratorDialog::applyPreset() {
     }
     dimensionLink_->setChecked(linkDimensions);
     dimensionsEditedTogether_ = false;
+    assetFilename_->setPlaceholderText(generatedFilename());
     const int maximum = entry.value(QStringLiteral("kind")).toString() == QStringLiteral("rock") ? 64 : 384;
     resolution_->setMaximum(maximum);
     resolutionSlider_->setMaximum(maximum);
@@ -1031,17 +1591,28 @@ void GeneratorDialog::queueEnvironment() {
 }
 
 void GeneratorDialog::dispatch() {
-    if (!ready_ || failed_ || collisionSaving_ || !runningAction_.isEmpty() || changeTimer_.isActive()) {
+    if (!ready_ || failed_ || collisionSaving_ || materialSaving_ || stackExporting_ || shapeChangePrompt_ ||
+            !runningAction_.isEmpty() || changeTimer_.isActive()) {
         return;
     }
     if (pendingAsset_) {
         requestedAsset_ = std::move(pendingAsset_);
         pendingAsset_.reset();
         submit(QStringLiteral("asset"));
+    } else if (stackPreviewDirty_) {
+        stackPreviewDirty_ = false;
+        submit(QStringLiteral("stack_preview"));
+    } else if (materialDraftDirty_) {
+        materialDraftDirty_ = false;
+        submit(QStringLiteral("material_draft"));
     } else if (collisionDisplayDirty_) {
         collisionDisplayDirty_ = false;
         submit(QStringLiteral("collision"));
     } else if (previewDirty_) {
+        if (!isInspection()) {
+            checkPaintAfterShapeChange();
+            changeTimer_.stop();
+        }
         previewDirty_ = false;
         environmentDirty_ = false;
         channelDirty_ = false;
@@ -1052,6 +1623,9 @@ void GeneratorDialog::dispatch() {
     } else if (environmentDirty_) {
         environmentDirty_ = false;
         submit(QStringLiteral("environment"));
+    } else if (brushDirty_) {
+        brushDirty_ = false;
+        if (stackTabActive()) submit("brush");
     } else if (resetPending_) {
         resetPending_ = false;
         submit(QStringLiteral("reset_camera"));
@@ -1070,13 +1644,38 @@ void GeneratorDialog::submit(const QString &action, const QString &path) {
     if (!path.isEmpty()) {
         request.insert(QStringLiteral("path"), path);
     }
+    if (!isInspection() && (action == QStringLiteral("preview") || action == QStringLiteral("save") ||
+            action == QStringLiteral("mountain_export"))) {
+        const bool editingLayers = action == QStringLiteral("preview") && stackTabActive();
+        request.insert(QStringLiteral("layers"), mountainLayers(editingLayers));
+        if (editingLayers) {
+            request.insert(QStringLiteral("channel"), QStringLiteral("lit"));
+        }
+    }
     if (action == QStringLiteral("asset") && requestedAsset_) {
         request.insert(QStringLiteral("kind"), requestedAsset_->kind);
         request.insert(QStringLiteral("path"), requestedAsset_->path);
         request.insert(QStringLiteral("reload"), requestedAsset_->reload);
     } else if (action == QStringLiteral("collision")) {
         request.insert(QStringLiteral("visible"), showCollision_->isChecked());
+    } else if (action == QStringLiteral("material_draft")) {
+        request.insert(QStringLiteral("path"), assetPath_);
+        request.insert(QStringLiteral("revision"), materialRevision_);
+        request.insert(QStringLiteral("overrides"), materialDraft_);
+    } else if (action == QStringLiteral("stack_preview")) {
+        request.insert(QStringLiteral("path"), assetPath_);
+        request.insert(QStringLiteral("revision"), materialRevision_);
+        if (stackTabActive()) {
+            if (!baseDraft_.isEmpty()) request.insert("base_draft", baseDraft_);
+            const auto draft = materialStack_->preview();
+            for (auto it = draft.constBegin(); it != draft.constEnd(); ++it) {
+                request.insert(it.key(), it.value());
+            }
+        } else {
+            request.insert(QStringLiteral("slot"), QString{});
+        }
     }
+    if (action == "brush") request.insert("brush",materialStack_->preview().value("brush"));
     QSaveFile file(job_->filePath(QStringLiteral("request.json")));
     const QByteArray json = QJsonDocument(request).toJson(QJsonDocument::Compact);
     if (!file.open(QIODevice::WriteOnly) || file.write(json) != json.size() || !file.commit()) {
@@ -1084,9 +1683,15 @@ void GeneratorDialog::submit(const QString &action, const QString &path) {
         return;
     }
     runningAction_ = action;
-    timeout_.start();
+    const bool publishing = action == QStringLiteral("save") || action == QStringLiteral("mountain_export");
+    timeout_.start(publishing ? 3600000 : (action == QStringLiteral("stack_preview") ||
+            action == QStringLiteral("preview") ? 180000 : 60000));
     if (action == QStringLiteral("save")) {
         status_->setText(tr("Saving asset…"));
+        syncPreviewWindow();
+    } else if (action == QStringLiteral("mountain_export")) {
+        status_->setText(tr("Exporting layer maps…"));
+        materialStack_->setFeedback(status_->text());
     } else if (action == QStringLiteral("preview")) {
         status_->setText(tr("Generating preview…"));
     } else if (action == QStringLiteral("asset")) {
@@ -1095,61 +1700,98 @@ void GeneratorDialog::submit(const QString &action, const QString &path) {
     updateActions();
 }
 
-void GeneratorDialog::saveAsset() {
-    if (!save_->isEnabled()) {
-        return;
+QJsonObject GeneratorDialog::mountainLayers(bool editing) const {
+    auto layers = materialStack_->preview();
+    if (!editing) {
+        layers.insert(QStringLiteral("view"), QStringLiteral("lit"));
+        layers.insert(QStringLiteral("solo"), false);
+        layers.insert(QStringLiteral("brush"), QJsonObject{{QStringLiteral("tool"), QStringLiteral("off")}});
+    }
+    return layers;
+}
+
+void GeneratorDialog::checkPaintAfterShapeChange() {
+    auto geometry = options();
+    geometry.remove(QStringLiteral("texture_density"));
+    geometry.remove(QStringLiteral("generate_collision"));
+    if (!previewGeometry_.isEmpty() && previewGeometry_ != geometry && materialStack_->hasPaint()) {
+        const QScopedValueRollback guard(shapeChangePrompt_, true);
+        QMessageBox prompt(QMessageBox::Question, tr("Shape Changed"),
+                tr("The paint uses positions on the previous shape."), QMessageBox::NoButton, this);
+        auto *keep = prompt.addButton(tr("Keep Paint"), QMessageBox::AcceptRole);
+        auto *clear = prompt.addButton(tr("Reset Paint"), QMessageBox::DestructiveRole);
+        prompt.setDefaultButton(keep);
+        prompt.setEscapeButton(keep);
+        prompt.exec();
+        if (prompt.clickedButton() == clear) {
+            materialStack_->clearPaint();
+        }
+    }
+    previewGeometry_ = geometry;
+}
+
+QString GeneratorDialog::generatedFilename() const {
+    const auto id = preset_->currentData().toString().replace(u'-', u'_');
+    return QStringLiteral("%1_%2").arg(id).arg(seed_->value());
+}
+
+QString GeneratorDialog::generatedPath() const {
+    static const QRegularExpression allowed(QStringLiteral("^[a-z0-9][a-z0-9_]*$"));
+    static const QRegularExpression device(QStringLiteral("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$"));
+    const QString name = assetFilename_->text().trimmed().toLower();
+    const QString stem = name.isEmpty() ? generatedFilename() : name;
+    if (!allowed.match(stem).hasMatch() || device.match(stem).hasMatch()) {
+        return {};
     }
     const QDir project(paths_.project);
     const QString base = modelRoot_.startsWith(QStringLiteral("res://")) ? modelRoot_.mid(6) : QStringLiteral("models");
-    const QString subdirectory = base + QStringLiteral("/environment/mountains");
-    if (!project.mkpath(subdirectory)) {
+    const QString destination = base + QStringLiteral("/environment/mountains/");
+    const QString extension = outputFormat_->currentData().toString();
+    QString candidate = destination + stem + u'.' + extension;
+    for (int copy = 2; QFileInfo::exists(project.filePath(candidate)); ++copy) {
+        candidate = destination + QStringLiteral("%1_%2.%3").arg(stem).arg(copy).arg(extension);
+    }
+    return QStringLiteral("res://") + candidate;
+}
+
+void GeneratorDialog::saveAsset() {
+    readStackPaint();
+    if (!save_->isEnabled()) {
+        return;
+    }
+    const auto path = generatedPath();
+    if (path.isEmpty()) {
+        status_->setText(tr("Use letters, digits or underscores for the asset name and start with a letter or digit."));
+        assetFilename_->setFocus();
+        return;
+    }
+    const QDir project(paths_.project);
+    if (!project.mkpath(QFileInfo(path.mid(6)).path())) {
         status_->setText(tr("Could not create the published mountain model folder."));
         return;
     }
-    const QString id = preset_->currentData().toString().replace(u'-', u'_');
-    const QString filename = QStringLiteral("%1_%2").arg(id).arg(seed_->value());
-    const QString sceneFilter = tr("Godot Scene (*.tscn)");
-    const QString alternateFilter = tr("ArrayMesh (*.res)");
-    const QString alternateExtension = QStringLiteral("res");
-    QString selectedFilter = sceneFilter;
-    QString path = QFileDialog::getSaveFileName(this, tr("Save Generated Asset"),
-            project.filePath(subdirectory + u'/' + filename), sceneFilter + QStringLiteral(";;") + alternateFilter,
-            &selectedFilter, QFileDialog::DontConfirmOverwrite);
-    if (path.isEmpty()) {
-        return;
-    }
-    if (QFileInfo(path).suffix().isEmpty()) {
-        path += u'.' + (selectedFilter == alternateFilter ? alternateExtension : QStringLiteral("tscn"));
-    }
-    const QString relative = project.relativeFilePath(path);
-    const QString extension = QFileInfo(relative).suffix().toLower();
-    if (QDir::isAbsolutePath(relative) || relative == QStringLiteral("..") || relative.startsWith(QStringLiteral("../")) ||
-            (extension != QStringLiteral("tscn") && extension != alternateExtension)) {
-        QMessageBox::warning(this, tr("Save Generated Asset"),
-                tr("Choose a .tscn or .%1 file inside the current project.").arg(alternateExtension));
-        return;
-    }
-    if (QFileInfo::exists(path)) {
-        QMessageBox::warning(this, tr("Save Generated Asset"), tr("Choose a new file name. That asset already exists."));
-        return;
-    }
-    submit(QStringLiteral("save"), QStringLiteral("res://") + relative);
+    submit(QStringLiteral("save"), path);
 }
 
 void GeneratorDialog::updateActions() {
     const bool active = ready_ && !failed_;
     if (controls_) {
-        controls_->setEnabled(active);
+        controls_->setEnabled(active && !isSaving());
         save_->setEnabled(active && canSave_ && !previewDirty_ && runningAction_.isEmpty());
+        assetFilename_->setEnabled(active && !isSaving());
+        outputFormat_->setEnabled(active && !isSaving());
+        materialStack_->setAvailable(active && !isSaving());
+        materialStack_->setPublicationReady(save_->isEnabled());
     }
     previewSettings_->setEnabled(active);
-    previewChannel_->setEnabled(active);
+    previewChannel_->setEnabled(active && !stackTabActive());
     reset_->setEnabled(active);
     if (isInspection()) {
         const bool present = active && !assetPath_.isEmpty();
-        const bool stable = present && !collisionSaving_ && !pendingAsset_ && !requestedAsset_;
-        const bool editable = stable && collisionEditable_ && !collisionRevision_.isEmpty();
+        const bool stable = present && !isSaving() && !pendingAsset_ && !requestedAsset_;
+        const bool editable = stable && !hasUnsavedChanges() && collisionEditable_ && !collisionRevision_.isEmpty();
         reloadModel_->setEnabled(stable);
+        updateMaterialActions();
         const bool canGenerate = editable && collisionMeshes_ > 0 && authoredCollisions_ == 0 && inheritedCollisions_ == 0;
         showCollision_->setEnabled(present);
         collisionShape_->setEnabled(canGenerate);
@@ -1167,7 +1809,7 @@ void GeneratorDialog::updateActions() {
 
 void GeneratorDialog::fail(const QString &message) {
     WarningsWindow::reportError(this, tr("Asset Preview"), assetPath_, (message + "\n" + QString::fromUtf8(diagnostics_)).trimmed());
-    const bool savingAsset = !failed_ && runningAction_ == QStringLiteral("save");
+    const bool savingAsset = !failed_ && (runningAction_ == QStringLiteral("save") || runningAction_ == QStringLiteral("mountain_export"));
     failed_ = true;
     pollTimer_.stop();
     changeTimer_.stop();
@@ -1186,7 +1828,7 @@ void GeneratorDialog::fail(const QString &message) {
 }
 
 QJsonObject GeneratorDialog::options() const {
-    if (!preset_) {
+    if (!preset_ || preset_->currentIndex() < 0 || preset_->currentIndex() >= catalogue_.size()) {
         return {};
     }
     QJsonObject result{{QStringLiteral("seed"), seed_->value()}};

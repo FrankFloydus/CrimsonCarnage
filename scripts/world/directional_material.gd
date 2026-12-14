@@ -35,7 +35,7 @@ static func validate(settings: Dictionary) -> String:
 		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value < 0 or value > 1:
 			return "Directional material %s must be between 0 and 1." % key
 	if not _surface(settings):
-		return "Choose an existing PBR Texture Set for the directional material."
+		return "Choose an existing PBR Material for the directional material."
 	return ""
 
 

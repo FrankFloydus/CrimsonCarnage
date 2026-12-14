@@ -35,7 +35,14 @@ group_uniforms;
 varying float plant_height_ratio;
 varying flat float clump_pigment;
 
+#ifdef DREAD_MESH_LAYERS
+#include "res://shaders/materials/mesh_layers.gdshaderinc"
+#endif
+
 void vertex() {
+#ifdef DREAD_MESH_LAYERS
+	DREAD_STACK_VERTEX
+#endif
 	dynamic_sky_deposit_anchor = vec4(mat3(MODEL_MATRIX) * VERTEX, INSTANCE_CUSTOM.x);
 	plant_height_ratio = clamp(VERTEX.y / max(plant_height, 0.01), 0.0, 1.0);
 	// Authored yaw and lean vary across plants. The orientation stays constant
@@ -88,11 +95,18 @@ void fragment() {
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	NORMAL = normalize(mix(NORMAL, up, up_normal_weight));
 	BACKLIGHT = vec3(0.82, 1.0, 0.58) * light_through * mix(0.40, 1.0, rooted);
+	#ifdef DREAD_MESH_LAYERS
+	{
+#else
 	if (receive_weather && dynamic_sky_weather_enabled) {
+#endif
 		vec3 world_position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		vec3 world_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 		vec4 weather = dynamic_sky_radial_weather_at(world_position, dynamic_sky_weather);
-		if (any(greaterThan(weather.xyz, vec3(0.0)))) {
+#ifdef DREAD_MESH_LAYERS
+		DREAD_STACK_FRAGMENT(weather)
+#endif
+		if (receive_weather && any(greaterThan(weather.xyz, vec3(0.0)))) {
 			APPLY_DYNAMIC_SKY_DEPOSITS(world_position, world_normal, weather);
 		}
 	}

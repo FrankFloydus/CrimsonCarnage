@@ -342,7 +342,7 @@ class TextureReferenceThumbnail final : public QLabel {
 public:
     explicit TextureReferenceThumbnail(QWidget *parent) : QLabel(parent) {
         setObjectName("conditionTextureThumbnail");
-        setAccessibleName(tr("Selected Texture Set preview"));
+        setAccessibleName(tr("Selected Material preview"));
         setFixedSize(28, 28);
         setAlignment(Qt::AlignCenter);
         setFrameShape(QFrame::StyledPanel);
@@ -384,8 +384,8 @@ private:
         service.setVisiblePaths(this, path.isEmpty() ? QStringList{} : QStringList{path});
         albedo_ = metadata.value("albedo").toString();
         const auto icon = service.icon(metadata);
-        const auto label = path.isEmpty() ? tr("No Texture Set selected.") :
-                tr("Selected Texture Set %1").arg(nameFor(asset_, path));
+        const auto label = path.isEmpty() ? tr("No Material selected.") :
+                tr("Selected Material %1").arg(nameFor(asset_, path));
         setToolTip(label);
         setAccessibleDescription(label);
         if (icon.isNull()) setText(QStringLiteral("–"));
@@ -693,7 +693,7 @@ QComboBox *ConditionItemDialog::addPicker(const QJsonObject &parameter, const QS
     picker->completer()->setFilterMode(Qt::MatchContains);
     picker->lineEdit()->setAcceptDrops(false);
     picker->setToolTip(region ? tr("Choose a region by name. Current Region uses the region being edited.") :
-            texture ? tr("Choose or drop the Texture Set whose generated coverage is sampled.") :
+            texture ? tr("Choose or drop the Material whose generated coverage is sampled.") :
                     tr("Choose a previously generated rule in this region."));
     picker->addItem(region ? tr("Current Region") : tr("Choose a reference…"), QString{});
     const auto &records = region ? regions_ : texture ? textures_ : sources_;
@@ -721,7 +721,7 @@ QComboBox *ConditionItemDialog::addPicker(const QJsonObject &parameter, const QS
     if (texture) {
         AssetReferenceDrop::install(picker, [picker](const auto &reference) {
             const int index = picker->findData(reference.path);
-            return reference.type == "Texture Set" && index > 0 && !picker->itemData(index, Qt::UserRole + 1).toBool();
+            return reference.type == "Material" && index > 0 && !picker->itemData(index, Qt::UserRole + 1).toBool();
         }, [picker](const auto &reference) { picker->setCurrentIndex(picker->findData(reference.path)); });
     }
     return picker;

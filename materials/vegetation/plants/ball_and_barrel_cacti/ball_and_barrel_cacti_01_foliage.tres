@@ -1,0 +1,16 @@
+[gd_resource type="DreadMaterial3D" format=3 uid="uid://cy5hfag2ngnfy"]
+
+[ext_resource type="Texture2D" uid="uid://8ln1cg2nufw6" path="res://textures/vegetation/flora/ball_barrel_cactus_body_A.png" id="1_g4f3s"]
+[ext_resource type="Texture2D" uid="uid://8bohs8mni0v8" path="res://textures/vegetation/flora/ball_barrel_cactus_body_N.png" id="2_0t48k"]
+
+[resource]
+resource_name = "Foliage"
+cull_mode = 2
+albedo_texture = ExtResource("1_g4f3s")
+roughness = 0.87
+normal_enabled = true
+normal_texture = ExtResource("2_0t48k")
+texture_repeat = false
+foliage_wind = Vector4(0, 0.7482, 0.000119712, 0.0084)
+metadata/dread_material_type = "Foliage"
+metadata/_gltf_primary_texture_coord = 0

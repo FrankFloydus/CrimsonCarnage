@@ -45,6 +45,7 @@ Open these documents through `DreadOrigin/CreationKit/` in the game repository. 
 These records explain design decisions or capture earlier results. Check the current guides above for supported features, commands and test fixtures.
 
 - [Skyrim environment reference](environment-reference.md) and [audio comparison](skyrim-audio-audit.md) document reference behavior. Proposals there do not imply feature parity.
+- [Skyrim SE weather transitions](skyrim-weather-transitions.md) covers regional selection, timing, returning across a boundary and the separate Dread Origin proposals.
 - [Terrain port handoff](../../docs/terrain-creation-kit-handoff.md) and [original audit](terrain-authoring-audit.md) describe the migration, earlier data and regression criteria.
 - [Automatic Materials tutorial](automatic_materials_it.md) covers the retired profile editor. Use **World → Regions → Landscape Textures** for current work.
 - [Smooth measurements](smooth_performance_it.md) record a previous engine build and the retired Frontiera scene. Establish a new baseline for a new build or world.

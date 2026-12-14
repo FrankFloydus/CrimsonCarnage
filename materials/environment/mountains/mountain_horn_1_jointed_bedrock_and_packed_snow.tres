@@ -1,0 +1,23 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://dagxm4xpnwu8d" path="res://textures/surfaces/mountains/jointed_bedrock_color.webp" id="1_uena5"]
+[ext_resource type="Texture2D" uid="uid://bu84tw312norx" path="res://textures/surfaces/mountains/jointed_bedrock_R.jpg" id="2_bbvxc"]
+[ext_resource type="Texture2D" uid="uid://dddl1uxxit20" path="res://textures/surfaces/mountains/jointed_bedrock_N.webp" id="3_nhx10"]
+
+[sub_resource type="SnowProjection" id="SnowProjection_1e74n"]
+coverage = 0.75
+edge_softness = 0.032
+
+[resource]
+resource_name = "Jointed Bedrock and Packed Snow"
+normal_enabled = true
+normal_texture = ExtResource("3_nhx10")
+albedo_texture = ExtResource("1_uena5")
+uv1_scale = Vector3(0.09615385, 0.09615385, 0.09615385)
+uv1_triplanar = true
+authored_snow_projection = SubResource("SnowProjection_1e74n")
+roughness = 1.0
+metallic_specular = 0.5
+roughness_texture = ExtResource("2_bbvxc")
+roughness_texture_channel = 1
+metadata/dread_material_type = "Standard"

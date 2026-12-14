@@ -1,4 +1,5 @@
 #include "SoundDialog.h"
+#include "RecordTools.h"
 #include "EnvironmentForm.h"
 
 #include "AssetReferenceDrop.h"
@@ -119,7 +120,7 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
     volume_->setToolTip(tr("Maximum random gain change in decibels in either direction. Zero keeps the original volume."));
     playbackFields->addWidget(volume_, 0, 2, 2, 1);
 
-    auto *clipsLabel = new QLabel(tr("&Audio clips"), this);
+    auto *clipsLabel = new QLabel(tr("Audio clips"), this);
     table_ = new EnvironmentTable(this, 134, [](const QTableWidget &table, int row, int column) -> QVariant {
         if (column == 1) {
             return static_cast<AudioKnob *>(table.cellWidget(row, 1))->value();
@@ -152,54 +153,46 @@ SoundDialog::SoundDialog(QJsonObject data, const QMap<QString, QString> &clips, 
         restore->setVisible(column >= 0);
     });
     clipHeader->addWidget(restore);
-    layout->addLayout(clipHeader);
-    layout->addWidget(table_, 1);
-
-    auto *rowButtons = new QHBoxLayout;
-    auto *add = new QPushButton(tr("&Add Clip..."), this);
-    replace_ = new QPushButton(tr("Re&place Clip..."), this);
-    remove_ = new QPushButton(tr("&Remove Clip"), this);
-    up_ = new QPushButton(tr("Move &Up"), this);
-    down_ = new QPushButton(tr("Move &Down"), this);
-    add->setObjectName(QStringLiteral("soundAddClip"));
-    replace_->setObjectName(QStringLiteral("soundReplaceClip"));
-    remove_->setObjectName(QStringLiteral("soundRemoveClip"));
-    up_->setObjectName(QStringLiteral("soundMoveUp"));
-    down_->setObjectName(QStringLiteral("soundMoveDown"));
+    auto *add = recordTool(this, "AreaAdd", tr("&Add Clip"), "soundAddClip");
+    replace_ = recordTool(this, "Replace", tr("Re&place Clip"), "soundReplaceClip");
+    remove_ = recordTool(this, "AreaRemove", tr("&Remove Clip"), "soundRemoveClip");
+    up_ = recordTool(this, "MoveEarlier", tr("Move &Up"), "soundMoveUp");
+    down_ = recordTool(this, "MoveLater", tr("Move &Down"), "soundMoveDown");
     add->setToolTip(tr("Search for an imported audio clip to add to this Sound Set."));
     replace_->setToolTip(tr("Choose a different source clip for the selected row while keeping its weight."));
     remove_->setToolTip(tr("Remove the highlighted row from this Sound Set."));
     up_->setToolTip(tr("Move the selected clip earlier in the playback sequence."));
     down_->setToolTip(tr("Move the selected clip later in the playback sequence."));
-    for (QPushButton *button : {add, replace_, remove_, up_, down_}) {
-        button->setAutoDefault(false);
-        rowButtons->addWidget(button);
+    clipHeader->setSpacing(2);
+    for (auto *button : {add, replace_, remove_, up_, down_}) {
+        if (button == up_) clipHeader->addSpacing(6);
+        clipHeader->addWidget(button);
     }
-    rowButtons->addStretch();
-    layout->addLayout(rowButtons);
+    layout->addLayout(clipHeader);
+    layout->addWidget(table_, 1);
     previewLayout_ = new QVBoxLayout;
     layout->addLayout(previewLayout_);
-    connect(add, &QPushButton::clicked, this, [this] {
+    connect(add, &QToolButton::clicked, this, [this] {
         const QString path = chooseClip();
         if (!path.isEmpty()) {
             addClips({path});
             table_->setFocus();
         }
     });
-    connect(replace_, &QPushButton::clicked, this, [this] { replaceClip(table_->currentRow()); });
+    connect(replace_, &QToolButton::clicked, this, [this] { replaceClip(table_->currentRow()); });
     connect(table_, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) {
         if (column == 0) {
             replaceClip(row);
         }
     });
-    connect(remove_, &QPushButton::clicked, this, [this] {
+    connect(remove_, &QToolButton::clicked, this, [this] {
         if (table_->currentRow() >= 0) {
             table_->removeRow(table_->currentRow());
         }
         updateRows();
     });
-    connect(up_, &QPushButton::clicked, this, [this] { moveRow(-1); });
-    connect(down_, &QPushButton::clicked, this, [this] { moveRow(1); });
+    connect(up_, &QToolButton::clicked, this, [this] { moveRow(-1); });
+    connect(down_, &QToolButton::clicked, this, [this] { moveRow(1); });
     connect(table_, &QTableWidget::currentCellChanged, this, &SoundDialog::updateRows);
     connect(mode_, &QComboBox::currentIndexChanged, this, &SoundDialog::updateRows);
     for (const QJsonValue &entry : data.value(QStringLiteral("streams")).toArray()) {

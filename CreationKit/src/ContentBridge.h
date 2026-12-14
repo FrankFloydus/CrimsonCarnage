@@ -33,5 +33,6 @@ private:
     QTimer timeout_;
     std::unique_ptr<QTemporaryDir> job_;
     Completion completion_;
+    QString timeoutMessage_;
     bool timedOut_ = false;
 };

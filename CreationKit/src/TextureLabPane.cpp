@@ -315,6 +315,7 @@ QWidget *TextureLabPane::buildPreview() {
     canvas_->setAccessibleName(tr("Texture viewport"));
     canvas_->setToolTip(tr("Use the wheel to zoom. Drag to pan or enable Marker to annotate a tile. Hold Space to pan while marking."));
     canvas_->setTiled(repeat_->isChecked());
+    column->addWidget(canvas_->createChannelBar(panel));
     column->addWidget(canvas_, 1);
     column->addWidget(imageInfo_);
     connect(fit_, &QPushButton::clicked, canvas_, &TextureCanvas::fitImage);

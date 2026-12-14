@@ -1,4 +1,4 @@
-[gd_resource type="WeatherMaterial3D" format=3]
+[gd_resource type="DreadMaterial3D" format=3]
 
 [ext_resource type="Texture2D" path="res://textures/surfaces/mountains/jointed_bedrock_color.webp" id="1"]
 [ext_resource type="Texture2D" path="res://textures/surfaces/mountains/jointed_bedrock_N.webp" id="2"]
@@ -16,3 +16,4 @@ roughness = 1.0
 roughness_texture_channel = 1
 roughness_texture = ExtResource("3")
 authored_snow_projection = ExtResource("4")
+metadata/dread_material_type = "Standard"

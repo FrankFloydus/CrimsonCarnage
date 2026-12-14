@@ -6,6 +6,7 @@ const PLANT_FIELDS := ["family", "form", "appearance", "season", "card_budget", 
 const MODEL_ENVIRONMENT := preload("model_preview_environment.gd")
 const PUBLISHED_MODELS := preload("published_models.gd")
 const STATIC_COLLISION := preload("static_collision.gd")
+const MATERIAL_SLOTS := preload("model_material_slots.gd")
 const AssetPublication := preload("res://addons/creation_kit_sync/publication.gd")
 const SURFACE_CHANNELS := preload("surface_preview_channels.gd")
 const PREVIEW_CAMERA := preload("preview_camera_navigation.gd")
@@ -20,6 +21,12 @@ var _asset_type: String
 var _mesh_count := 0
 var _collision_count := 0
 var _collision_state: Dictionary
+var _material_state: Dictionary
+var _stack_cache := {}
+var _mountain_options := {}
+var _mountain_layers := {}
+var _mountain_error := ""
+var _brush: RefCounted
 var _last_request := -1
 var _catalog: Array[Dictionary] = []
 var _presets: Dictionary
@@ -79,6 +86,9 @@ func _run() -> void:
 	root.title = "Dread Creation Kit — Generator Preview"
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.window_input.connect(_preview_input)
+	root.focus_exited.connect(func():
+		if _brush:
+			_brush.cancel())
 	if not _create_preview():
 		_write("ready.json", _failure("Could not load the project's Dynamic Sky rig."))
 		quit(1)
@@ -108,6 +118,7 @@ func _run() -> void:
 	if _is_inspection():
 		ready.merge(_preview_status())
 		ready["collision_state"] = _collision_state
+		ready["material_state"] = _material_state
 		if not opening.is_empty() and not opening.ok:
 			ready["asset_error"] = opening.error
 	_write("ready.json", ready)
@@ -207,7 +218,7 @@ func _create_preview() -> bool:
 	_navigation.attach(_camera, root)
 	root.msaa_3d = Viewport.MSAA_2X
 	_frame_camera()
-	if not _environment.setup(_stage):
+	if not _environment.setup(_stage, _camera):
 		return false
 	return true
 
@@ -254,6 +265,7 @@ func _sync_visibility() -> void:
 	RenderingServer.set_render_loop_enabled(_rendering)
 	Engine.max_fps = PREVIEW_FRAME_RATE if _rendering else BACKGROUND_FRAME_RATE
 	if not _rendering and _navigation.is_inside_tree():
+		_environment.cancel_drag()
 		_navigation.cancel_input()
 
 
@@ -290,7 +302,7 @@ func _read_request() -> void:
 			else:
 				response = _environment.apply(request.environment) if request.get("environment") is Dictionary else {"ok": true}
 				if response.ok and not _is_inspection():
-					response = _generate(options) if options is Dictionary else _failure("Invalid generator settings.")
+					response = _generate(options, request.get("layers", {})) if options is Dictionary and request.get("layers", {}) is Dictionary else _failure("Invalid generator settings.")
 				if response.ok:
 					_set_channel(channel)
 		"channel":
@@ -309,6 +321,17 @@ func _read_request() -> void:
 				response = _failure("Choose a published object to inspect.")
 			else:
 				response = _inspect_asset(kind, asset, bool(request.get("reload", false)))
+		"brush":
+			if _brush and request.get("brush") is Dictionary:
+				_brush.configure(request.brush)
+			response = {"ok":true}
+		"stack_preview":
+			response = _stack_preview(request)
+		"material_draft":
+			if not _is_inspection() or request.get("path") != _asset_path:
+				response = _failure("Reload the model to preview its materials.")
+			else:
+				response = _inspect_asset(_kind, _asset_path, true, request.get("revision"), request.get("overrides"))
 		"collision":
 			if not _is_inspection() or not request.get("visible") is bool:
 				response = _failure("Collision display is only available when inspecting a published object.")
@@ -316,8 +339,15 @@ func _read_request() -> void:
 				_show_collision = request.visible
 				_update_collision_overlay()
 				response = {"ok": true}
-		"save":
-			response = _save(str(request.get("path", "")))
+		"mountain_export", "save":
+			if _kind == "mountain" and request.get("options", _mountain_options) != _mountain_options:
+				response = _failure("Wait for the latest mountain preview before publishing.")
+			elif not request.get("layers", {}) is Dictionary:
+				response = _failure("Invalid mountain layers.")
+			elif request.action == "mountain_export":
+				response = _export_mountain(request.get("layers", {}))
+			else:
+				response = _save(str(request.get("path", "")), request.get("layers", _mountain_layers))
 		"resize":
 			response = {"ok": true}
 		"reset_camera":
@@ -328,17 +358,90 @@ func _read_request() -> void:
 			_close_preview.call_deferred()
 		_:
 			response = _failure("Unknown generator action.")
-	if response.ok and request.get("action") in ["preview", "environment", "channel", "asset", "collision"]:
+	if response.ok and request.get("action") in ["preview", "environment", "channel", "asset", "collision", "material_draft"]:
 		response.merge(_preview_status())
 	if response.ok and request.get("action") == "asset":
 		response["collision_state"] = _collision_state
+	if response.ok and request.get("action") in ["asset", "material_draft"]:
+		response["material_state"] = _material_state
 	response["id"] = id
 	_write("response.json", response)
 
 
-func _generate(options: Dictionary) -> Dictionary:
-	var result := _make_plant(options) if _kind == "plant" else _make_mountain(options)
-	return _install_model(result.model, true) if result.ok else result
+func _generate(options: Dictionary, layers: Dictionary = {}) -> Dictionary:
+	if _kind == "plant":
+		var plant := _make_plant(options)
+		return _install_model(plant.model, true) if plant.ok else plant
+	_brush = null
+	var changed := not is_instance_valid(_model) or options != _mountain_options
+	var next: RockFormation
+	_environment.prepare_model(null if changed else _model)
+	if changed:
+		var generated := _make_mountain(options)
+		if not generated.ok:
+			return generated
+		next = generated.model
+		_stack_cache.clear()
+	else:
+		next = _mountain_snapshot(_model, _mountain_base(_model))
+		_stage.add_child(next)
+	var applied := _mountain_apply(next, layers, true)
+	if not applied.ok:
+		next.free()
+		return applied
+	var installed := _install_model(next, changed)
+	if installed.ok:
+		_mountain_options = options.duplicate(true)
+		_mountain_layers = layers.duplicate(true)
+		_start_brush(applied, layers)
+	return installed
+
+
+# Keep the generator recipe and collision settings. Always bake from the raw
+# mesh so changing a layer never unwraps the previous bake a second time.
+func _mountain_snapshot(current: RockFormation, base: Material) -> RockFormation:
+	var result := RockFormation.new()
+	result.name = str(current.get_preset()).to_pascal_case()
+	result.set_formation_settings(current.get_formation_settings())
+	result.set_formation_material(base)
+	result.set_texture_density(current.get_texture_density())
+	result.set_snow_enabled(false)
+	result.set_generate_collision(false)
+	result.set_meta("preview_collision", current.get_meta("preview_collision", false))
+	result.mesh = current.mesh.get_meta(MATERIAL_SLOTS.Stack.ORIGINAL, current.mesh)
+	return result
+
+
+func _mountain_base(current: RockFormation) -> Material:
+	return MATERIAL_SLOTS.Stack.source(current.get_formation_material())
+
+
+func _mountain_entry(formation: RockFormation) -> Dictionary:
+	return {"model":formation, "asset":PackedScene.new(), "generated":true,
+			"path":"res://models/environment/mountains/" + str(formation.get_preset()).validate_filename() + ".tscn",
+			"revision":str(formation.get_formation_settings()).sha256_text()}
+
+
+func _mountain_apply(formation: RockFormation, layers: Dictionary, preview: bool) -> Dictionary:
+	if layers.is_empty():
+		return {"ok":true}
+	var error := MATERIAL_SLOTS.Stack.validate(layers.get("stack"))
+	if not error.is_empty():
+		return _failure(error)
+	if layers.stack.layers.is_empty():
+		return {"ok":true}
+	var entry := _mountain_entry(formation)
+	var request := layers.duplicate(true)
+	request.slot = ".:0"
+	request.revision = entry.revision
+	return MATERIAL_SLOTS.apply_stack(entry, request, preview, _stack_cache)
+
+
+func _export_mountain(layers: Dictionary) -> Dictionary:
+	if _kind != "mountain" or not is_instance_valid(_model):
+		return _failure("Generate a mountain before exporting.")
+	var entry := _mountain_entry(_model)
+	return MATERIAL_SLOTS._export_maps(entry, {"slot":".:0", "revision":entry.revision, "stack":layers.get("stack")})
 
 
 func _install_model(next: Node3D, reframe: bool) -> Dictionary:
@@ -378,47 +481,72 @@ func _is_inspection() -> bool:
 	return _kind in ["vegetation", "model"]
 
 
-func _inspect_asset(kind: String, path: String, reload: bool) -> Dictionary:
+func _stack_preview(request: Dictionary) -> Dictionary:
+	if not _is_inspection() or request.get("path") != _asset_path:
+		return _failure("Reload the inspected model to preview layers.")
+	_brush = null
+	if request.get("slot", "").is_empty():
+		var restored := _inspect_asset(_kind, _asset_path, true)
+		if restored.ok and SURFACE_CHANNELS.is_supported(request.get("channel","lit")):
+			_set_channel(request.get("channel","lit"))
+		return restored
+	var entry := MATERIAL_SLOTS.open(_asset_path)
+	if not entry.ok:
+		return entry
+	var result := MATERIAL_SLOTS.apply_stack(entry, request, true, _stack_cache)
+	if not result.ok:
+		entry.model.free()
+		return result
+	_channel = "lit"
+	_environment.prepare_model(_model)
+	_stage.add_child(entry.model)
+	var installed := _install_model(entry.model, false)
+	if installed.ok:
+		_start_brush(result, request)
+	return installed
+
+
+func _start_brush(result: Dictionary, request: Dictionary) -> void:
+	if result.has("node") and result.baked.has("paint_surface") and request.get("brush", {}).get("tool", "off") in ["paint", "erase", "smooth"] \
+			and int(request.get("layer", -1)) >= 0 and int(request.layer) < request.stack.layers.size():
+		_brush = preload("mesh_layer_brush.gd").new()
+		_brush.setup(result.node, result.surface, _camera, request, result.baked, result.compiled)
+
+
+func _inspect_asset(kind: String, path: String, reload: bool, revision: Variant = null, overrides: Variant = null) -> Dictionary:
 	var vegetation_root := PUBLISHED_MODELS.root().path_join("vegetation") + "/"
 	var type := PUBLISHED_MODELS.entry_type(path)
 	if kind not in ["vegetation", "model"] or type.is_empty() or (kind == "vegetation" and not path.begins_with(vegetation_root)):
 		return _failure("Choose a supported object from this project's published model folder.")
 	if is_instance_valid(_model) and not reload and _asset_path == path and _kind == kind:
 		return {"ok": true}
-	var result := _load_model(path)
+	_brush = null
+	_stack_cache.clear()
+	var result := MATERIAL_SLOTS.open(path)
 	if not result.ok:
 		return result
+	var materials := MATERIAL_SLOTS._summary(result) if overrides == null else MATERIAL_SLOTS.apply_draft(result, revision, overrides)
+	var model: Node3D = result.model
+	if not materials.ok:
+		model.free()
+		return materials
 	var previous_path := _asset_path
-	var installed := _install_model(result.model, not reload or previous_path != path)
+	_environment.prepare_model(_model if previous_path == path else null)
+	_stage.add_child(model)
+	_camera.make_current()
+	var installed := _install_model(model, not reload or previous_path != path)
 	if installed.ok:
 		_kind = kind
 		_asset_path = path
 		_asset_type = type
+		_material_state = materials
+		if overrides != null:
+			return installed
 		if kind == "model":
 			_collision_state = STATIC_COLLISION.new(Callable()).read(path)
 		else:
 			_collision_state = {"ok": true, "editable": false, "reason": "Vegetation collision is authored with the published model."}
 	return installed
-
-
-func _load_model(path: String) -> Dictionary:
-	var asset := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
-	if asset is FoliageType:
-		asset = asset.source
-	var instance: Node
-	if asset is PackedScene:
-		instance = asset.instantiate()
-	elif asset is Mesh:
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = asset
-		instance = mesh
-	if not instance is Node3D:
-		if instance != null:
-			instance.free()
-		return _failure("The selected model needs a 3D scene or mesh.")
-	_stage.add_child(instance)
-	_camera.make_current()
-	return {"ok": true, "model": instance}
 
 
 func _collision_shapes() -> Array[Node]:
@@ -589,12 +717,22 @@ func _make_mountain(options: Dictionary) -> Dictionary:
 	mountain.name = id.to_pascal_case()
 	mountain.set_formation_settings(settings)
 	mountain.set_texture_density(float(options.get("texture_density", 0.0)))
-	# Live weather still accumulates on the native material. This legacy flag controls baked snow.
-	mountain.set_snow_enabled(bool(options.get("snow_enabled", false)))
+	# Native stock presets contain an authored SnowProjection. The renderer
+	# flag alone cannot remove that resource from a separately opened material.
+	mountain.set_snow_enabled(false)
 	# Collision is authored on the saved scene. The preview only needs its visual mesh.
 	mountain.set_meta("preview_collision", bool(options.get("generate_collision", false)))
 	mountain.set_generate_collision(false)
 	_stage.add_child(mountain)
+	if not mountain.mesh or not mountain.get_formation_material():
+		mountain.free()
+		return _failure("Could not generate the mountain surface.")
+	var base := _copy_generated_material(mountain.get_formation_material(), "Standard")
+	if base is WeatherMaterial3D:
+		base.authored_snow_projection = null
+	base.resource_name = id.capitalize() + " Bedrock"
+	mountain.set_formation_material(base)
+	mountain.mesh.surface_set_material(0, null)
 	return {"ok": true, "model": mountain}
 
 
@@ -612,15 +750,18 @@ func _preview_input(event: InputEvent) -> void:
 	if PREVIEW_CAMERA.forward_project_save(event, _write):
 		root.set_input_as_handled()
 		return
-	if _environment.handle_input(event):
-		_navigation.cancel_input()
+	if _brush and _brush.input(event, _write):
+		root.set_input_as_handled()
+		return
+	if _environment.handle_input(event, _navigation.is_navigating()):
+		root.set_input_as_handled()
 		if event is InputEventMouseMotion:
 			_lighting_input_dirty = true
 		return
 	_navigation.handle_input(event)
 
 
-func _save(path: String) -> Dictionary:
+func _save(path: String, layers: Dictionary = {}) -> Dictionary:
 	if _is_inspection():
 		return _failure("Asset inspection does not write assets.")
 	if not is_instance_valid(_model):
@@ -639,32 +780,55 @@ func _save(path: String) -> Dictionary:
 	if result != OK:
 		return _failure("The project staging directory is unavailable.")
 	var temporary := STAGING.path_join(Crypto.new().generate_random_bytes(12).hex_encode() + "." + extension)
+	var materials: Array[String] = []
 	var shown := _model.visible
 	_model.visible = _model_visible
 	if _model is PlantFormation:
-		result = _save_foliage_type(temporary) if extension == "tres" else _model.save_plant_scene(temporary)
+		result = _save_plant(temporary, path, materials)
 	else:
-		result = _save_mountain(temporary, extension)
+		result = _save_mountain(temporary, path, materials, layers)
 	_model.visible = shown
 	if result == OK:
 		result = _publish(temporary, path)
 	if FileAccess.file_exists(temporary):
 		DirAccess.remove_absolute(temporary)
 	if result != OK:
+		for material_path: String in materials:
+			DirAccess.remove_absolute(material_path)
+		if _kind == "mountain" and not _mountain_error.is_empty():
+			return _failure(_mountain_error)
 		return _failure("Could not save %s: %s." % [path.get_file(), error_string(result)])
-	AssetPublication.notify_assets(PackedStringArray([path]))
+	materials.append(path)
+	var textures := materials.filter(func(item): return item.ends_with(".png"))
+	if not textures.is_empty():
+		AssetPublication.notify_assets(PackedStringArray(textures), true)
+	AssetPublication.notify_assets(PackedStringArray(materials.filter(func(item): return not item.ends_with(".png"))))
 	return {"ok": true, "message": tr("Saved %s") % path, "path": path}
 
 
-func _save_foliage_type(path: String) -> Error:
+func _save_plant(path: String, destination: String, published: Array[String]) -> Error:
 	var plant := (_model as PlantFormation).get_generated_plant()
 	if not is_instance_valid(plant):
 		return ERR_UNCONFIGURED
+	# Work on a snapshot. The live preview and other assets keep their resources.
+	var snapshot := PackedScene.new()
+	var result := snapshot.pack(plant)
+	if result != OK:
+		return result
+	var model := snapshot.instantiate() as Node3D
+	var folder := "res://materials/vegetation"
+	result = DirAccess.make_dir_recursive_absolute(folder)
+	if result == OK:
+		result = _externalize_plant_materials(model, folder, destination, published)
 	var scene := PackedScene.new()
-	var result := scene.pack(plant)
+	if result == OK:
+		result = scene.pack(model)
+	model.free()
 	if result != OK:
 		return result
 	scene.resource_name = plant.name
+	if path.get_extension() == "tscn":
+		return ResourceSaver.save(scene, path)
 	var foliage := FoliageType.new()
 	foliage.resource_name = plant.name
 	foliage.tags = plant.get_meta("flora_tags", PackedStringArray())
@@ -673,24 +837,138 @@ func _save_foliage_type(path: String) -> Error:
 	return ResourceSaver.save(foliage, path)
 
 
-func _save_mountain(path: String, extension: String) -> Error:
+func _externalize_plant_materials(model: Node3D, folder: String, destination: String, published: Array[String]) -> Error:
+	var replacements := {}
+	var prefix := destination.get_file().get_basename().to_snake_case() + "_" + destination.sha256_text().left(8)
+	var fallback := StandardMaterial3D.new()
+	for node: MeshInstance3D in MATERIAL_SLOTS._mesh_nodes(model):
+		if not node.mesh:
+			continue
+		var mesh := node.mesh.duplicate() as Mesh
+		for surface in mesh.get_surface_count():
+			var source := node.get_active_material(surface)
+			if not source:
+				source = fallback
+			if not replacements.has(source):
+				var resource := source
+				if source.is_built_in():
+					resource = _copy_generated_material(source, "Foliage")
+					if resource.resource_name.is_empty():
+						resource.resource_name = "%s %d" % [model.name, replacements.size() + 1]
+					var path := folder.path_join("%s_%02d.tres" % [prefix, replacements.size() + 1])
+					if not _safe_project_path(path) or FileAccess.file_exists(path):
+						return ERR_ALREADY_EXISTS
+					var status := _publish_material(resource, path, published)
+					if status != OK:
+						return status
+				replacements[source] = resource
+			mesh.surface_set_material(surface, replacements[source])
+			node.set_surface_override_material(surface, null)
+		node.mesh = mesh
+		node.material_override = null
+	return OK
+
+
+static func _copy_generated_material(source: Material, kind: String) -> Material:
+	if source is BaseMaterial3D and ClassDB.class_exists(&"DreadMaterial3D") and not source.is_class(&"DreadMaterial3D"):
+		var material := ClassDB.instantiate(&"DreadMaterial3D") as Material
+		for property: Dictionary in source.get_property_list():
+			var name: StringName = property.name
+			if (property.usage & PROPERTY_USAGE_STORAGE) != 0 and not name in [&"resource_path", &"script"]:
+				material.set(name, source.get(name))
+		material.set_meta(&"dread_material_type", kind)
+		return material
+	var material := source.duplicate() as Material
+	material.set_meta(&"dread_material_type", "Custom Shader" if source is ShaderMaterial else kind)
+	return material
+
+func _publish_material(resource: Material, path: String, published: Array[String]) -> Error:
+	var stage := STAGING.path_join(Crypto.new().generate_random_bytes(12).hex_encode() + ".tres")
+	var status := ResourceSaver.save(resource, stage)
+	if status == OK:
+		status = _publish(stage, path)
+	if FileAccess.file_exists(stage):
+		DirAccess.remove_absolute(stage)
+	if status == OK:
+		published.append(path)
+		resource.take_over_path(path)
+	return status
+
+
+func _save_mountain(path: String, destination: String, published: Array[String], layers: Dictionary = {}) -> Error:
+	_mountain_error = ""
 	var current := _model as RockFormation
-	if extension == "res":
-		var mesh := current.mesh.duplicate() as ArrayMesh
-		mesh.surface_set_material(0, current.get_effective_material())
-		return ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
-	var formation := RockFormation.new()
-	formation.name = current.name
-	formation.mesh = current.mesh
-	formation.set_formation_settings(current.get_formation_settings())
-	formation.set_formation_material(current.get_formation_material())
-	formation.set_texture_density(current.get_texture_density())
-	formation.set_snow_enabled(current.is_snow_enabled())
-	formation.set_generate_collision(bool(current.get_meta("preview_collision", false)))
-	var scene := PackedScene.new()
-	var result := scene.pack(formation)
+	var mesh_only := path.get_extension().to_lower() == "res"
+	var source := _copy_generated_material(_mountain_base(current), "Standard")
+	if mesh_only and source is BaseMaterial3D and current.get_effective_material() is BaseMaterial3D:
+		source.uv1_scale = current.get_effective_material().uv1_scale
+	var folder := "res://materials/environment"
+	var status := DirAccess.make_dir_recursive_absolute(folder)
+	if status != OK:
+		return status
+	var stem := destination.get_file().get_basename().to_snake_case()
+	var material_path := folder.path_join("%s_%s.tres" % [stem, destination.sha256_text().left(8)])
+	if FileAccess.file_exists(material_path):
+		material_path = folder.path_join("%s_%s.tres" % [stem, Crypto.new().generate_random_bytes(6).hex_encode()])
+	source.resource_name = stem.capitalize() + " Bedrock"
+	var formation := _mountain_snapshot(current, source)
+	var applied := _mountain_apply(formation, layers, false)
+	if not applied.ok:
+		_mountain_error = applied.error
+		formation.free()
+		return ERR_INVALID_DATA
+	status = _publish_material(source, material_path, published)
+	if status != OK:
+		formation.free()
+		return status
+	if applied.has("compiled"):
+		# The generator publishes new assets only. Never replace an existing dependency.
+		var outputs := MATERIAL_SLOTS._stage_layer_assets(destination, ".:0", layers.stack, applied)
+		if not outputs.ok:
+			_mountain_error = outputs.error
+			formation.free()
+			return ERR_CANT_CREATE
+		for change: Dictionary in outputs.changes:
+			status = _publish(change.stage, change.path)
+			if status != OK:
+				break
+			published.append(change.path)
+		MATERIAL_SLOTS._discard_layer_assets(outputs, false)
+		if status != OK:
+			formation.free()
+			return status
+		applied.compiled.take_over_path(outputs.material_path)
+	if mesh_only:
+		var mesh := formation.mesh.duplicate() as ArrayMesh
+		mesh.surface_set_material(0, formation.get_formation_material())
+		if formation.has_meta(MATERIAL_SLOTS.MESH_STACK):
+			mesh.set_meta(MATERIAL_SLOTS.MESH_STACK, formation.get_meta(MATERIAL_SLOTS.MESH_STACK))
+		status = ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
+	else:
+		formation.set_generate_collision(bool(current.get_meta("preview_collision", false)))
+		formation.remove_meta("preview_collision")
+		var scene := PackedScene.new()
+		status = scene.pack(formation)
+		if status == OK:
+			status = ResourceSaver.save(scene, path)
 	formation.free()
-	return ResourceSaver.save(scene, path) if result == OK else result
+	if status != OK:
+		return status
+	# Staging is intentionally outside the public asset catalogue.
+	var asset := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP)
+	var reopened := MATERIAL_SLOTS.instance_of(asset)
+	if not reopened:
+		return ERR_FILE_CORRUPT
+	var rows := MATERIAL_SLOTS.rows({"asset":asset, "model":reopened, "path":destination})
+	reopened.free()
+	# Compare the serialized recipe, including paint coordinates at JSON precision.
+	var expected: Dictionary = JSON.parse_string(JSON.stringify(layers.get("stack", {})))
+	if expected.get("layers", []).is_empty():
+		expected = {}
+	if rows.size() != 1 or rows[0].material_path != material_path or rows[0].get("mesh_stack", rows[0].stack) != expected:
+		_mountain_error = "The generated surface or layers did not survive a fresh load."
+		return ERR_FILE_CORRUPT
+	return OK
 
 
 func _safe_project_path(path: String) -> bool:
@@ -736,3 +1014,6 @@ func _write(name: String, payload: Dictionary) -> void:
 	file.close()
 	if DirAccess.rename_absolute(temporary, path) != OK:
 		printerr("Could not publish ", path)
+	elif name == "stack_paint.json":
+		# Qt polls a tiny revision file instead of parsing a whole stroke history each tick.
+		_write("stroke_ready.json", {"sequence":payload.sequence})

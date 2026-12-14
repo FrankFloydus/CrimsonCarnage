@@ -50,6 +50,22 @@ int main(int argc, char **argv) {
     window.firstWorldRead_ = false;
     window.objectWindow_->show();
     CHECK(until([&] { return !window.busy_; }));
+    auto *previous = window.objects_->currentItem();
+    auto *world = window.objects_->findItems("World Objects", Qt::MatchExactly).value(0);
+    CHECK(world);
+    window.objects_->setCurrentItem(world);
+    CHECK(window.table_->selectionMode() == QAbstractItemView::ExtendedSelection);
+    window.search_->setText("shrub");
+    if (window.table_->model()->rowCount() >= 2 && previous && previous != world) {
+        auto *selection = window.table_->selectionModel();
+        for (int i = 0; i < 2; ++i)
+            selection->select(window.table_->model()->index(i, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+        window.objects_->setCurrentItem(previous);
+        CHECK(window.search_->text().isEmpty());
+        window.objects_->setCurrentItem(world);
+        CHECK(window.search_->text() == "shrub" && selection->selectedRows().size() == 2);
+    }
+    window.search_->clear();
     QString resource;
     for (const auto &record : std::as_const(window.records_)) {
         if (record.type != "Texture" || !record.path.endsWith(".png")) {

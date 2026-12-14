@@ -78,16 +78,16 @@ func _validate(request: Dictionary) -> String:
 	if not profile_path.is_empty():
 		_profile = AutoMaterialStore.load_profile(profile_path)
 		if _profile == null or _profile.resource_path != profile_path or _profile.base_material == null:
-			return "Choose a saved automatic material profile with a valid base texture set."
+			return "Choose a saved automatic material profile with a valid base material."
 		_materials.append(_profile.base_material)
 		used[_profile.base_material.resource_path] = true
 	else:
 		var base_path: Variant = request.get("material")
 		if not base_path is String or not Materials._material_path(base_path):
-			return "Choose a local base texture set or a saved automatic material profile."
+			return "Choose a local base material or a saved automatic material profile."
 		var base := Materials._load_material(base_path) as BaseMaterial3D
 		if base == null:
-			return "Choose a terrain-compatible base texture set."
+			return "Choose a terrain-compatible base material."
 		_materials.append(base)
 		used[base_path] = true
 	var extra: Variant = request.get("materials", [])
@@ -98,7 +98,7 @@ func _validate(request: Dictionary) -> String:
 			return "Choose distinct project materials."
 		var material := Materials._load_material(path) as BaseMaterial3D
 		if material == null:
-			return "Choose terrain-compatible materials from the texture sets."
+			return "Choose terrain-compatible materials from the library."
 		used[path] = true
 		_materials.append(material)
 	return ""

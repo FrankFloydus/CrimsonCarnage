@@ -1,11 +1,9 @@
 [gd_scene format=3]
 
-[sub_resource type="StandardMaterial3D" id="stone"]
-albedo_color = Color(0.36, 0.315, 0.262, 1)
-roughness = 0.95
+[ext_resource type="Material" path="res://materials/props/furniture/stone_bench_stone.tres" id="mat_0"]
 
 [sub_resource type="BoxMesh" id="bench_mesh"]
-material = SubResource("stone")
+material = ExtResource("mat_0")
 size = Vector3(0.44, 0.58, 1.5)
 
 [sub_resource type="BoxShape3D" id="bench_shape"]

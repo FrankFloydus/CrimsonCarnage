@@ -880,7 +880,7 @@ mesh = SubResource("timber_mesh")
 [node name="PlaqueText" type="Label3D" parent="Lookout/Shelter" unique_id=1121973055]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.98, -3.473)
 modulate = Color(0.85, 0.79, 0.68, 1)
-text = "WEST RIDGE  â€¢  17"
+text = "WEST RIDGE  •  17"
 font_size = 42
 outline_size = 0
 
@@ -1098,7 +1098,7 @@ text = "Trigger lightning"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.78, 0.85, 1)
 theme_override_font_sizes/font_size = 13
-text = "Hold RMB to look   â€¢   WASD to fly   â€¢   Q/E to descend/ascend"
+text = "Hold RMB to look   •   WASD to fly   •   Q/E to descend/ascend"
 
 [connection signal="toggled" from="Controls/Panel/Rows/Title" to="." method="_on_panel_toggled"]
 [connection signal="value_changed" from="Controls/Panel/Rows/TimeSlider" to="." method="_on_time_changed"]

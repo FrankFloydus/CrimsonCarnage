@@ -1,0 +1,38 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" uid="uid://dagxm4xpnwu8d" path="res://textures/surfaces/mountains/jointed_bedrock_color.webp" id="1_cxuev"]
+[ext_resource type="Texture2D" uid="uid://bu84tw312norx" path="res://textures/surfaces/mountains/jointed_bedrock_R.jpg" id="2_4kxxf"]
+[ext_resource type="Texture2D" uid="uid://bnyjawqq58pla" path="res://textures/surfaces/mountains/packed_snow_color.webp" id="3_dkp0b"]
+[ext_resource type="Texture2D" uid="uid://68g6mmdmbljv" path="res://textures/surfaces/mountains/packed_snow_N.webp" id="4_stglj"]
+[ext_resource type="Texture2D" uid="uid://dddl1uxxit20" path="res://textures/surfaces/mountains/jointed_bedrock_N.webp" id="5_gj0yt"]
+[ext_resource type="Texture2D" uid="uid://dnyfbceqjg1ve" path="res://textures/surfaces/landscape/snow_and_frozen_marsh/snow_covered_scree/snow_covered_scree_N.png" id="SnowDetail"]
+
+[sub_resource type="SnowProjection" id="SnowProjection_packed"]
+resource_name = "Packed Snow"
+coverage = 0.83
+maximum_slope_degrees = 79.7
+edge_softness = 0.15
+noise_repeat_metres = 2.2
+noise_strength = 0.32
+albedo_color = Color(0.88, 0.89, 0.9, 1)
+albedo_texture = ExtResource("3_dkp0b")
+texture_repeat_metres = 8.0
+normal_texture = ExtResource("4_stglj")
+detail_normal_texture = ExtResource("SnowDetail")
+detail_repeat_metres = 1.8
+detail_normal_strength = 0.24
+specular = 0.36
+
+[resource]
+resource_name = "Jointed Bedrock"
+normal_enabled = true
+normal_texture = ExtResource("5_gj0yt")
+albedo_texture = ExtResource("1_cxuev")
+uv1_scale = Vector3(0.09615385, 0.09615385, 0.09615385)
+uv1_triplanar = true
+authored_snow_projection = SubResource("SnowProjection_packed")
+roughness = 1.0
+metallic_specular = 0.5
+roughness_texture = ExtResource("2_4kxxf")
+roughness_texture_channel = 1
+metadata/dread_material_type = "Standard"

@@ -1,0 +1,27 @@
+[gd_resource type="DreadMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://vegetation/_shared/wind_height_weights/coconut_palm_01.tres" id="2_gsxay"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/frond_01_A.png" id="5_u1u4h"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/frond_01_ORM.png" id="6_4xc78"]
+[ext_resource type="Texture2D" path="res://textures/vegetation/trees/coconut_palm/frond_01_N.png" id="7_btqcp"]
+
+[resource]
+resource_name = "Foliage"
+transparency = 2
+alpha_scissor_threshold = 0.4
+alpha_antialiasing_mode = 0
+cull_mode = 2
+albedo_texture = ExtResource("5_u1u4h")
+metallic_texture = ExtResource("6_4xc78")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("6_4xc78")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("7_btqcp")
+backlight_enabled = true
+backlight = Color(0.23, 0.23, 0.23, 1)
+texture_repeat = false
+foliage_wind = Vector4(0, 7.36, 0.0247296, 0.42)
+metadata/_gltf_primary_texture_coord = 0
+metadata/_dynamic_sky_foliage_height_weights = ExtResource("2_gsxay")
+metadata/dread_material_type = "Foliage"

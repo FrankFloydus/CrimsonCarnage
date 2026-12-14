@@ -334,12 +334,12 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
             else combo->setEditText(combo->itemText(combo->currentIndex()));
         });
         AssetReferenceDrop::install(combo, [this](const auto &ref) {
-            return ref.type == "Texture Set" && materialRows_.contains(ref.path);
+            return ref.type == "Material" && materialRows_.contains(ref.path);
         }, [combo](const auto &ref) { combo->setCurrentIndex(combo->findData(ref.path)); });
         return combo;
     };
     surface_ = texture(mainFields_, tr("On surface"), "surface", "Surface",
-            tr("Choose or drop the generated landscape Texture Set required for placement. This region’s textures come first. "
+            tr("Choose or drop the generated landscape Material required for placement. This region’s textures come first. "
                "Overlapping regions can supply others. Any surface removes the filter."));
     number(mainFields_, tr("Min slope"), "slope_min", "SlopeMin", tr("Minimum slope in degrees. Zero includes level ground."), "°", 0, 90);
     number(mainFields_, tr("Max slope"), "slope_max", "SlopeMax", tr("Maximum slope in degrees. Default 90° includes cliffs."), "°", 0, 90);
@@ -387,10 +387,10 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
            tr("Random variation above and below Sink in metres. Zero keeps the same offset for every instance."), " m", 0, 50);
     directional_ = section("Directional", tr("Directional Material"),
             tr("Project a permanent coating onto objects placed by this rule."));
-    directionalTexture_ = texture(directional_, tr("Texture Set"), "texture_set", "DirectionalTexture",
-            tr("Choose or drop a saved Texture Set to generate the coating. None turns the coating off."), true);
+    directionalTexture_ = texture(directional_, tr("Material"), "texture_set", "DirectionalTexture",
+            tr("Choose or drop a saved Material to generate the coating. None turns the coating off."), true);
     directionalProfile_ = compactCombo(details_, "regionObjectDirectionalProfile",
-            tr("Choose how the coating settles on the model. The selected Texture Set supplies its surface maps."));
+            tr("Choose how the coating settles on the model. The selected Material supplies its surface maps."));
     directionalProfile_->addItem(tr("Snow"), "snow");
     directionalProfile_->addItem(tr("Ice"), "ice");
     directionalProfile_->addItem(tr("Sand"), "sand");
@@ -407,9 +407,9 @@ RegionObjectEditor::RegionObjectEditor(QWidget *parent) : QWidget(parent) {
             tr("Vary coverage by this many percentage points in either direction. Default ±20 points. The region seed reproduces the variation."),
             " %", 0, 100, true);
     footprint_ = section("Footprint", tr("Ground Texture"),
-            tr("Paint a Texture Set beneath generated objects."));
-    ground_ = texture(footprint_, tr("Texture Set"), "ground", "Ground",
-            tr("Choose or drop a Texture Set to paint around each placed object. None leaves the terrain unchanged."));
+            tr("Paint a Material beneath generated objects."));
+    ground_ = texture(footprint_, tr("Material"), "ground", "Ground",
+            tr("Choose or drop a Material to paint around each placed object. None leaves the terrain unchanged."));
     footprintFields_.append(number(footprint_, tr("Paint radius"), "ground_radius", "GroundRadius",
             tr("Distance from the centre to the edge of each patch in metres. Default 1 m."), " m", 0.1, 64));
     footprintFields_.append(number(footprint_, tr("Radius Variation"), "ground_radius_variance", "GroundRadiusVariance",
