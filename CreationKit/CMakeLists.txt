@@ -7,6 +7,7 @@ qt_add_executable(DreadCreationKit WIN32
     src/main.cpp
     src/MainWindow.h
     src/MainWindow.cpp
+    src/NativePlay.cpp
     src/GameLaunchController.cpp
     src/GameLaunchController.h
     src/RecordTableModel.h
@@ -107,6 +108,10 @@ qt_add_resources(DreadCreationKit "dread_branding"
 set_target_properties(DreadCreationKit PROPERTIES AUTOMOC ON)
 target_compile_features(DreadCreationKit PRIVATE cxx_std_17)
 target_link_libraries(DreadCreationKit PRIVATE Qt6::Widgets Qt6::Svg)
+add_executable(NativePlayCheck EXCLUDE_FROM_ALL tests/native_play.cpp src/NativePlay.cpp src/PreviewWeatherState.h)
+set_target_properties(NativePlayCheck PROPERTIES AUTOMOC ON)
+target_compile_features(NativePlayCheck PRIVATE cxx_std_17)
+target_link_libraries(NativePlayCheck PRIVATE Qt6::Widgets)
 if(MSVC)
     target_compile_options(DreadCreationKit PRIVATE /utf-8)
 endif()

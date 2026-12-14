@@ -8,6 +8,8 @@ Open these documents through `DreadOrigin/CreationKit/` in the game repository. 
 
 ## Use the Kit
 
+[Native playback, cell preview and parity checks](native-runtime.md) covers the experimental Crimson runtime and its current limits.
+
 | Goal | Start here | Check your result |
 | --- | --- | --- |
 | Create a world or open an existing one | [New Worldspace](../README.md#create-your-first-world) and [Cell View](../README.md#desktop-windows) | Open a cell and inspect the saved grid, base and paint targets. |

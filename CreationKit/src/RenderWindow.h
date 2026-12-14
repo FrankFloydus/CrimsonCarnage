@@ -26,6 +26,9 @@ public:
     QMenuBar *menuBar() const { return menuBar_; }
     void setStatusWidget(QWidget *widget);
     void presentNative(QWidget *owner, const QString &title);
+    void presentRuntime(QWidget *view);
+    bool hasRuntime() const { return runtime_ != nullptr; }
+    void closeRuntime();
     void release(QWidget *owner);
     void clear();
     void beginObjectDrag(const QString &type, const QString &asset);
@@ -53,6 +56,7 @@ private:
     QPointer<QWidget> dropSurface_;
     QStackedLayout *pages_ = nullptr;
     QLabel *empty_ = nullptr;
+    QWidget *runtime_ = nullptr;
     PreviewViewport *viewport_ = nullptr;
     bool nativeEnabled_ = false;
     quintptr nativeHandle_ = 0;

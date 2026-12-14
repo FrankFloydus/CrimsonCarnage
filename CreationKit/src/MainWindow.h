@@ -208,6 +208,8 @@ private:
     QPointer<WorldspaceDialog> worldspaces_;
     bool firstWorldRead_ = true;
     RenderWindow *renderer3D_ = nullptr;
+    QAction *nativeCells_ = nullptr;
+    QString nativeLevel_;
     RegionDialog *worldPreview_ = nullptr;
     RegionDialog *regionsWindow_ = nullptr;
     WarningsWindow *warnings_ = nullptr;

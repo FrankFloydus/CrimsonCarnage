@@ -140,11 +140,12 @@ void RenderWindow::setStatusWidget(QWidget *widget) {
     if (status_) {
         status_->setContentsMargins(6, 2, 6, 2);
         layout()->addWidget(status_);
-        status_->show();
+        status_->setVisible(!runtime_);
     }
 }
 
 void RenderWindow::presentNative(QWidget *owner, const QString &title) {
+    closeRuntime();
     if (!owner) {
         return;
     }
@@ -167,6 +168,33 @@ void RenderWindow::presentNative(QWidget *owner, const QString &title) {
     if (changed) {
         emit presentationChanged();
     }
+}
+void RenderWindow::presentRuntime(QWidget *view) {
+    closeRuntime();
+    runtime_=view;
+    pages_->addWidget(view);
+    pages_->setCurrentWidget(view);
+    if(status_) status_->hide();
+    syncViewport();
+    setWindowTitle(tr("3D Render Window — Crimson"));
+    showNormal();
+    raise();
+    activateWindow();
+    view->setFocus();
+    emit presentationChanged();
+}
+
+void RenderWindow::closeRuntime() {
+    if(!runtime_) return;
+    auto *old=runtime_;
+    runtime_=nullptr;
+    pages_->removeWidget(old);
+    delete old;
+    pages_->setCurrentWidget(owner_ ? static_cast<QWidget*>(viewport_) : empty_);
+    if(status_) status_->show();
+    setWindowTitle(title_);
+    syncViewport();
+    emit presentationChanged();
 }
 
 bool RenderWindow::syncNativeWindow(QWidget *owner, quintptr handle, bool enabled) {
@@ -192,6 +220,7 @@ void RenderWindow::release(QWidget *owner) {
 }
 
 void RenderWindow::clear() {
+    closeRuntime();
     if (!owner_) {
         return;
     }
@@ -204,7 +233,7 @@ void RenderWindow::detach() {
     disconnect(ownerDestroyed_);
     owner_ = nullptr;
     detachNative();
-    if (pages_) {
+    if (pages_ && !runtime_) {
         pages_->setCurrentWidget(empty_);
     }
 }
@@ -255,7 +284,7 @@ void RenderWindow::detachNative() {
 
 void RenderWindow::syncViewport() {
     if (nativeHandle_) {
-        viewport_->syncNativeWindow(nativeHandle_, nativeEnabled_ && activeFor(owner_));
+        viewport_->syncNativeWindow(nativeHandle_, !runtime_ && nativeEnabled_ && activeFor(owner_));
     }
 }
 

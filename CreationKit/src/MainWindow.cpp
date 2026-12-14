@@ -1,4 +1,6 @@
 #include "MainWindow.h"
+#include "NativePlay.h"
+#include "PreviewViewport.h"
 
 #include "Appearance.h"
 #include "AudioPreview.h"
@@ -714,6 +716,17 @@ void MainWindow::buildUi() {
     auto *objectAction = viewMenu->addAction(tr("&Object Window"), QKeySequence(QStringLiteral("F2")), this, &MainWindow::showObjectWindow);
     auto *renderAction = viewMenu->addAction(tr("&3D Render Window"), QKeySequence(QStringLiteral("F3")), this, &MainWindow::showRenderWindow);
     auto *cellAction = viewMenu->addAction(tr("&Cell View"), QKeySequence(QStringLiteral("F4")), this, [this] { showCellView(); });
+    nativeCells_=viewMenu->addAction(tr("Crimson Cell Preview"));
+    nativeCells_->setCheckable(true);
+    nativeCells_->setToolTip(tr("Browse native exports in the Render Window. Turn off to edit terrain and objects."));
+    connect(nativeCells_,&QAction::toggled,this,[this](bool enabled) {
+        if(!enabled) {
+            renderer3D_->closeRuntime();
+            nativeLevel_.clear();
+        } else {
+            showCellView();
+        }
+    });
     auto *warningsAction = viewMenu->addAction(tr("&Warnings"), this, &MainWindow::showWarnings);
     warningsAction->setToolTip(tr("Open the report of project checks and failed project operations."));
     viewMenu->addSeparator();
@@ -1076,6 +1089,7 @@ void MainWindow::openProject() {
         cellView_->close();
     }
     renderer3D_->clear();
+    nativeLevel_.clear();
     renderer3D_->hide();
     coordinates_->clear();
     if (worldspaces_) {
@@ -1600,11 +1614,19 @@ void MainWindow::buildPlayToolbar() {
                          [this] { requestPlay(false); });
     auto *world = command(tr("Play Current World"), tr("Start the world loaded in the Render Window"), Qt::Key_F6,
                           [this] { requestPlay(true); });
+    auto *native = command(tr("Native Play"), tr("Play the last native export in the Kit"), Qt::Key_F7,
+                          [this] {
+                              renderer3D_->closeRuntime();
+                              openNativePlay(this, paths_.project, !nativeLevel_.isEmpty() ? nativeLevel_ :
+                                  (worldPreview_ ? worldPreview_->playLevel() : QString{}));
+                          });
+    native->setIcon(Appearance::recordIcon("Play"));
     auto *restart = command(tr("Restart"), tr("Repeat the last launch including its position and environment"),
                             QKeySequence(Qt::CTRL | Qt::Key_F5), [this] { requestPlay(false, {}, true); });
     auto *stop = command(tr("Stop"), tr("Stop the game started by this Kit while a Kit window has focus"), Qt::Key_F8,
                          [this] { game_.stop(); });
-    game_.changed = [this, main, world, restart, stop] {
+    game_.changed = [this, main, world, native, restart, stop] {
+        native->setEnabled(!game_.active());
         main->setEnabled(!game_.active());
         world->setEnabled(!game_.active());
         restart->setEnabled(game_.last().has_value());
@@ -1641,7 +1663,7 @@ void MainWindow::buildPlayToolbar() {
 }
 
 void MainWindow::requestPlay(bool current, const QJsonObject &spawn, bool restart) {
-    if (savingAll_ || (game_.active() && !restart) || (restart && !game_.last())) {
+    if (findChild<QWidget *>("nativePlay") || savingAll_ || (game_.active() && !restart) || (restart && !game_.last())) {
         return;
     }
     const QSettings settings;
@@ -1991,6 +2013,10 @@ void MainWindow::showTextureLab() {
 }
 
 void MainWindow::showRenderWindow() {
+    if(renderer3D_->hasRuntime()) {
+        presentToolWindow(*renderer3D_);
+        return;
+    }
     if (worldPreview_ && renderer3D_->hasSource()) {
         worldPreview_->showInRenderWindow();
     } else {
@@ -2122,6 +2148,35 @@ void MainWindow::showCellView(const QString &preferred) {
 }
 
 bool MainWindow::showTerrainCell(const QString &level, int x, int z, double size, const QString &name, const QRectF &frame) {
+    if(nativeCells_->isChecked()) {
+        if(findChild<QWidget *>("nativePlay") || game_.active()) {
+            statusBar()->showMessage(tr("Stop play before browsing native cells."),4500);
+            return false;
+        }
+        if(worldPreview_ && (worldPreview_->hasUnsavedChanges() || worldPreview_->isSaving())) {
+            statusBar()->showMessage(tr("Finish editing the world before browsing the saved export."),4500);
+            return false;
+        }
+        const auto path=QCoreApplication::applicationDirPath()+"/"+QFileInfo(level).completeBaseName()+".dworld";
+        if(!QFileInfo::exists(path)) {
+            QMessageBox::information(this,tr("Crimson Cell Preview"),tr("Missing native export: %1").arg(path));
+            return false;
+        }
+        renderer3D_->closeRuntime();
+        auto *page=new QWidget(renderer3D_->viewport()->parentWidget());
+        auto *layout=new QVBoxLayout(page);
+        layout->setContentsMargins(0,0,0,0);
+        auto *status=new QLabel(page);
+        auto *view=createNativeView(page,paths_.project,level,status,frame.isValid()?frame.center().x():x,
+                                   frame.isValid()?frame.center().y():z,size);
+        if(!view) {delete page;return false;}
+        layout->addWidget(view,1);
+        layout->addWidget(status);
+        nativeLevel_=level;
+        renderer3D_->presentRuntime(page);
+        view->setFocus();
+        return true;
+    }
     if (!worldPreview_) {
         worldPreview_ = new RegionDialog(paths_, this, RegionDialog::Mode::Scene);
         worldPreview_->playRequested = [this](const QJsonObject &spawn) { requestPlay(true, spawn); };
